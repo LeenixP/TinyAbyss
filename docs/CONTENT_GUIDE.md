@@ -10,7 +10,7 @@
 |技能|从 `skills` 的 cleave、arc、bastion、mend 选模板|按数组下标绑定栏位。前四个位置用于当前界面。扩栏前先更新 UI、快捷键和存档迁移。|
 |装备、遗物、技艺|在 `rewards` 追加带 `mods` 的记录，参照 blade、amber、ice|均为本局永久强化，每项最多一次。类型用于展示，当前没有换装槽位互斥。关间从未获得项抽三选一。|
 |怪物|在 `monsters` 复用 bones 派生变种，参照 veteran；首领参照 `forgeBoss`|ID 在怪物和职业之间唯一。模型决定挂接的表现，boss 模型必须带 `boss: BossConfig`：`phaseAt` 为转阶段生命比例，`slam.every/duration/radius/power` 按阶段 I/II 给周期、时长、半径与倍率，`slam.recovery` 为阶段 II 后摇倍率，`enrage` 为转阶段文字与特效；非 boss 模型不得携带。|
-|房间|在 `rooms` 末房之前增加 `{ id, name, spawns }`，用 `at(怪物ID, x, z)` 排布|横向 X、纵深 Z，各在 ±3.8 内。末房清场后通关。在 [landscapes.ts](../src/content/landscapes.ts) 的 layouts 添加同 ID 的主题、门位和道具配置。首房 intro 按英雄、敌人索引排列。|
+|房间|在 `rooms` 增加 `{ id, name, tier, spawns }`，用 `at(怪物ID, x, z)` 排布|横向 X、纵深 Z，各在 ±3.8 内。`tier` 为房位（1–3 普通房，4 首领房），`plans` 中的计划按房位引用模板下标，前三房主题互不重复。末房清场后通关。在 [landscapes.ts](../src/content/landscapes.ts) 的 layouts 添加同 ID 的主题、门位和道具配置。首房 intro 按英雄、敌人索引排列。|
 
 时间单位为模拟秒，`crit`、`haste` 和 `leech` 使用比例值，伤害倍率 `power` 取 1 表示 100% 攻击。治疗和护盾的 `range` 为 0。伤害类技能不带 `jumps` 时伤害覆盖身边敌人，正整数跳数开启逐次衰减的最近目标连锁。AI 优先足额治疗，之后按技能表顺序找可用技能。关闭自动技能仍会走位与普攻。
 
