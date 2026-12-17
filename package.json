@@ -1,0 +1,22 @@
+{
+  "name": "tiny-abyss",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/build.mjs --dev",
+    "check": "tsc --noEmit",
+    "build": "node tools/build.mjs",
+    "test": "tsx --test tests/*.test.ts",
+    "test:offline": "node tools/browser.mjs"
+  },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/three": "0.180.0",
+    "esbuild": "0.25.12",
+    "playwright-core": "1.56.1",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}
