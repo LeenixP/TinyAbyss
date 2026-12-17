@@ -1,3 +1,14 @@
+# 第二十四阶段交接（S6 收口）
+
+- 工作区 TinyAbyss。上一检查点 23b427c（S4）。
+- 本阶段完成 S6：
+  - 复测性能（高画质 p50 36.7 ms、p95 69.4 ms；低占用 29.4 / 54.8），修正 `tools/perf.mjs` 的商店、事件、战败处理与泄漏判定（改为后段最大值不超过前段）。
+  - 重跑浸泡测试：无尽 150 间房零报错，堆内存约 12 MB 持平；实时 90 秒零停滞。
+  - 复核无尽自然推进：100 种子全部在第 27 轮内结束，约四成打到第 20 轮以上。
+  - 归档最终截图（`screenshots/review/14-shop.png`、`15-start-final.png`），定稿 `QUALITY_REVIEW.md`。
+- 验证：check、validate、28 项测试、examples、test:offline、test:visual（17 组）、perf 全部通过。
+- 本地共 12 个检查点，未推送远程；远程 main 仍为 5585673。
+
 # 第二十三阶段交接（S4 合成音效，默认静音）
 
 - 工作区 TinyAbyss。上一检查点 1e7ed80（S2）。独立审查见 [QUALITY_AUDIT](QUALITY_AUDIT.md)。
