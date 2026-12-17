@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import type { Skill, Upgrade, Unit, Room } from '../src/game'
 import { rewards, skills, monsters, rooms, classes, frostburst, evolutions } from '../src/content/dungeon'
-import { layouts, type Layout } from '../src/content/landscapes'
+import { layouts, costumes, type Layout } from '../src/content/landscapes'
 import { themes } from '../src/engine/scene/themes'
 import { createActor } from '../src/engine/actors'
 import { IMPACT } from '../src/contracts/visual'
@@ -15,9 +15,10 @@ classes[0].skills![0]=frostburst.id
 classes[0].skills![1]=shard.id
 const sword:Upgrade={id:'ember',name:'余温',kind:'装备',icon:'sword',description:'攻击 +2，吸血 8%。',mods:{atk:2,leech:.08}}
 const guard:Unit={...monsters[0],id:'cryptguard',name:'执灯者',def:2,fx:'fire'}
-const shrine:Room={id:'shrine',name:'霜灯室',spawns:[{monster:guard.id,x:1.8,z:1},{monster:guard.id,x:0,z:-2.4}]}
+const shrine:Room={id:'shrine',name:'霜灯室',spawns:[{monster:guard.id,x:1.8,z:1},{monster:guard.id,x:0,z:-2.4},{monster:'thorn',x:-1.8,z:1.4}]}
 const layout:Layout={...layouts.crypt,theme:'vault',gate:-.5,garden:[[-3,4],[4,1]],intro:undefined}
 assert(themes[layout.theme] && Math.abs(layout.gate)<=1)
+assert(costumes.thorn?.spikes===true,'棘刺凝胶须复用 spikes 装束')
 // 仅本示例进程在 game 模块第一次加载前安装草案，正式内容直接编辑数据表。
 skills[1]=shard
 evolutions[0].skill=shard.id

@@ -13,6 +13,7 @@ export interface Layout {
 }
 export const costumes:Record<string,ActorOptions>={
   veteran:{helmet:'horned',shield:true,colors:{glow:0x78f6ff}},
+  thorn:{spikes:true,colors:{body:0x7c4dab,glow:0xff7ad9}},
   priest:{weapon:'staff',armor:'mail',shield:false,accessory:'gem',colors:{cloth:0x4244af,glow:0x7cf9ff}}
 }
 export const layouts:Record<string,Layout>={

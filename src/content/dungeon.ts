@@ -17,15 +17,21 @@ const bones: Unit = {
   speed: 1.03, reach: 1.6, recovery: 1, swing: 0.87, fx: 'slash'
 }
 
+const gel: Unit = {
+  id: 'gel', model: 'slime', name: '碧凝胶', hp: 80, atk: 10, def: 0, crit: 0,
+  speed: 0.86, reach: 1.45, recovery: 1.45, swing: 0.9, fx: 'shock'
+}
+
+/** 棘刺凝胶：复用 gel 数值与 spikes 装束的变种。 */
+export const thorn: Unit = { ...gel, id: 'thorn', name: '棘刺凝胶', hp: 92, atk: 11, speed: 0.94 }
+
 export const classes: Unit[] = [knight, priest]
 
 export const monsters: Unit[] = [
   bones,
   { ...bones, id: 'veteran', name: '守誓剑士', hp: 152, atk: 14, def: 2 },
-  {
-    id: 'gel', model: 'slime', name: '碧凝胶', hp: 80, atk: 10, def: 0, crit: 0,
-    speed: 0.86, reach: 1.45, recovery: 1.45, swing: 0.9, fx: 'shock'
-  },
+  gel,
+  thorn,
   {
     id: 'forge', model: 'boss', name: '熔火锻王', hp: 545, atk: 26, def: 2, crit: 0,
     speed: 1.6, reach: 2.7, recovery: 1.0, swing: 1.08, fx: 'fire'

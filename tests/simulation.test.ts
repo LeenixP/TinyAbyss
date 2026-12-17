@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { IMPACT } from '../src/contracts/visual'
 import { screen } from '../src/ui/screens'
-import { classes, rewards } from '../src/content/dungeon'
+import { classes, rewards, thorn } from '../src/content/dungeon'
+import { costumes } from '../src/content/landscapes'
 import {
-  affixes, canUse, createRun, choose, cooldown, DT, evolutions, previewAffix, restore, rooms, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
+  affixes, canUse, createRun, choose, cooldown, DT, evolutions, monsters, previewAffix, restore, rooms, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
   type GameEvent, type Run
 } from '../src/game/index'
 
@@ -254,4 +255,29 @@ test('GROW-01 两次指定强化进化雷击：取得顺序无关、条件生效
   assert.ok(html.includes('天罚雷暴') && html.includes('已激活'))
   const inactive = screen({ run: { ...run, upgrades: ['ice'] }, paused: true, low: false, speed: 1, panel: 'pack', storage: 'local', revision: 0, conflict: false })
   assert.ok(inactive.includes('天罚雷暴') && inactive.includes('未激活'))
+})
+
+
+test('MOB-01 棘刺凝胶变种：配色、掉落、死亡与普通凝胶不变', () => {
+  assert.equal(thorn.model, 'slime'); assert.equal(thorn.name, '棘刺凝胶')
+  assert.ok(costumes.thorn?.spikes === true)
+  assert.ok(costumes.thorn?.colors?.body !== undefined && costumes.thorn.colors.glow !== undefined)
+  assert.equal(costumes.gel, undefined)
+  const gel = monsters.find(m => m.id === 'gel')!
+  assert.equal(gel.hp, 80); assert.equal(gel.name, '碧凝胶')
+  assert.equal(thorn.hp, 92); assert.equal(thorn.atk, 11)
+
+  const old = rooms[0].spawns
+  rooms[0].spawns = [{ monster: 'thorn', x: 1.2, z: 1.2 }]
+  try {
+    const r = createRun(1); start(r)
+    const ev: GameEvent[] = []
+    let guard = 0
+    while (r.phase === 'battle' && r.time < 30 && guard++ < 5000) ev.push(...step(r))
+    assert.equal(r.phase, 'choice')
+    assert.equal(r.kills, 1); assert.ok(r.gold > 0)
+    assert.ok(ev.some(e => e.type === 'fx' && e.fx === 'kill'))
+    assert.ok(ev.some(e => e.type === 'fx' && e.fx === 'loot'))
+    assert.equal(r.actors[1].hp, 0); assert.equal(r.actors[1].motion, 'death')
+  } finally { rooms[0].spawns = old }
 })

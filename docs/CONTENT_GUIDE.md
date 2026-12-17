@@ -29,3 +29,5 @@
 `affixes` 定义单一武器槽的可选词条（icon、description、mods）。`setAffix(run, id)` 一次只装一条，再装会替换旧词条；`previewAffix(run, id).delta` 与 `statsOf(run)` 给出预览与实战一致的差值；`affix` 字段在旧 v1 存档缺省为 null。词条通过 `screens.ts` 的 pack 面板按钮（data-action `affix-<id>`）切换。
 
 技能进化在 `evolutions` 表声明：`skill` 指定技能，`requires` 必须恰好两个已存在强化，`power`、`decay` 覆盖连锁的初始倍率与每跳衰减。当前「天罚雷暴」= 雷鸣回响 + 寒霜刻印 → 连环雷伤害 170%、弹射不衰减。属性页 pack 面板会显示条件与激活状态。
+
+怪物变种示例：`content/dungeon.ts` 的 `thorn` 棘刺凝胶复用 `gel` 数值并加上 `content/landscapes.ts` 的 `costumes.thorn.spikes` 与紫粉配色；它不在默认进度表，可临时替换房间 spawns 或经 examples 的试装室验证。
