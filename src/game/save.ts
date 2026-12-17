@@ -16,6 +16,11 @@ function point(p: Point) { return p && scalar(p.x, 4.5, -4.5) && scalar(p.z, 4.5
 
 /** 旧版数值：祭司基础生命 125；困难规则敌人 +15%/+10%；无尽成长在第 10 轮封顶 2.0×/1.8×。 */
 const LEGACY = { priestHp: 125, hardHp: 1.15, hardAtk: 1.1 }
+/** 商店加入前的怪物基础生命与攻击；旧档里的敌人属性按这些数值保存。 */
+const LEGACY_UNITS: Record<string, { hp: number; atk: number }> = {
+  bones: { hp: 105, atk: 12 }, veteran: { hp: 152, atk: 14 }, gel: { hp: 80, atk: 10 }, thorn: { hp: 86, atk: 11 },
+  forge: { hp: 545, atk: 26 }, frostguard: { hp: 548, atk: 25 }
+}
 
 /** 按旧版数值计算属性，用来识别旧存档；与当前数值相同的部分自然相等。 */
 function legacyStats(r: Run, id: number) {
@@ -24,7 +29,8 @@ function legacyStats(r: Run, id: number) {
   const cycle = Math.min(Math.max(0, r.cycle), 10)
   const growHp = r.endless ? Math.min(2, 1 + 0.1 * cycle) : 1, growAtk = r.endless ? Math.min(1.8, 1 + 0.08 * cycle) : 1
   const ruleHp = r.rule === 'hard' ? LEGACY.hardHp : 1, ruleAtk = r.rule === 'hard' ? LEGACY.hardAtk : 1
-  return { maxHp: Math.round(def.hp * ruleHp * growHp), atk: Math.round(def.atk * ruleAtk * growAtk) }
+  const base = LEGACY_UNITS[def.id] ?? def
+  return { maxHp: Math.round(base.hp * ruleHp * growHp), atk: Math.round(base.atk * ruleAtk * growAtk) }
 }
 
 /**
@@ -72,6 +78,7 @@ export function restore(json: string): Run {
   if (r.endless === undefined) r.endless = false
   if (r.cycle === undefined) r.cycle = 0
   if (r.plan === undefined) r.plan = [...CLASSIC_PLAN]
+  if (r.shop === undefined) r.shop = null
   check(validPlan(r.plan), '房间计划')
   check(r.rule === 'normal' || r.rule === 'hard', '规则')
   check(typeof r.endless === 'boolean' && integer(r.cycle, 9999) && (r.endless || r.cycle === 0), '轮次')
@@ -82,7 +89,7 @@ export function restore(json: string): Run {
   check(integer(r.room, SLOTS - 1), '区域')
   const bar = skillsFor(r.classId)
   const initial = createRun(r.seed, r.classId, r.outfit, ruleOf(r.rule).id, r.endless, r.plan)
-  check(['ready', 'battle', 'choice', 'event', 'won', 'lost'].includes(r.phase), '阶段')
+  check(['ready', 'battle', 'choice', 'event', 'shop', 'won', 'lost'].includes(r.phase), '阶段')
   check(r.event === null || (typeof r.event === 'string' && events.some(e => e.id === r.event)), '事件')
   if (r.phase !== 'event') check(r.event === null, '事件')
   check([1, 2].includes(r.bossPhase) && typeof r.auto === 'boolean' && typeof r.rewarded === 'boolean', '模式')
@@ -91,12 +98,14 @@ export function restore(json: string): Run {
   check(Array.isArray(r.upgrades) && Array.isArray(r.choices) &&
     r.upgrades.every((id: unknown) => typeof id === 'string') && r.choices.every((id: unknown) => typeof id === 'string'), '奖励')
   if (!r.endless) {
-    check(r.upgrades.length === r.room && r.choices.length === (r.phase === 'choice' ? 3 : 0), '奖励数量')
+    // 每清一间房至多一次三选一加一次商店购买；商店与胜利阶段已包含本间房的选取。
+    const picked = r.phase === 'shop' ? r.room + 1 : r.room
+    check(r.upgrades.length >= picked && r.upgrades.length <= 2 * picked && r.choices.length === (r.phase === 'choice' ? 3 : 0), '奖励数量')
     const ids = [...r.upgrades, ...r.choices]
     check(new Set(ids).size === ids.length && ids.every(id => rewards.some(x => x.id === id)), '奖励')
   } else {
     // 无尽：标准强化唯一、余烬增益可重复但有层数上限，已领取数不超过已清房间数。
-    check(r.upgrades.length <= 4 * r.cycle + r.room &&
+    check(r.upgrades.length <= 2 * (4 * r.cycle + r.room + (r.phase === 'shop' ? 1 : 0)) &&
       (r.phase === 'choice' ? r.choices.length >= 1 && r.choices.length <= 3 : r.choices.length === 0), '奖励数量')
     const standard = new Set(rewards.map(x => x.id))
     check([...r.upgrades, ...r.choices].every(id => Object.hasOwn(upgrades, id)), '奖励')
@@ -104,6 +113,18 @@ export function restore(json: string): Run {
     for (const id of r.upgrades) counts[id] = (counts[id] ?? 0) + 1
     check(Object.entries(counts).every(([id, n]) => standard.has(id) ? n === 1 && !r.choices.includes(id) : n <= (boonCaps[id] ?? 0)), '奖励')
     check(new Set(r.choices).size === r.choices.length, '奖励')
+  }
+  // 商店：只在 shop 阶段有货架；每类至多一件，价格合法，售出状态与已拥有的强化/词条一致。
+  const inShop = r.phase === 'shop'
+  check(inShop ? Array.isArray(r.shop) && r.shop.length >= 1 && r.shop.length <= 3 : r.shop === null, '商店')
+  if (inShop) {
+    const kinds = new Set<string>()
+    for (const o of r.shop!) {
+      check(o && ['heal', 'upgrade', 'affix'].includes(o.kind) && integer(o.cost, 200) && o.cost > 0 && typeof o.sold === 'boolean' && !kinds.has(o.kind), '商店')
+      kinds.add(o.kind)
+      if (o.kind === 'upgrade') check(rewards.some(x => x.id === o.id) && r.upgrades.includes(o.id) === o.sold, '商店')
+      if (o.kind === 'affix') check(affixes.some(a => a.id === o.id) && (r.affix === o.id) === o.sold, '商店')
+    }
   }
   check(r.queued === -1 || integer(r.queued, bar.length - 1), '待施放技能')
   check(Array.isArray(r.cooldowns) && r.cooldowns.length === bar.length &&
@@ -145,6 +166,7 @@ export function restore(json: string): Run {
   }
   if (r.phase === 'choice') check((r.endless || !final) && clear && alive && r.event === null, '选择')
   if (r.phase === 'event') check((r.endless || !final) && clear && alive && r.event !== null, '事件')
+  if (r.phase === 'shop') check((r.endless || !final) && clear && alive && r.event === null, '商店')
   if (r.phase === 'won') check(!r.endless && final && clear && alive, '胜利')
   if (r.phase === 'lost') check(!alive, '战败')
   return r

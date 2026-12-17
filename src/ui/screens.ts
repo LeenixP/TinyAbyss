@@ -1,4 +1,4 @@
-import { affixes, events, evolutions, monsters, previewAffix, rooms, ruleOf, skillsFor, SLOTS, upgrades, type Run } from '../game'
+import { affixes, events, evolutions, monsters, previewAffix, rooms, ruleOf, SHOP, skillsFor, SLOTS, upgrades, type Run, type ShopOffer } from '../game'
 import { ACHIEVEMENTS, FIRST_WIN_OUTFIT, type Session } from '../session'
 import { outfits } from '../content/landscapes'
 import { glyph, icon, panel, button, item, divider } from './components'
@@ -69,6 +69,22 @@ export function screen(s:Session){
       <p class="muted">${r.gold>=ev.cost?'支付 '+ev.cost+' 金币，回复 '+ev.heal+' 点生命。':'金币不足，只能跳过。'}</p>
       ${pair(button('event-buy',(r.gold>=ev.cost?'花费 ':'')+ev.cost+' 金币 · 回血','','gold'),button('event-skip','跳过'))}
       `,false,'event')
+  }
+  if(r.phase==='shop'&&r.shop){
+    const full=r.actors[0].hp>=r.actors[0].maxHp
+    const card=(o:ShopOffer,i:number)=>{
+      const up=o.kind==='upgrade'?upgrades[o.id]:null,af=o.kind==='affix'?affixes.find(a=>a.id===o.id):null
+      const body=up?`${icon(up.icon,'item-icon')}<div><small>${up.kind}</small><strong>${up.name}</strong><p>${up.description}</p></div>`
+        :af?`${icon(af.icon,'item-icon')}<div><small>词条</small><strong>${af.name}</strong><p>${af.description}</p></div>`
+        :`${icon('heal','item-icon')}<div><small>药剂</small><strong>余烬药剂</strong><p>回复 ${SHOP.heal} 点生命。</p></div>`
+      const off=o.sold||r.gold<o.cost
+      const label=o.sold?'已售出':r.gold<o.cost?'金币不足':o.kind==='heal'&&full?'生命已满':o.cost+' 金币'
+      return button('shop-buy-'+i,body+`<b class="price${off?' off':''}">${label}</b>`,'','card shop-card')
+    }
+    return panel('行脚商',`
+    <p class="sub">${rooms[r.plan[r.room]].name} 已清空　·　金币 ${r.gold}　·　进入下一层恢复 ${rule.roomHeal} 生命</p>
+    <div class="deck">${r.shop.map(card).join('')}</div>
+    <div class="next">${button('shop-leave','离开商店　'+glyph('arrow')+' '+rooms[r.plan[(r.room+1)%SLOTS]].name,'','gold')}</div>`,false,'choice')
   }
   if(r.phase==='choice'){
     const last=r.room===SLOTS-1

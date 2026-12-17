@@ -1,4 +1,4 @@
-import {createRun,start,step,choose,SLOTS,upgrades,rules,eventSkip} from '../src/game'
+import {createRun,start,step,choose,SLOTS,upgrades,rules,eventSkip,shopBuy,shopLeave} from '../src/game'
 import type {RuleId} from '../src/game'
 import assert from 'node:assert/strict'
 
@@ -26,9 +26,18 @@ for(const st of strategies){
     const run=createRun(seed,'knight','default',rule)
     start(run)
     let guard=0
-    while((run.phase==='battle'||run.phase==='event')&&run.time<180&&guard++<200000){
+    while((run.phase==='battle'||run.phase==='event'||run.phase==='shop')&&run.time<180&&guard++<200000){
       step(run)
       if(run.phase==='event'){assert(eventSkip(run))}
+      if(run.phase==='shop'&&run.shop){
+        // 商店策略（NO_SHOP=1 时只离开）：先买强化，生命不足六成再买药剂，最后给空词条槽买词条。
+        if(!process.env.NO_SHOP){
+          shopBuy(run,run.shop.findIndex(o=>o.kind==='upgrade'))
+          if(run.actors[0].hp<=run.actors[0].maxHp*0.6)shopBuy(run,run.shop.findIndex(o=>o.kind==='heal'))
+          if(!run.affix)shopBuy(run,run.shop.findIndex(o=>o.kind==='affix'))
+        }
+        assert(shopLeave(run))
+      }
       if(run.choices.length){
         let pick=0,best=st.score(run.choices[0])
         for(let i=1;i<run.choices.length;i++){const s=st.score(run.choices[i]);if(s>best){best=s;pick=i}}

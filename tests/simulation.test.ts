@@ -9,18 +9,31 @@ import { costumes, layouts, layoutNames } from '../src/content/landscapes'
 import { themes } from '../src/engine/scene/themes'
 import { trialRooms } from '../src/content/dungeon'
 import {
-  affixes, boonCaps, boons, canUse, CLASSIC_PLAN, planOf, plans, SLOTS, createRun, choose, cooldown, DT, derivedStats, ENDLESS_LIMITS, evolutions, events, eventBuy, eventSkip, monsters, previewAffix, restore, rooms, rules, ruleOf, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
+  affixes, boonCaps, boons, canUse, CLASSIC_PLAN, planOf, plans, SHOP, shopBuy, shopLeave, SLOTS, createRun, choose, cooldown, DT, derivedStats, ENDLESS_LIMITS, evolutions, events, eventBuy, eventSkip, monsters, previewAffix, restore, rooms, rules, ruleOf, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
   type GameEvent, type RuleId, type Run
 } from '../src/game/index'
+
+/** 商店加入前的怪物基础生命与攻击，用于构造旧档样本。 */
+const LEGACY_BASE: Record<string, [number, number]> = { bones: [105, 12], veteran: [152, 14], gel: [80, 10], thorn: [86, 11], forge: [545, 26], frostguard: [548, 25] }
+
+/** 自动游玩的商店策略：买得起的强化优先，生命不足六成买药剂，空词条槽买词条，然后离开。 */
+function shop(run: Run) {
+  if (run.phase !== 'shop' || !run.shop) return
+  shopBuy(run, run.shop.findIndex(o => o.kind === 'upgrade'))
+  if (run.actors[0].hp <= run.actors[0].maxHp * 0.6) shopBuy(run, run.shop.findIndex(o => o.kind === 'heal'))
+  if (!run.affix) shopBuy(run, run.shop.findIndex(o => o.kind === 'affix'))
+  assert.equal(shopLeave(run), true)
+}
 
 function play(seed: number, pick = 0, plan = CLASSIC_PLAN) {
   const r = createRun(seed, 'knight', 'default', 'normal', false, plan)
   const offers: string[][] = []
   const events: GameEvent[] = []
   start(r)
-  while ((r.phase === 'battle' || r.phase === 'event') && r.time < 120) {
+  while ((r.phase === 'battle' || r.phase === 'event' || r.phase === 'shop') && r.time < 120) {
     events.push(...step(r))
     if (r.phase === 'event') { assert.equal(r.event, 'spring'); assert.equal(eventSkip(r), true) }
+    if (r.phase === 'shop') { shop(r); continue }
     if (r.choices.length) {
       assert.deepEqual(restore(save(r)), r)
       assert.equal(new Set(r.choices).size, 3)
@@ -79,7 +92,9 @@ test('手动技能有前摇、命中点、连锁与冷却，保存恢复不丢�
 })
 
 test('寒霜刻印由强化选择触发，已获强化不重复出现', () => {
-  const result = play(1)
+  // 数值调整后种子不再固定：找一个拿到寒霜刻印并触发冰霜特效的种子。
+  let result = play(1)
+  for (let seed = 1; seed <= 40 && !(result.run.upgrades.includes('ice') && result.events.some(e => e.type === 'fx' && e.fx === 'frost')); seed++) result = play(seed)
   assert.ok(result.run.upgrades.includes('ice'))
   assert.ok(result.events.some(e => e.type === 'fx' && e.fx === 'frost'))
 })
@@ -136,9 +151,10 @@ test('职业技能栏按职业切换：默认骑士四槽不变，祭司四槽�
 test('星辉祭司自动与手动都能跑完一轮，职业装束与栏位一致', () => {
   const auto = createRun(1, 'priest', 'default', 'normal', false, CLASSIC_PLAN)
   start(auto)
-  while ((auto.phase === 'battle' || auto.phase === 'event') && auto.time < 180) {
+  while ((auto.phase === 'battle' || auto.phase === 'event' || auto.phase === 'shop') && auto.time < 180) {
     step(auto)
     if (auto.phase === 'event') eventSkip(auto)
+    if (auto.phase === 'shop') shop(auto)
     if (auto.choices.length) choose(auto, 0)
   }
   assert.equal(auto.phase, 'won')
@@ -147,7 +163,8 @@ test('星辉祭司自动与手动都能跑完一轮，职业装束与栏位一�
   manual.auto = false
   start(manual)
   let guard = 0
-  while ((manual.phase === 'battle' || manual.phase === 'event') && manual.time < 300 && guard++ < 200000) {
+  while ((manual.phase === 'battle' || manual.phase === 'event' || manual.phase === 'shop') && manual.time < 300 && guard++ < 200000) {
+    if (manual.phase === 'shop') { shop(manual); continue }
     for (let i = 0; i < 4; i++) if (canUse(manual, i)) useSkill(manual, i)
     step(manual)
     if (manual.phase === 'event') eventSkip(manual)
@@ -171,32 +188,32 @@ test('ITEM-01 吸血武器与冷却遗物：可被抽到、无重复领取、极
     assert.ok(Math.abs(cooldown(cdRun, i) - skillsFor('knight')[i].cooldown * (1 - 0.28 - 0.2)) < 1e-9)
   }
 
-  // 首个三选一可抽到两个新奖励；选走 hourglass 后不再重复出现在后续选项。
-  const run = createRun(43, 'knight', 'default', 'normal', false, CLASSIC_PLAN)
-  start(run)
-  while ((run.phase === 'battle' || run.phase === 'event') && run.time < 180) {
+  // 找一个首个三选一同时出现两件新奖励的种子；选走 hourglass 后不再重复出现在后续选项。
+  const firstOffer = (seed: number) => {
+    const r = createRun(seed, 'knight', 'default', 'normal', false, CLASSIC_PLAN); start(r)
+    while ((r.phase === 'battle' || r.phase === 'event') && r.time < 180) { step(r); if (r.phase === 'event') eventSkip(r) }
+    return r
+  }
+  let seed = 1, run = firstOffer(1)
+  for (; seed <= 300; seed++) { run = firstOffer(seed); if (run.phase === 'choice' && run.choices.includes('hourglass') && run.choices.includes('bloodedge')) break }
+  assert.ok(seed <= 300, '存在首个三选一同时出现两件新奖励的种子')
+  assert.equal(choose(run, run.choices.indexOf('hourglass')), true)
+  assert.ok(run.upgrades.includes('hourglass'))
+  while (run.phase !== 'won' && run.phase !== 'lost' && run.time < 180) {
+    if (run.phase === 'shop') { shopLeave(run); continue }
     step(run)
     if (run.phase === 'event') eventSkip(run)
-    if (run.choices.length) {
-      if (run.room === 0) {
-        assert.ok(run.choices.includes('hourglass') && run.choices.includes('bloodedge'))
-        assert.equal(choose(run, run.choices.indexOf('hourglass')), true)
-        assert.ok(run.upgrades.includes('hourglass'))
-      } else {
-        assert.ok(!run.choices.includes('hourglass'))
-        assert.equal(choose(run, 0), true)
-      }
-    }
+    if (run.choices.length) { assert.ok(!run.choices.includes('hourglass')); assert.equal(choose(run, 0), true) }
   }
+  assert.ok(run.time < 180)
 
   // 吸血治疗封顶在生命上限，不溢出。
-  const healRun = createRun(43, 'knight', 'default', 'normal', false, CLASSIC_PLAN)
-  start(healRun); step(healRun)
-  while ((healRun.phase === 'battle' || healRun.phase === 'event') && healRun.choices.length === 0) { step(healRun); if (healRun.phase === 'event') eventSkip(healRun) }
+  const healRun = firstOffer(seed)
   assert.equal(choose(healRun, healRun.choices.indexOf('bloodedge')), true)
   const hero = healRun.actors[0]
   hero.hp = hero.maxHp - 1
-  for (let i = 0; i < 3600 && (healRun.phase === 'battle' || healRun.phase === 'event'); i++) {
+  for (let i = 0; i < 3600 && (healRun.phase === 'battle' || healRun.phase === 'event' || healRun.phase === 'shop'); i++) {
+    if (healRun.phase === 'shop') { shopLeave(healRun); continue }
     step(healRun)
     if (healRun.phase === 'event') eventSkip(healRun)
     assert.ok(healRun.actors[0].hp <= healRun.actors[0].maxHp)
@@ -273,8 +290,8 @@ test('MOB-01 棘刺凝胶变种：配色、掉落、死亡与普通凝胶不变'
   assert.ok(costumes.thorn?.colors?.body !== undefined && costumes.thorn.colors.glow !== undefined)
   assert.equal(costumes.gel, undefined)
   const gel = monsters.find(m => m.id === 'gel')!
-  assert.equal(gel.hp, 80); assert.equal(gel.name, '碧凝胶')
-  assert.equal(thorn.hp, 86); assert.equal(thorn.atk, 11)
+  assert.equal(gel.hp, 100); assert.equal(gel.name, '碧凝胶')
+  assert.equal(thorn.hp, 108); assert.equal(thorn.atk, 12)
 
   const old = rooms[0].spawns
   rooms[0].spawns = [{ monster: 'thorn', x: 1.2, z: 1.2 }]
@@ -326,6 +343,7 @@ test('BOSS-01 首领配置数据化：锻王半径、周期与转阶段阈值来
   while (run.phase !== 'won' && run.phase !== 'lost' && run.time < 180 && guard++ < 200000) {
     step(run)
     if (run.phase === 'event') eventSkip(run)
+    if (run.phase === 'shop') shop(run)
     if (run.choices.length) choose(run, 0)
     const boss = run.actors.find(a => a.model === 'boss')
     if (boss && boss.turns !== lastTurns) {
@@ -426,7 +444,7 @@ test('BOSS-02 冰晶守卫：锥形预警与结算边界内外各一例，前摇
 test('MODE-01 单档困难规则：规则 ID 与数值派生入口、默认档回归不变、困难档存取一致', () => {
   assert.deepEqual(Object.keys(rules).sort(), ['hard', 'normal'])
   assert.equal(ruleOf('normal').enemyHp, 1); assert.equal(ruleOf('normal').enemyAtk, 1); assert.equal(ruleOf('normal').roomHeal, 30)
-  assert.equal(ruleOf('hard').enemyHp, 1.05); assert.equal(ruleOf('hard').enemyAtk, 1.05); assert.equal(ruleOf('hard').roomHeal, 25)
+  assert.equal(ruleOf('hard').enemyHp, 1.04); assert.equal(ruleOf('hard').enemyAtk, 1.04); assert.equal(ruleOf('hard').roomHeal, 25)
   assert.throws(() => ruleOf('nightmare' as RuleId), /规则不存在/)
   assert.throws(() => createRun(2, 'knight', 'default', 'nightmare' as RuleId), /规则不存在/)
 
@@ -435,7 +453,7 @@ test('MODE-01 单档困难规则：规则 ID 与数值派生入口、默认档�
   for (let id = 1; id < normal.actors.length; id++) {
     const def = monsters.find(m => m.id === rooms[0].spawns[id - 1].monster)!
     assert.equal(normal.actors[id].maxHp, def.hp); assert.equal(normal.actors[id].atk, def.atk)
-    assert.equal(hard.actors[id].maxHp, Math.round(def.hp * 1.05)); assert.equal(hard.actors[id].atk, Math.round(def.atk * 1.05))
+    assert.equal(hard.actors[id].maxHp, Math.round(def.hp * 1.04)); assert.equal(hard.actors[id].atk, Math.round(def.atk * 1.04))
     assert.deepEqual(derivedStats(hard, id), { maxHp: hard.actors[id].maxHp, atk: hard.actors[id].atk, def: hard.actors[id].def, crit: hard.actors[id].crit })
   }
   assert.equal(hard.actors[0].maxHp, normal.actors[0].maxHp); assert.equal(hard.actors[0].atk, normal.actors[0].atk)
@@ -460,6 +478,7 @@ test('MODE-01 单档困难规则：规则 ID 与数值派生入口、默认档�
       if (r.choices.length) {
         r.actors[0].hp = 10
         assert.equal(choose(r, 0), true)
+        if ((r.phase as string) === 'shop') shop(r)
         return r
       }
     }
@@ -474,7 +493,7 @@ test('MODE-01 单档困难规则：规则 ID 与数值派生入口、默认档�
   assert.equal(normalNext!.room, 1); assert.equal(hardNext!.room, 1)
   assert.equal(normalNext!.actors[0].hp, 10 + 30)
   assert.equal(hardNext!.actors[0].hp, 10 + 25)
-  assert.equal(hardNext!.actors[1].maxHp, Math.round(monsters.find(m => m.id === rooms[1].spawns[0].monster)!.hp * 1.05))
+  assert.equal(hardNext!.actors[1].maxHp, Math.round(monsters.find(m => m.id === rooms[1].spawns[0].monster)!.hp * 1.04))
 })
 
 test('MODE-02 无尽模式：四房循环、独立轮次、强化池耗尽与数值上限，10 轮无死循环或空选项', () => {
@@ -510,12 +529,13 @@ test('MODE-02 无尽模式：四房循环、独立轮次、强化池耗尽与数
   assert.deepEqual(derivedStats(normalProbe, 1), derivedStats(createRun(3), 1))
 
   // 种子 3 自动选首项可连续 10 轮：每轮 4 房循环，轮次独立递增，选卡 1–3 张且永不空选项。
-  const run = createRun(3, 'knight', 'default', 'normal', true, CLASSIC_PLAN); start(run)
-  let guard = 0, picks = 0, minChoices = 4, maxChoices = 0, saved = 0, firstChoiceJson = ''
+  const run = createRun(3, 'knight', 'default', 'normal', true); start(run)
+  let guard = 0, picks = 0, bought = 0, minChoices = 4, maxChoices = 0, saved = 0, firstChoiceJson = ''
   const cycles = new Set<number>()
   while (run.cycle < 10 && run.phase !== 'lost' && guard++ < 2000000) {
     step(run)
     if (run.phase === 'event') assert.equal(eventSkip(run), true)
+    if (run.phase === 'shop') { const before = run.upgrades.length; shop(run); bought += run.upgrades.length - before }
     if (run.phase === 'choice') {
       minChoices = Math.min(minChoices, run.choices.length); maxChoices = Math.max(maxChoices, run.choices.length)
       assert.ok(run.choices.length >= 1 && run.choices.length <= 3, '选卡数量 1–3')
@@ -530,7 +550,7 @@ test('MODE-02 无尽模式：四房循环、独立轮次、强化池耗尽与数
   assert.deepEqual(restore(save(run)), run)
   assert.ok(saved > 0 && minChoices >= 1 && maxChoices <= 3)
   assert.ok(minChoices < 3, '强化池耗尽前应出现不足三张的补位选卡')
-  assert.equal(picks, 26, '11 项标准强化 + 15 层余烬增益共 26 次选卡')
+  assert.equal(picks + bought, 26, '11 项标准强化 + 15 层余烬增益共 26 次，选卡与商店购买合计')
   assert.equal(run.upgrades.length, 26)
   assert.ok(picks < 40, '池耗尽且增益封顶后剩余房间应无选卡自动进入下一房')
   for (const r of rewards) assert.equal(run.upgrades.filter(id => id === r.id).length, 1)
@@ -553,7 +573,7 @@ test('EVENT-01 随机泉水：持久事件阶段、有种子抽取、购买/跳�
     const r = createRun(seed); start(r)
     let guard = 0
     while (r.phase !== 'event' && r.phase !== 'won' && r.phase !== 'lost' && r.time < 180 && guard++ < 100000) {
-      step(r); if (r.choices.length) choose(r, 0)
+      step(r); if (r.phase === 'shop') shop(r); if (r.choices.length) choose(r, 0)
     }
     return r
   }
@@ -598,8 +618,9 @@ test('ENDLESS-03 旧版无尽存档迁移：第 10 轮之后的旧曲线存档�
     const legacy = JSON.parse(save(run))
     for (const a of legacy.actors.slice(1)) {
       const def = monsters.find(m => m.id === rooms[legacy.plan[legacy.room]].spawns[a.id - 1].monster)!
-      const maxHp = Math.round(def.hp * 2), atk = Math.round(def.atk * 1.8)
-      a.hp = Math.round(a.hp * maxHp / a.maxHp); a.maxHp = maxHp; a.atk = atk
+      const [hp, atk] = LEGACY_BASE[def.id]
+      const maxHp = Math.round(hp * 2)
+      a.hp = Math.round(a.hp * maxHp / a.maxHp); a.maxHp = maxHp; a.atk = Math.round(atk * 1.8)
     }
     return legacy
   }
@@ -637,8 +658,9 @@ test('S2A-01 旧版祭司、困难档与无尽存档迁移：按旧公式保存�
   const toLegacy = (run: Run, hpK: number, atkK: number) => {
     for (const a of run.actors.slice(1)) {
       const def = monsters.find(m => m.id === rooms[run.plan[run.room]].spawns[a.id - 1].monster)!
-      const maxHp = Math.round(def.hp * hpK), atk = Math.round(def.atk * atkK)
-      a.hp = Math.round(a.hp * maxHp / a.maxHp); a.maxHp = maxHp; a.atk = atk
+      const [hp, atk] = LEGACY_BASE[def.id]
+      const maxHp = Math.round(hp * hpK)
+      a.hp = Math.round(a.hp * maxHp / a.maxHp); a.maxHp = maxHp; a.atk = Math.round(atk * atkK)
     }
   }
 
@@ -694,4 +716,53 @@ test('PLAN-01 房间计划：按种子选择、十二种组合覆盖、存档往
   assert.throws(() => createRun(5, 'knight', 'default', 'normal', false, [0, 0, 2, 3]), /房间计划不存在/)
   const forged = JSON.parse(save(run)); forged.plan = [0, 1, 2, 0]
   assert.throws(() => restore(JSON.stringify(forged)), /房间计划/)
+})
+
+test('SHOP-01 关间商店：固定货架、限购、存档往返、买不起跳过与非法货架拒绝', () => {
+  const toChoice = (seed: number) => {
+    const run = createRun(seed, 'knight', 'default', 'normal', false, CLASSIC_PLAN); start(run)
+    while (run.phase === 'battle') step(run)
+    if (run.phase === 'event') eventSkip(run)
+    return run
+  }
+  // 买不起任何东西：选完强化直接进入下一房。
+  const poor = toChoice(2); poor.gold = 0; poor.actors[0].hp = poor.actors[0].maxHp
+  assert.equal(choose(poor, 0), true); assert.equal(poor.phase, 'battle'); assert.equal(poor.room, 1); assert.equal(poor.shop, null)
+
+  // 买得起：进入商店，货架固定为药剂、强化、词条各一件，读档后不变。
+  const run = toChoice(2); run.gold = 200; run.actors[0].hp = run.actors[0].maxHp - 50
+  assert.equal(choose(run, 0), true); assert.equal(run.phase, 'shop')
+  assert.deepEqual(run.shop!.map(o => o.kind), ['heal', 'upgrade', 'affix'])
+  assert.deepEqual(run.shop!.map(o => o.cost), [SHOP.healCost, SHOP.upgradeCost[0], SHOP.affixCost])
+  assert.deepEqual(restore(save(run)), run)
+  // 购买：强化进列表并同步属性，药剂回血且不超上限，词条装上；每件限购一次，金币逐次扣除。
+  const up = run.shop![1] as { kind: 'upgrade'; id: string; cost: number; sold: boolean }
+  const atk = run.actors[0].atk, hp = run.actors[0].hp
+  assert.equal(shopBuy(run, 1), true); assert.equal(run.upgrades.includes(up.id), true); assert.equal(run.actors[0].atk, derivedStats(run, 0).atk)
+  assert.equal(shopBuy(run, 1), false)
+  assert.equal(shopBuy(run, 0), true); assert.equal(run.actors[0].hp, Math.min(run.actors[0].maxHp, hp + SHOP.heal))
+  assert.equal(shopBuy(run, 0), false)
+  const rune = (run.shop![2] as { id: string }).id
+  assert.equal(shopBuy(run, 2), true); assert.equal(run.affix, rune); assert.equal(shopBuy(run, 2), false)
+  assert.equal(run.gold, 200 - up.cost - SHOP.healCost - SHOP.affixCost)
+  assert.deepEqual(restore(save(run)), run)
+  // 离开后进入下一房；非商店阶段不能再买或离开。
+  assert.equal(shopLeave(run), true); assert.equal(run.phase, 'battle'); assert.equal(run.room, 1); assert.equal(run.shop, null)
+  assert.equal(shopLeave(run), false); assert.equal(shopBuy(run, 0), false)
+
+  // 强化池取之不尽时仍有货架；全部拥有后不再提供强化。
+  const dry = toChoice(2); dry.gold = 200; dry.upgrades = rewards.map(r => r.id); dry.choices = dry.choices.filter(id => !dry.upgrades.includes(id)).slice(0, 3)
+  if (dry.choices.length === 3) { assert.equal(choose(dry, 0), true); assert.deepEqual(dry.shop!.map(o => o.kind), ['heal', 'affix']) }
+
+  // 非法货架与旧档。
+  const shop = toChoice(2); shop.gold = 200; assert.equal(choose(shop, 0), true)
+  const forged = (mutate: (s: any) => void) => { const s = JSON.parse(save(shop)); mutate(s); assert.throws(() => restore(JSON.stringify(s)), /无效存档/) }
+  forged(s => { s.shop[0].cost = 0 })
+  forged(s => { s.shop[1].kind = 'heal' })
+  forged(s => { s.shop[1].sold = true })
+  forged(s => { s.shop[2].id = 'nope' })
+  forged(s => { s.shop = null })
+  forged(s => { s.phase = 'battle'; s.clearedAt = null; s.actors[1].hp = 1 })
+  const legacy = JSON.parse(save(poor)); delete legacy.shop
+  assert.equal(restore(JSON.stringify(legacy)).shop, null)
 })

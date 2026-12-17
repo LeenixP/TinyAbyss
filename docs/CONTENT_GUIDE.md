@@ -18,6 +18,7 @@
 
 - 查 [命中结算](../src/game/combat.ts) 的 `hit` 与 `impact`。寒霜刻印使用 `freeze` 保存持续秒数，雷击时设置目标的 `chill`，剑击时读取状态，[固定步进](../src/game/step.ts) 维护减速。类似机制先扩展 `Upgrade.mods` 或 `Effect`，同步 [配置校验](../src/content/validate.ts)。伤害与特效事件都在模拟层产生，禁止从动画回调反写血量。
 - 关间随机事件见 `events` 表与 [run.ts](../src/game/run.ts) 的 `eventRoll` / `eventBuy` / `eventSkip`。清场后按种子与房间哈希判定是否触发（不消耗 `run.rng`），进入持久 `event` 阶段并保存事件 ID；购买扣金币回血（封顶生命上限），金币不足不能购买，跳过不扣费，两者随后进入三选一。读档不会重抽，非事件阶段残留事件 ID 会被存档校验拒绝。当前事件为「幽泉」（15 金币回复 40 生命，概率 30%）。
+- 关间商店在 `run.ts` 的 `SHOP`、`shopBuy`、`shopLeave`：选完强化后买得起任何一件就进入 `shop` 阶段；货架由种子、房号与轮次确定并存入 `Run.shop`，存档校验要求每类至多一件、售出状态与已拥有的强化/词条一致。改价格或回复量只动 `SHOP`；改货架种类需要同步界面与校验。
 - 修改 ID、静态数值、关卡顺序、技能数组或持久字段前，检查 [存档校验](../src/game/save.ts)。版本 1 按当前内容核对状态，跨版本兼容需要显式迁移。不能静默加载为新局。
 
 职业用 `Unit.skills` 声明四槽技能 ID（`skillsFor(classId)` 取栏）；新增技能可先用 `frostburst` 的近身范围伤害模板替换一个槽位试装。

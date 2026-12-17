@@ -13,17 +13,17 @@ export const priest: Unit = {
 }
 
 const bones: Unit = {
-  id: 'bones', model: 'skeleton', name: '朽骨剑士', hp: 105, atk: 12, def: 1, crit: 0,
+  id: 'bones', model: 'skeleton', name: '朽骨剑士', hp: 131, atk: 13, def: 1, crit: 0,
   speed: 1.03, reach: 1.6, recovery: 1, swing: 0.87, fx: 'slash'
 }
 
 const gel: Unit = {
-  id: 'gel', model: 'slime', name: '碧凝胶', hp: 80, atk: 10, def: 0, crit: 0,
+  id: 'gel', model: 'slime', name: '碧凝胶', hp: 100, atk: 11, def: 0, crit: 0,
   speed: 0.86, reach: 1.45, recovery: 1.45, swing: 0.9, fx: 'shock'
 }
 
 /** 棘刺凝胶：复用 gel 数值与 spikes 装束的变种。 */
-export const thorn: Unit = { ...gel, id: 'thorn', name: '棘刺凝胶', hp: 86, atk: 11, speed: 0.94 }
+export const thorn: Unit = { ...gel, id: 'thorn', name: '棘刺凝胶', hp: 108, atk: 12, speed: 0.94 }
 
 /** 熔火锻王：阶段 I 每 3 次出手蓄力，生命降至一半进入阶段 II，蓄力更快更广。 */
 export const forgeBoss: BossConfig = {
@@ -44,15 +44,15 @@ export const classes: Unit[] = [knight, priest]
 
 export const monsters: Unit[] = [
   bones,
-  { ...bones, id: 'veteran', name: '守誓剑士', hp: 152, atk: 14, def: 2 },
+  { ...bones, id: 'veteran', name: '守誓剑士', hp: 190, atk: 16, def: 2 },
   gel,
   thorn,
   {
-    id: 'forge', model: 'boss', name: '熔火锻王', hp: 545, atk: 26, def: 2, crit: 0,
+    id: 'forge', model: 'boss', name: '熔火锻王', hp: 681, atk: 33, def: 2, crit: 0,
     speed: 1.6, reach: 2.7, recovery: 1.0, swing: 1.08, fx: 'fire', boss: forgeBoss
   },
   {
-    id: 'frostguard', model: 'boss', name: '冰晶守卫', hp: 548, atk: 25, def: 2, crit: 0,
+    id: 'frostguard', model: 'boss', name: '冰晶守卫', hp: 685, atk: 31, def: 2, crit: 0,
     speed: 1.48, reach: 2.6, recovery: 1.02, swing: 1.04, fx: 'frost', boss: frostguardBoss
   }
 ]

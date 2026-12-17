@@ -22,9 +22,29 @@ const visit=async query=>{
   assert(await page.evaluate(()=>!!document.querySelector('canvas').getContext('webgl2')))
 }
 const step=n=>page.evaluate(n=>{preview.advance(n);return preview.read()},n)
+/** 商店策略与模拟测试一致：强化优先，生命不足六成买药剂，空词条槽买词条，然后离开。 */
+async function shopUI(){
+  const buy=async(kind,when)=>{
+    const x=await page.evaluate(()=>preview.read())
+    const i=x.shop.findIndex(o=>o.kind===kind)
+    if(i<0||!when(x))return
+    const b=page.locator('[data-action="shop-buy-'+i+'"]')
+    if(!(await b.evaluate(el=>el.querySelector('.price').classList.contains('off'))))await b.click()
+  }
+  await buy('upgrade',()=>true)
+  await buy('heal',x=>x.actors[0].hp<=x.actors[0].maxHp*0.6)
+  await buy('affix',x=>!x.affix)
+  await click('shop-leave')
+}
 async function reach(frames){
   let x=await step(frames)
-  while(x.phase==='event'){ await click('event-skip'); x=await page.evaluate(()=>preview.read()) }
+  for(let guard=0;guard<60;guard++){
+    if(x.phase==='battle'){ x=await step(frames); continue }
+    if(x.phase==='shop')await shopUI()
+    else if(x.phase==='event')await click('event-skip')
+    else break
+    x=await page.evaluate(()=>preview.read())
+  }
   return x
 }
 async function inspectOn(target,name){
@@ -137,13 +157,20 @@ async function route(){
     assert.equal(pick.choices.length,3)
     if(!i)await inspect('05-choice')
     await click('pick-0')
+    if((await page.evaluate(()=>preview.read().phase))==='shop')await shopUI()
     if(i===1)await inspect('06-vault')
   }
   await inspect('07-forge')
-  const warning=await step(86)
-  assert.equal(warning.actors[1].action,'slam')
+  // 推进到首领的第一次重击预警（蓄力或锥形），再推进到命中之后；首领与时序按种子变化。
+  const heavy=['slam','cone']
+  let warning=await step(1),guard=0
+  while(guard++<300&&!heavy.includes(warning.actors[1].action))warning=await step(4)
+  assert.ok(heavy.includes(warning.actors[1].action),'首领应进入重击预警')
+  await step(20)
   await inspect('08-warning')
-  await step(38)
+  guard=0
+  while(guard++<200&&heavy.includes((await step(2)).actors[1].action)){}
+  await step(4)
   await inspect('09-impact')
   const won=await reach(3600)
   assert.equal(won.phase,'won')
@@ -152,7 +179,7 @@ async function route(){
   await click('same')
   const retry=await step(1)
   assert.equal(retry.seed,2);assert.equal(retry.room,0);assert.equal(retry.phase,'battle')
-  await visit('?capture&seed=3')
+  await visit('?capture&seed=1')
   await click('start')
   for(let i=0;i<3;i++){assert.equal((await reach(3600)).phase,'choice');await click('pick-0')}
   assert.equal((await reach(3600)).phase,'lost')
@@ -163,7 +190,7 @@ async function route(){
   assert.equal(fresh.classId,'knight')
   await click('start')
   assert.equal((await step(1)).phase,'battle')
-  console.log('固定种子 · 2 通关、3 战败、重开及三档视口通过 · 雷击帧 '+budget.calls+' 次绘制 / '+budget.triangles+' 三角面')
+  console.log('固定种子 · 2 通关、1 战败、重开及三档视口通过 · 雷击帧 '+budget.calls+' 次绘制 / '+budget.triangles+' 三角面')
 }
 async function classSelect(){
   await visit('?capture&seed=2')
@@ -230,11 +257,22 @@ async function keyboardUI(){
   assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-action')), 'pick-0')
   await page.keyboard.press('Enter')
   let st=await page.evaluate(()=>preview.read())
-  assert.equal(st.phase,'battle'); assert.equal(st.room,1); assert.equal(st.upgrades.length,1)
+  assert.equal(st.phase,'shop'); assert.equal(st.room,0); assert.equal(st.upgrades.length,1)
+  // 商店同样支持键盘：方向键移动，回车购买且只买一次，Esc 离开。
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-action')), 'shop-buy-0')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-action')), 'shop-buy-1')
+  const gold=st.gold
   await page.keyboard.press('Enter')
   st=await page.evaluate(()=>preview.read())
-  assert.equal(st.room,1); assert.equal(st.upgrades.length,1)
-  console.log('键盘选卡 · 方向键移动、回车只领取一次、关闭面板焦点回到触发按钮通过')
+  assert.equal(st.phase,'shop'); assert.equal(st.upgrades.length,2); assert.equal(st.gold,gold-30)
+  await page.keyboard.press('Enter')
+  st=await page.evaluate(()=>preview.read())
+  assert.equal(st.upgrades.length,2)
+  await page.keyboard.press('Escape')
+  st=await page.evaluate(()=>preview.read())
+  assert.equal(st.phase,'battle'); assert.equal(st.room,1)
+  console.log('键盘选卡 · 方向键移动、回车只领取一次、商店键盘购买与 Esc 离开、关闭面板焦点回到触发按钮通过')
 }
 async function conflictUI(){
   const ctx=await browser.newContext({offline:true,viewport:{width:480,height:540}})
@@ -313,6 +351,7 @@ async function eventUI(){
   await click('start')
   assert.equal((await reach(3600)).phase,'choice')
   await click('pick-0')
+  if((await page.evaluate(()=>preview.read().phase))==='shop')await shopUI()
   const before=await step(3600)
   assert.equal(before.phase,'event'); assert.equal(before.event,'spring')
   await inspect('16-event')
@@ -321,6 +360,7 @@ async function eventUI(){
   assert.equal(after.phase,'choice'); assert.equal(after.gold, before.gold-15)
   assert.equal(after.actors[0].hp, Math.min(after.actors[0].maxHp, before.actors[0].hp+40))
   await visit('?capture&seed=1'); await click('start'); await reach(3600); await click('pick-0')
+  if((await page.evaluate(()=>preview.read().phase))==='shop')await shopUI()
   assert.equal((await step(3600)).phase,'event')
   await click('event-skip')
   after=await page.evaluate(()=>preview.read())
@@ -328,8 +368,8 @@ async function eventUI(){
   console.log('随机泉水 · 事件阶段、购买回血与跳过通过')
 }
 async function endlessUI(){
-  // 种子 5 自动选首项可稳定完成多轮无尽循环。
-  await visit('?capture&seed=5')
+  // 种子 3 自动选首项并按策略购物可稳定完成多轮无尽循环。
+  await visit('?capture&seed=3')
   await click('settings')
   await page.locator('[data-action="endless"]').click()
   let r=await page.evaluate(()=>preview.read())
@@ -346,11 +386,38 @@ async function endlessUI(){
   await inspect('24-endless-choice')
   await click('pick-0')
   r=await page.evaluate(()=>preview.read())
+  if(r.phase==='shop'){ await click('shop-leave'); r=await page.evaluate(()=>preview.read()) }
   assert.equal(r.phase,'battle'); assert.equal(r.room,0); assert.equal(r.cycle,1); assert.equal(r.endless,true)
   await step(20)
   assert.equal(await page.locator('.floor small').innerText(),'轮2 1/4')
   await inspect('25-endless-cycle2')
   console.log('无尽模式 · 开局切换、四房循环与轮次续战通过')
+}
+async function shopPanel(){
+  await visit('?capture&seed=2')
+  await click('start')
+  assert.equal((await reach(3600)).phase,'choice')
+  await click('pick-0')
+  let r=await page.evaluate(()=>preview.read())
+  assert.equal(r.phase,'shop'); assert.deepEqual(r.shop.map(o=>o.kind),['heal','upgrade','affix'])
+  const text=await page.locator('.panel').innerText()
+  assert.ok(text.includes('行脚商') && text.includes('离开商店') && text.includes('余烬药剂'))
+  await inspect('26-shop')
+  // 买强化：扣金币、进入强化列表、同一件不能买两次。
+  const i=r.shop.findIndex(o=>o.kind==='upgrade'), before=r.gold, n=r.upgrades.length
+  if(before>=r.shop[i].cost){
+    await click('shop-buy-'+i)
+    r=await page.evaluate(()=>preview.read())
+    assert.equal(r.gold,before-r.shop[i].cost); assert.equal(r.upgrades.length,n+1); assert.equal(r.shop[i].sold,true)
+    assert.ok((await page.locator('[data-action="shop-buy-'+i+'"]').innerText()).includes('已售出'))
+    await click('shop-buy-'+i)
+    assert.deepEqual(await page.evaluate(()=>preview.read()),r)
+  }
+  // Esc 离开商店进入下一房。
+  await page.keyboard.press('Escape')
+  r=await page.evaluate(()=>preview.read())
+  assert.equal(r.phase,'battle'); assert.equal(r.room,1); assert.equal(r.shop,null)
+  console.log('关间商店 · 货架、购买、限购与离开通过')
 }
 async function ruleUI(){
   const ctx=await browser.newContext({offline:true,viewport:{width:480,height:540}})
@@ -374,7 +441,7 @@ async function ruleUI(){
   await p.locator('[data-action="start"]').first().click()
   await p.waitForTimeout(140)
   st=await run(); assert.equal(st.rule,'hard')
-  assert.equal(st.actors[1].maxHp,Math.round(normalFirst.maxHp*1.05)); assert.equal(st.actors[1].atk,Math.round(normalFirst.atk*1.05))
+  assert.equal(st.actors[1].maxHp,Math.round(normalFirst.maxHp*1.04)); assert.equal(st.actors[1].atk,Math.round(normalFirst.atk*1.04))
   await p.reload(); await p.waitForSelector('body[data-ready] canvas')
   assert.equal((await run()).rule,'hard')
   await p.locator('[data-action="settings"]').click()
@@ -477,6 +544,7 @@ try{
   await endlessUI()
   await outfitUI()
   await eventUI()
+  await shopPanel()
   await frostguardUI()
   await workshop()
   console.log('Chrome '+browser.version()+' · file:// 断网 · 工坊全特效无异常'+(visual?' · 已写入 screenshots/':''))

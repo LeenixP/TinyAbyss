@@ -40,6 +40,11 @@ export interface Rule {
   roomHeal: number
 }
 
+/** 商店货架上的一件商品：药剂、强化或词条。 */
+export type ShopOffer =
+  | { kind: 'heal'; cost: number; sold: boolean }
+  | { kind: 'upgrade' | 'affix'; id: string; cost: number; sold: boolean }
+
 export interface Run {
   version: 1
   classId: string
@@ -51,7 +56,7 @@ export interface Run {
   cycle: number
   seed: number
   rng: number
-  phase: 'ready' | 'battle' | 'choice' | 'event' | 'won' | 'lost'
+  phase: 'ready' | 'battle' | 'choice' | 'event' | 'shop' | 'won' | 'lost'
   /** 房位索引从 0 开始，当前房间模板见 rooms[run.plan[run.room]] */
   room: number
   /** 本局四个房位各自选用的房间模板下标；旧档缺省为经典顺序。 */
@@ -74,6 +79,8 @@ export interface Run {
   affix: string | null
   /** 当前待决的泉水事件 ID；非 event 阶段为 null。 */
   event: string | null
+  /** 商店阶段的固定货架；其他阶段为 null，旧档缺省 null。 */
+  shop: ShopOffer[] | null
   /** 开局外观 ID，对应 content/landscapes.ts 的 outfits；旧档缺省为 default。 */
   outfit: string
   /** 胜利结算是否已计入独立档案，避免重复读取或读档重复发奖。 */

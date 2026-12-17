@@ -1,11 +1,11 @@
 import { affixes, boonCaps, boons, classes, events, monsters, plans, rewards, rooms, skills, SLOTS } from '../content/dungeon'
 import { outfits } from '../content/landscapes'
-import type { Actor, Rule, RuleId, Run, Skill, Unit, Upgrade } from './types'
+import type { Actor, Rule, RuleId, Run, ShopOffer, Skill, Unit, Upgrade } from './types'
 
 export const DT = 1 / 60
 export const rules: Record<RuleId, Rule> = {
   normal: { id: 'normal', name: '标准', description: '默认规则：敌人与换房恢复保持基础数值。', enemyHp: 1, enemyAtk: 1, roomHeal: 30 },
-  hard: { id: 'hard', name: '困难', description: '敌人生命 +5%、攻击 +5%，换房仅恢复 25 生命。', enemyHp: 1.05, enemyAtk: 1.05, roomHeal: 25 }
+  hard: { id: 'hard', name: '困难', description: '敌人生命 +4%、攻击 +4%，换房仅恢复 25 生命。', enemyHp: 1.04, enemyAtk: 1.04, roomHeal: 25 }
 }
 
 export function ruleOf(id: RuleId): Rule {
@@ -107,21 +107,24 @@ export function previewAffix(run: Run, affixId: string | null) {
   return { before, after, delta }
 }
 
+/** 把派生属性写回英雄：生命上限提高时按增量补生命。 */
+function syncHero(run: Run) {
+  const next = statsOf(run), hero = run.actors[0]
+  if (!hero) return
+  hero.atk = next.atk; hero.def = next.def; hero.crit = next.crit
+  if (hero.hp > 0) {
+    const gain = Math.max(0, next.maxHp - hero.maxHp)
+    hero.maxHp = next.maxHp
+    hero.hp = Math.min(hero.maxHp, hero.hp + gain)
+  } else hero.maxHp = next.maxHp
+}
+
 /** 替换单一武器槽的词条（null 卸下）。旧词条不会残留；返回是否发生变化。 */
 export function setAffix(run: Run, affixId: string | null): boolean {
   if (affixId !== null && !affixById.has(affixId)) return false
   if (run.affix === affixId) return false
-  const next = statsOf(run, affixId)
   run.affix = affixId
-  const hero = run.actors[0]
-  if (hero) {
-    hero.atk = next.atk; hero.def = next.def; hero.crit = next.crit
-    if (hero.hp > 0) {
-      const gain = Math.max(0, next.maxHp - hero.maxHp)
-      hero.maxHp = next.maxHp
-      hero.hp = Math.min(hero.maxHp, hero.hp + gain)
-    } else hero.maxHp = next.maxHp
-  }
+  syncHero(run)
   return true
 }
 
@@ -207,7 +210,7 @@ export function createRun(seed: number, classId = 'knight', outfit = 'default', 
   const run: Run = {
     version: 1, classId, rule, endless: !!endless, cycle: 0, plan: [...plan], outfit, rewarded: false, seed: seed >>> 0, rng: seed >>> 0, phase: 'ready', room: 0, actors: [],
     bossPhase: 1, time: 0, roomTime: 0, gold: 0, kills: 0, auto: true, cooldowns: [], queued: -1,
-    upgrades: [], affix: null, event: null, choices: [], clearedAt: null
+    upgrades: [], affix: null, event: null, shop: null, choices: [], clearedAt: null
   }
   enter(run)
   return run
@@ -246,17 +249,72 @@ export function reward(run: Run) {
     run.choices.push(available.splice(index, 1)[0])
   }
   if (run.choices.length) { run.phase = 'choice'; return }
-  // 强化池耗尽且余烬增益均达上限：直接进入下一房/下一轮，不产生空选项。
+  // 强化池耗尽且余烬增益均达上限：没有选卡，仍按正常流程经过商店或直接进入下一房。
+  advance(run)
+}
+
+/** 关间商店：药剂固定，其余货架由种子、房号与轮次确定，不消耗随机序列。 */
+export const SHOP = { heal: 35, healCost: 18, affixCost: 24, upgradeCost: [30, 40, 50] }
+
+function shopHash(run: Run, salt: number) {
+  let h = (run.seed ^ Math.imul(run.room + 1, 0x9e3779b1) ^ Math.imul(run.cycle + 1, 0x85ebca6b) ^ Math.imul(salt, 0xc2b2ae35)) >>> 0
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0
+  return (h ^ (h >>> 16)) >>> 0
+}
+
+function shopOffers(run: Run): ShopOffer[] {
+  const offers: ShopOffer[] = [{ kind: 'heal', cost: SHOP.healCost, sold: false }]
+  const pool = rewards.filter(r => !run.upgrades.includes(r.id))
+  if (pool.length) offers.push({ kind: 'upgrade', id: pool[shopHash(run, 1) % pool.length].id, cost: SHOP.upgradeCost[Math.min(run.room, SHOP.upgradeCost.length - 1)], sold: false })
+  const runes = affixes.filter(a => a.id !== run.affix)
+  if (runes.length) offers.push({ kind: 'affix', id: runes[shopHash(run, 2) % runes.length].id, cost: SHOP.affixCost, sold: false })
+  return offers
+}
+
+/** 这件商品现在买得起且有用。 */
+function affordable(run: Run, o: ShopOffer) {
+  if (run.gold < o.cost) return false
+  if (o.kind === 'heal') return run.actors[0].hp < run.actors[0].maxHp
+  if (o.kind === 'upgrade') return !run.upgrades.includes(o.id)
+  return o.id !== run.affix
+}
+
+/** 选完强化后：买得起任何一件就进商店，否则直接进入下一房。 */
+function advance(run: Run) {
+  const offers = shopOffers(run)
+  run.shop = offers.some(o => affordable(run, o)) ? offers : null
+  if (run.shop) { run.choices = []; run.phase = 'shop'; return }
   nextRoom(run)
   enter(run)
   run.phase = 'battle'
 }
 
-export function choose(run: Run, index: number) {
-  if (run.phase !== 'choice' || !Number.isInteger(index) || !run.choices[index]) return false
-  run.upgrades.push(run.choices[index])
+/** 购买一件商品。货架固定、每件限购一次；金币不足、已售出或当前无用时返回 false。 */
+export function shopBuy(run: Run, index: number): boolean {
+  if (run.phase !== 'shop' || !run.shop) return false
+  const o = run.shop[index]
+  if (!o || o.sold || !affordable(run, o)) return false
+  run.gold -= o.cost
+  o.sold = true
+  if (o.kind === 'heal') run.actors[0].hp = Math.min(run.actors[0].maxHp, run.actors[0].hp + SHOP.heal)
+  else if (o.kind === 'upgrade') { run.upgrades.push(o.id); syncHero(run) }
+  else setAffix(run, o.id)
+  return true
+}
+
+export function shopLeave(run: Run): boolean {
+  if (run.phase !== 'shop') return false
+  run.shop = null
   nextRoom(run)
   enter(run)
   run.phase = 'battle'
+  return true
+}
+
+export function choose(run: Run, index: number) {
+  if (run.phase !== 'choice' || !Number.isInteger(index) || !run.choices[index]) return false
+  run.upgrades.push(run.choices[index])
+  advance(run)
   return true
 }

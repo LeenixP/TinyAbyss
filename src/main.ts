@@ -1,4 +1,4 @@
-import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, eventBuy, eventSkip, validate, monsters, rooms, CLASSIC_PLAN } from './game'
+import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, eventBuy, eventSkip, shopBuy, shopLeave, validate, monsters, rooms, CLASSIC_PLAN } from './game'
 import { outfits } from './content/landscapes'
 import { World } from './engine/world'
 import { fit, mount, style } from './ui/hud'
@@ -62,6 +62,11 @@ function game(){
     }else if(id.startsWith('pick-')){
       if(!choose(r,slot))return
       s.paused=false
+    }else if(id.startsWith('shop-buy-')){
+      // 按钮编号是 shop-buy-N，编号在第三段。
+      if(!shopBuy(r,Number(id.split('-')[2])))hud.toast('无法购买：金币不足、已售出或当前用不上')
+    }else if(id==='shop-leave'){
+      if(!shopLeave(r))return
     }else if(id.startsWith('skill-')){
       const sk=skillsFor(r.classId)[slot]
       if(sk&&(r.phase==='ready'||s.paused))hud.toast(sk.name+' · '+sk.description)
@@ -116,7 +121,7 @@ function game(){
         if(id==='same')start(s.run)
         break
     }
-    if(s.run!==r||id.startsWith('pick-')||id.startsWith('event-'))acc=0
+    if(s.run!==r||id.startsWith('pick-')||id.startsWith('event-')||id.startsWith('shop-'))acc=0
     previous=performance.now()
     persist(s)
     hud.sync(s)
@@ -153,7 +158,8 @@ function game(){
     if(e.repeat){if(e.key==='Enter')e.preventDefault();return}
     if(e.ctrlKey||e.metaKey||e.altKey)return
     if(e.key==='Escape'&&s.panel)action('close')
-    else if(!s.panel&&s.run.phase==='choice'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+    else if(e.key==='Escape'&&s.run.phase==='shop')action('shop-leave')
+    else if(!s.panel&&(s.run.phase==='choice'||s.run.phase==='shop')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
       const cards=[...document.querySelectorAll<HTMLElement>('.overlay .card')]
       if(cards.length){
         e.preventDefault()

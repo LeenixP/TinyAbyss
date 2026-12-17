@@ -1,5 +1,5 @@
 export type * from './types'
-export { createRun, DT, start, canUse, useSkill, choose, upgrades, cooldown, skillsFor, statsOf, previewAffix, setAffix, eventRoll, eventBuy, eventSkip, rules, ruleOf, derivedStats, ENDLESS_LIMITS, CLASSIC_PLAN, planOf, roomOf, validPlan } from './run'
+export { createRun, DT, start, canUse, useSkill, choose, upgrades, cooldown, skillsFor, statsOf, previewAffix, setAffix, eventRoll, eventBuy, eventSkip, rules, ruleOf, derivedStats, ENDLESS_LIMITS, CLASSIC_PLAN, planOf, roomOf, validPlan, SHOP, shopBuy, shopLeave } from './run'
 export { step } from './step'
 export { save, restore } from './save'
 export { validate } from '../content/validate'

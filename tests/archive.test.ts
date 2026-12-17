@@ -7,7 +7,7 @@ import {
 } from '../src/session'
 import { outfits } from '../src/content/landscapes'
 import { screen } from '../src/ui/screens'
-import { CLASSIC_PLAN, createRun, start, step, choose, eventSkip, restore, save, type Run } from '../src/game'
+import { CLASSIC_PLAN, createRun, start, step, choose, eventSkip, restore, save, shopBuy, shopLeave, type Run } from '../src/game'
 
 function memoryStore(initial: Record<string,string> = {}) {
   const map = new Map(Object.entries(initial))
@@ -58,6 +58,11 @@ test('META-01 独立图鉴档案：独立版本键、首次击杀、合并写入
   while (full.phase !== 'won' && full.phase !== 'lost' && full.time < 180 && guard++ < 200000) {
     step(full)
     if (full.phase === 'event') eventSkip(full)
+    if (full.phase === 'shop' && full.shop) {
+      shopBuy(full, full.shop.findIndex(o => o.kind === 'upgrade'))
+      if (full.actors[0].hp <= full.actors[0].maxHp * 0.6) shopBuy(full, full.shop.findIndex(o => o.kind === 'heal'))
+      shopLeave(full)
+    }
     if (full.choices.length) choose(full, 0)
   }
   assert.equal(full.phase, 'won')
