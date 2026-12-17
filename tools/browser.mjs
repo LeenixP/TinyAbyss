@@ -401,7 +401,7 @@ async function outfitUI(){
   await p.locator('[data-action="codex"]').click()
   await p.locator('.panel').waitFor()
   const text=await p.locator('.panel').innerText()
-  assert.ok(text.includes('首胜成就：已达成') && text.includes('霜蓝誓约') && text.includes('已解锁'))
+  assert.ok(text.includes('首胜') && text.includes('霜蓝誓约') && text.includes('已解锁') && text.includes('无尽最远') && text.includes('淬火') && text.includes('未解锁'))
   assert.deepEqual(errs,[])
   await ctx.close()
   console.log('首胜成就与外观 · 解锁档案展示、开局装备霜蓝誓约与实战持久化通过')

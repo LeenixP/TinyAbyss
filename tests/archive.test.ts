@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  ARCHIVE_KEY, FIRST_WIN, FIRST_WIN_OUTFIT, emptyArchive, loadArchive, saveArchive, parseArchive,
-  defeatedMonsters, recordKills, settleRun, type Store
+  ARCHIVE_KEY, ACHIEVEMENTS, FIRST_WIN, FIRST_WIN_OUTFIT, emptyArchive, loadArchive, saveArchive, parseArchive,
+  defeatedMonsters, recordKills, settleEndless, settleRun, type Store
 } from '../src/session'
 import { outfits } from '../src/content/landscapes'
 import { screen } from '../src/ui/screens'
@@ -35,13 +35,22 @@ test('META-01 独立图鉴档案：独立版本键、首次击杀、合并写入
   assert.deepEqual(archive.kills, ['bones', 'gel'])
   assert.equal(saveArchive(archive, store), true)
   assert.equal(map.has('tiny-abyss.v1'), false, '档案写入独立键，不触碰本局存档键')
-  assert.deepEqual(JSON.parse(map.get(ARCHIVE_KEY)!), { version: 1, kills: ['bones', 'gel'], wins: 0, outfits: [], achievements: [] })
+  assert.deepEqual(JSON.parse(map.get(ARCHIVE_KEY)!), { version: 1, kills: ['bones', 'gel'], wins: 0, outfits: [], achievements: [], best: 0 })
 
   // 另一窗口以较旧档案写入：合并并集，不丢已记录首次击杀。
   const other = { ...emptyArchive(), kills: ['veteran'] }
   assert.equal(saveArchive(other, store), true)
   assert.deepEqual(other.kills, ['bones', 'gel', 'veteran'])
   assert.deepEqual(loadArchive(store).kills, ['bones', 'gel', 'veteran'])
+
+  // 最远轮次：旧档案缺省为 0，非法值被拒绝，合并取较大值。
+  assert.equal(parseArchive(JSON.stringify({ version: 1, kills: [], wins: 0, outfits: [], achievements: [] }))!.best, 0)
+  assert.equal(parseArchive(JSON.stringify({ ...emptyArchive(), best: -1 })), null)
+  assert.equal(parseArchive(JSON.stringify({ ...emptyArchive(), best: 1.5 })), null)
+  assert.equal(parseArchive(JSON.stringify({ ...emptyArchive(), best: 'x' })), null)
+  assert.equal(saveArchive({ ...emptyArchive(), best: 12 }, store), true)
+  assert.equal(saveArchive({ ...emptyArchive(), best: 3 }, store), true)
+  assert.equal(loadArchive(store).best, 12)
 
   // 通关时能够记录全部房间的怪物（含首领）。
   const full = createRun(2); start(full)
@@ -100,7 +109,7 @@ test('META-02 首胜成就与外观解锁：同局只发一次，读档/重复�
   assert.equal(again.rewarded, true)
   assert.equal(settleRun(archive, again), false); assert.equal(archive.wins, 1)
   const codex = screen({ ...session, panel: 'codex' })
-  assert.ok(codex.includes('首胜成就：已达成') && codex.includes('已解锁，可在开局装备'))
+  assert.ok(codex.includes('首胜') && codex.includes(outfits[FIRST_WIN_OUTFIT].name) && codex.includes('已解锁'))
 
   // 第二次通关：次数累加，成就与外观仍只记一次。
   const second = createRun(3); second.phase = 'won'
@@ -123,4 +132,54 @@ test('META-02 首胜成就与外观解锁：同局只发一次，读档/重复�
   assert.deepEqual(loadArchive(store), archive)
   assert.equal(parseArchive(JSON.stringify({ ...emptyArchive(), outfits: ['nope'] })), null)
   assert.equal(parseArchive(JSON.stringify({ ...emptyArchive(), achievements: ['nope'] })), null)
+})
+
+
+test('META-03 成就、最远轮次与外观解锁：困难通关、无尽轮次阈值、幂等与档案合并', () => {
+  assert.ok(ACHIEVEMENTS.every(a => a.name && a.description && (!a.outfit || Object.hasOwn(outfits, a.outfit))))
+
+  // 困难通关：首胜与淬火同时发放；同一局只结算一次。
+  const hard = createRun(2, 'knight', 'default', 'hard'); hard.phase = 'won'
+  const archive = emptyArchive()
+  assert.equal(settleRun(archive, hard), true)
+  assert.deepEqual(archive.achievements, [FIRST_WIN, 'hard-win'])
+  assert.deepEqual(archive.outfits, [FIRST_WIN_OUTFIT, 'embergold'])
+  assert.equal(settleRun(archive, hard), false)
+  assert.deepEqual(archive.achievements, [FIRST_WIN, 'hard-win'])
+
+  // 无尽：进入第 5 / 10 / 20 轮发放成就与外观；最远轮次只增不减；重复调用幂等。
+  const endless = createRun(3, 'knight', 'default', 'normal', true)
+  assert.equal(settleEndless(archive, endless), true)
+  assert.equal(archive.best, 1)
+  endless.cycle = 3
+  assert.equal(settleEndless(archive, endless), true)
+  assert.equal(archive.best, 4); assert.ok(!archive.achievements.includes('endless-5'))
+  endless.cycle = 4
+  assert.equal(settleEndless(archive, endless), true)
+  assert.equal(archive.best, 5)
+  assert.ok(archive.achievements.includes('endless-5') && archive.outfits.includes('voidviolet'))
+  assert.equal(settleEndless(archive, endless), false)
+  endless.cycle = 9
+  assert.equal(settleEndless(archive, endless), true)
+  assert.ok(archive.achievements.includes('endless-10') && archive.outfits.includes('verdant'))
+  endless.cycle = 2
+  assert.equal(settleEndless(archive, endless), false)
+  assert.equal(archive.best, 10)
+  endless.cycle = 19
+  assert.equal(settleEndless(archive, endless), true)
+  assert.ok(archive.achievements.includes('endless-20'))
+  // 标准模式不记录轮次。
+  assert.equal(settleEndless(archive, createRun(3)), false)
+
+  // 档案往返与合并：最远轮次取较大值。
+  const { store } = memoryStore()
+  assert.equal(saveArchive(archive, store), true)
+  assert.deepEqual(loadArchive(store), archive)
+  assert.equal(saveArchive({ ...emptyArchive(), best: 25 }, store), true)
+  assert.equal(loadArchive(store).best, 25)
+
+  // 档案页列出成就、外观与最远轮次。
+  const session = { run: endless, paused: true, low: false, speed: 1 as const, panel: 'codex' as const, storage: 'local' as const, revision: 0, conflict: false, archive, imported: false }
+  const html = screen(session)
+  assert.ok(html.includes('无尽最远') && html.includes('第 20 轮') && html.includes('尽头回望') && html.includes(outfits.voidviolet.name))
 })

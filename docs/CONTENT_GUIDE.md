@@ -48,10 +48,10 @@
 
 奖励池处理：`rewards` 11 项常规强化各限一次；无尽模式下未获得常规强化不足三张时，从 `boons`（余烬锋芒/壁垒/心火/汲能，`boonCaps` 为 4/4/4/3 层）补足候选，同一张选卡内不重复；当常规强化拿完且余烬增益封顶后，`reward` 直接推进下一房/下一轮（phase 保持 `battle`、不会进入空的 `choice`）。`upgrades` 映射合并 `rewards` 与 `boons` 供界面与 `mod` 求和，标准模式的奖励池与随机序列保持不变。
 
-数值上限：`ENDLESS_LIMITS` 规定每轮敌人生命 +10%、攻击 +8%，最高 2.0×/1.8×，第 10 轮后封顶；与规则倍率相乘后在 `derivedStats` 中取整。存档校验在无尽模式下允许 1–3 张选卡、余烬增益重复至上限、`upgrades.length <= 4*cycle+room`，`kills` 按 `cycle * 每轮怪物总数` 累计；标准模式保持原唯一性与三张选卡约束。
+数值上限：`ENDLESS_LIMITS` 规定前 10 轮每轮敌人生命 +10%、攻击 +8%（第 10 轮为 2.0×/1.8×），之后每轮 +25%/+12%，第 40 轮封顶于 9.5×/5.4×；与规则倍率相乘后在 `derivedStats` 中取整。存档校验在无尽模式下允许 1–3 张选卡、余烬增益重复至上限、`upgrades.length <= 4*cycle+room`，`kills` 按 `cycle * 每轮怪物总数` 累计；标准模式保持原唯一性与三张选卡约束。
 
 ## 外观与首胜成就
 
-`content/landscapes.ts` 的 `outfits` 定义开局可选外观：`default` 始终可用，`frostblue`（霜蓝誓约）由首次通关解锁，只覆盖英雄配色（cloth/armor/hair/trim/glow），不改变任何数值。`engine/world.ts` 在重建单位时把所选外观配色叠加到职业装束之上；存档字段 `Run.outfit` 校验外观 ID，`Run.rewarded` 防止同一局重复结算。`session.settleRun` 在胜利时一次性累加 `wins`、写入成就 `first-win` 与外观解锁；`ui/hud.ts` 在 ready 阶段且解锁了额外外观时显示 `.outfit-row` 选择条，`ui/screens.ts` 的冒险档案与胜利结算展示成就和解锁状态。
+`content/landscapes.ts` 的 `outfits` 定义开局可选外观：`default` 始终可用，`frostblue`（霜蓝誓约）由首次通关解锁，`embergold`（熔金誓约）由困难通关解锁，`voidviolet`（虚空回响）与 `verdant`（翠焰誓约）分别由无尽第 5、10 轮解锁；都只覆盖英雄配色（cloth/armor/hair/trim/glow），不改变任何数值。`engine/world.ts` 在重建单位时把所选外观配色叠加到职业装束之上；存档字段 `Run.outfit` 校验外观 ID，`Run.rewarded` 防止同一局重复结算。`session.settleRun` 在胜利时一次性累加 `wins`、写入成就 `first-win` 与外观解锁；`ui/hud.ts` 在 ready 阶段且解锁了额外外观时显示 `.outfit-row` 选择条，`ui/screens.ts` 的冒险档案与胜利结算展示成就和解锁状态。
 
 主题/布局样例：`engine/scene/themes.ts` 的 `garden` 废弃庭院配色，`content/landscapes.ts` 的 `layouts.courtyard`（gate -0.32 与 intro 出生点）及 `dungeon.trialRooms` 的 courtyard 试装房间。它不在默认 4 房进度表，工坊场景下拉可选「废弃庭院」。

@@ -21,7 +21,13 @@ export interface HeroOutfit {
 export const outfits:Record<string,HeroOutfit>={
   default:{name:'余烬红',description:'余烬骑士与星辉祭司的初始披风配色。'},
   frostblue:{name:'霜蓝誓约',description:'首次通关解锁：冰蓝披风、银甲与寒霜辉光。',
-    colors:{cloth:0x2c74b8,armor:0xcdeeff,hair:0xdff8ff,trim:0xa6e4f5,glow:0x8cfaff}}
+    colors:{cloth:0x2c74b8,armor:0xcdeeff,hair:0xdff8ff,trim:0xa6e4f5,glow:0x8cfaff}},
+  embergold:{name:'熔金誓约',description:'困难通关解锁：炭黑披风、鎏金甲与熔火辉光。',
+    colors:{cloth:0x2b2a33,armor:0xe6c06a,hair:0xf0d48a,trim:0xfff0b0,glow:0xffb347}},
+  voidviolet:{name:'虚空回响',description:'无尽第 5 轮解锁：紫罗兰披风与虚空辉光。',
+    colors:{cloth:0x5b2d91,armor:0x9a8fc7,hair:0xe6dcff,trim:0xd9b8ff,glow:0xc39bff}},
+  verdant:{name:'翠焰誓约',description:'无尽第 10 轮解锁：翠绿披风与生机辉光。',
+    colors:{cloth:0x1f7a4d,armor:0xbfe8cf,hair:0xfff2c2,trim:0x9af0b8,glow:0x7dffb0}}
 }
 export const costumes:Record<string,ActorOptions>={
   veteran:{helmet:'horned',shield:true,colors:{glow:0x78f6ff}},

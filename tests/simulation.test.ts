@@ -487,14 +487,19 @@ test('MODE-02 无尽模式：四房循环、独立轮次、强化池耗尽与数
   assert.equal(legacyRestored.endless, false); assert.equal(legacyRestored.cycle, 0)
   assert.equal(legacyRestored.rule, 'normal')
 
-  // 轮次成长与数值上限：每轮递增，到上限后保持不变。
+  // 轮次成长与数值上限：前 10 轮每轮递增，之后加速，到第 40 轮封顶后保持不变。
   const probe = createRun(3, 'knight', 'default', 'normal', true)
   const def = monsters.find(m => m.id === rooms[0].spawns[0].monster)!
   const base = derivedStats(probe, 1)
   probe.cycle = 1; const step1 = derivedStats(probe, 1)
+  probe.cycle = ENDLESS_LIMITS.softCap; const soft = derivedStats(probe, 1)
+  probe.cycle = ENDLESS_LIMITS.softCap + 1; const late = derivedStats(probe, 1)
   probe.cycle = ENDLESS_LIMITS.cycleCap; const capped = derivedStats(probe, 1)
   probe.cycle = ENDLESS_LIMITS.cycleCap + 40; const beyond = derivedStats(probe, 1)
   assert.ok(step1.maxHp > base.maxHp && step1.atk > base.atk)
+  assert.equal(soft.maxHp, Math.round(def.hp * 2), '第 10 轮为 2.0×')
+  assert.ok(late.maxHp > soft.maxHp && late.atk > soft.atk, '封顶后继续加速成长')
+  assert.ok(capped.maxHp > late.maxHp)
   assert.deepEqual(beyond, capped)
   assert.equal(capped.maxHp, Math.round(def.hp * ENDLESS_LIMITS.enemyHpMax))
   assert.equal(capped.atk, Math.round(def.atk * ENDLESS_LIMITS.enemyAtkMax))

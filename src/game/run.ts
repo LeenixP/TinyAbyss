@@ -12,8 +12,11 @@ export function ruleOf(id: RuleId): Rule {
   if (!Object.hasOwn(rules, id)) throw new Error('规则不存在')
   return rules[id]
 }
-/** 无尽模式敌人轮次成长与上限：每轮生命 +10%、攻击 +8%，最高 2.0×/1.8×，10 轮后封顶。 */
-export const ENDLESS_LIMITS = { cycleCap: 10, enemyHpStep: 0.1, enemyAtkStep: 0.08, enemyHpMax: 2, enemyAtkMax: 1.8 }
+/**
+ * 无尽模式敌人轮次成长与上限：前 10 轮每轮生命 +10%、攻击 +8%；之后加速，第 40 轮封顶（9.5× / 5.4×）。
+ * 封顶值按满配英雄的实测极限设定（敌人约 6× 生命、4× 攻击才会被击败），保证无尽模式最终一定会结束。
+ */
+export const ENDLESS_LIMITS = { softCap: 10, cycleCap: 40, enemyHpStep: 0.1, enemyAtkStep: 0.08, lateHpStep: 0.25, lateAtkStep: 0.12, enemyHpMax: 9.5, enemyAtkMax: 5.4 }
 export const upgrades: Record<string, Upgrade> = Object.fromEntries([...rewards, ...boons].map(item => [item.id, item]))
 const roster = new Map([...classes, ...monsters].map(unit => [unit.id, unit]))
 const skillById = new Map(skills.map(skill => [skill.id, skill]))
@@ -65,9 +68,10 @@ export interface UnitStats { maxHp: number; atk: number; def: number; crit: numb
 export function derivedStats(run: Run, id: number): UnitStats {
   const def = unit(run, id), rule = ruleOf(run.rule), hero = id === 0
   const cycle = Math.min(Math.max(0, run.cycle), ENDLESS_LIMITS.cycleCap)
-  const grow = (step: number, cap: number) => run.endless ? Math.min(cap, 1 + step * cycle) : 1
-  const hpScale = rule.enemyHp * grow(ENDLESS_LIMITS.enemyHpStep, ENDLESS_LIMITS.enemyHpMax)
-  const atkScale = rule.enemyAtk * grow(ENDLESS_LIMITS.enemyAtkStep, ENDLESS_LIMITS.enemyAtkMax)
+  const grow = (step: number, late: number, cap: number) => run.endless
+    ? Math.min(cap, 1 + step * Math.min(cycle, ENDLESS_LIMITS.softCap) + late * Math.max(0, cycle - ENDLESS_LIMITS.softCap)) : 1
+  const hpScale = rule.enemyHp * grow(ENDLESS_LIMITS.enemyHpStep, ENDLESS_LIMITS.lateHpStep, ENDLESS_LIMITS.enemyHpMax)
+  const atkScale = rule.enemyAtk * grow(ENDLESS_LIMITS.enemyAtkStep, ENDLESS_LIMITS.lateAtkStep, ENDLESS_LIMITS.enemyAtkMax)
   return {
     maxHp: hero ? def.hp + mod(run, 'maxHp') : Math.round(def.hp * hpScale),
     atk: hero ? def.atk + mod(run, 'atk') : Math.round(def.atk * atkScale),

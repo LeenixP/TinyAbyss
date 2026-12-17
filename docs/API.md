@@ -16,7 +16,7 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 | 调用 | 约定 |
 |---|---|
 | createRun(seed, classId?, outfit?, rule?, endless?) / start(run) | 种子转为 uint32，默认 knight（可选 priest）、default 外观、normal 规则、标准模式（endless=false）。未知职业/外观/规则抛错。ready 进入 battle。 |
-| ENDLESS_LIMITS / boons / boonCaps | 无尽轮次成长上限（cycleCap 10、每轮敌人生命 +10%/攻击 +8%、最高 2.0×/1.8×）与余烬增益表（每项层数上限 4/4/4/3）。 |
+| ENDLESS_LIMITS / boons / boonCaps | 无尽轮次成长（softCap 10：前 10 轮每轮敌人生命 +10%/攻击 +8%；之后每轮 +25%/+12%，cycleCap 40 封顶于 9.5×/5.4×）与余烬增益表（每项层数上限 4/4/4/3）。 |
 | rules / ruleOf(id) / derivedStats(run, id) | 规则表与数值派生入口。`normal`：敌人 1×/1×、换房恢复 30；`hard`：敌人生命 ×1.15（四舍五入）、攻击 ×1.1（四舍五入）、换房恢复 20。`derivedStats` 按 `Run.rule` 给出英雄（叠加强化/词条）或敌人的最终生命/攻击/防御/暴击，开局与存档校验共用。 |
 | skillsFor(classId) | 返回职业四槽技能数组，顺序同 HUD 的 1–4 与自动施放顺序。未知职业抛错。 |
 | evolutions | 技能进化表：`skill` + 两个 `requires` 强化 + `power`/`decay`。`combat.impact` 按集合判定，与取得顺序无关。 |
@@ -45,11 +45,12 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 
 ## 独立档案（会话层）
 
-- 键 `tiny-abyss.archive.v1`，结构 `{ version: 1, kills: string[], wins: number, outfits: string[], achievements: string[] }`，与本局存档键 `tiny-abyss.v1` 分离。
-- `loadArchive(store?)` / `saveArchive(archive, store?)`：读写前与已存档案按并集合并击杀/外观/成就，`wins` 取较大值；未知版本或损坏数据拒绝读取且不覆盖原存储。`store` 可注入用于测试。
+- 键 `tiny-abyss.archive.v1`，结构 `{ version: 1, kills: string[], wins: number, outfits: string[], achievements: string[], best: number }`，与本局存档键 `tiny-abyss.v1` 分离。`best` 为无尽模式到达过的最高轮次（从 1 起），旧档案缺省 0。
+- `loadArchive(store?)` / `saveArchive(archive, store?)`：读写前与已存档案按并集合并击杀/外观/成就，`wins` 与 `best` 取较大值；未知版本或损坏数据拒绝读取且不覆盖原存储。`store` 可注入用于测试。
 - `defeatedMonsters(run)` 复用本局击杀状态（已清房间 + 当前房间倒下的怪物）得到怪物 ID；`recordKills(archive, ids)` 仅追加首次击杀并保留顺序。
 - `persist(session)` 在非隔离、非冲突且非导入会话中同步档案；`session.imported` 标记来自导入存档的当前局，不写入档案。
-- `settleRun(archive, run)`：仅当 `run.phase === 'won'` 且 `run.rewarded === false` 时结算一次——置 `rewarded = true`、`wins += 1`，并确保成就 `first-win` 与外观 `frostblue` 各入档一次；重复读取胜利界面/读档不会重复发奖。
+- `settleRun(archive, run)`：仅当 `run.phase === 'won'` 且 `run.rewarded === false` 时结算一次——置 `rewarded = true`、`wins += 1`，并确保成就 `first-win` 与外观 `frostblue` 各入档一次；困难规则通关另发成就 `hard-win` 与外观 `embergold`；重复读取胜利界面/读档不会重复发奖。
+- `ACHIEVEMENTS` 成就表（id、name、description、outfit）与 `settleEndless(archive, run)`：无尽模式随时记录到达过的最高轮次 `best`，进入第 5 / 10 / 20 轮分别发放 `endless-5`（外观 `voidviolet`）、`endless-10`（外观 `verdant`）、`endless-20`；幂等，标准模式不记录。
 - `Run.outfit`（默认 `default`，对应 `content/landscapes.ts` 的 `outfits`）与 `Run.rewarded` 随 v1 存档保存；旧档缺省为 `default` / `false`，未知外观与非法标记会被存档校验拒绝。
 
 ## 无尽模式字段
