@@ -1,4 +1,4 @@
-import type { Affix, Room, Skill, Unit, Upgrade } from '../game/types'
+import type { Affix, Evolution, Room, Skill, Unit, Upgrade } from '../game/types'
 
 export const knight: Unit = {
   id: 'knight', model: 'hero', name: '余烬骑士', hp: 135, atk: 14, def: 3, crit: 0.12,
@@ -99,6 +99,12 @@ export const affixes: Affix[] = [
   { id: 'ward', name: '守御铭文', description: '防御 +1，生命上限 +10。', icon: 'shield', mods: { def: 1, maxHp: 10 } },
   { id: 'siphon', name: '汲能铭文', description: '造成的伤害 5% 转化为生命。', icon: 'heart', mods: { leech: 0.05 } },
   { id: 'tempo', name: '疾驰铭文', description: '所有技能冷却时间缩短 10%。', icon: 'gem', mods: { haste: 0.1 } }
+]
+
+/** 两次指定强化的技能进化：取得顺序无关，按集合判定。 */
+export const evolutions: Evolution[] = [
+  { id: 'judgment', name: '天罚雷暴', skill: 'arc', requires: ['echo', 'ice'],
+    description: '连环雷进化为天罚：伤害 170%，每次弹射不再衰减。', power: 1.7, decay: 1 }
 ]
 
 function at(monster: string, x: number, z: number) { return { monster, x, z } }

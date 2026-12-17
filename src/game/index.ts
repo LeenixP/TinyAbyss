@@ -3,4 +3,4 @@ export { createRun, DT, start, canUse, useSkill, choose, upgrades, cooldown, ski
 export { step } from './step'
 export { save, restore } from './save'
 export { validate } from '../content/validate'
-export { classes, rooms, skills, monsters, affixes } from '../content/dungeon'
+export { classes, rooms, skills, monsters, affixes, evolutions } from '../content/dungeon'

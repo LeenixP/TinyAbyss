@@ -1,7 +1,7 @@
 import { effects, icons, models, motions } from '../contracts/visual'
-import { affixes, classes, monsters, rewards, rooms, skills } from './dungeon'
+import { affixes, classes, evolutions, monsters, rewards, rooms, skills } from './dungeon'
 
-const catalog = { classes, monsters, rewards, rooms, skills, affixes }
+const catalog = { classes, monsters, rewards, rooms, skills, affixes, evolutions }
 const statKeys = ['atk', 'def', 'maxHp', 'crit', 'chain', 'leech', 'retaliate', 'haste', 'freeze', 'execute']
 const whole = (v: number) => Number.isInteger(v) && v >= 0
 const positive = (v: number) => Number.isFinite(v) && v > 0
@@ -28,6 +28,7 @@ export function validate(custom: Partial<typeof catalog> = {}) {
   identities(c.skills, '技能')
   identities(c.rewards, '强化')
   identities(c.affixes, '词条')
+  identities(c.evolutions, '进化')
   identities(c.rooms, '房间')
   check(c.classes.some(u => u.id === 'knight') && c.classes.every(u => u.model === 'hero') &&
     c.monsters.every(u => u.model !== 'hero'), '职业与怪物')
@@ -67,6 +68,10 @@ export function validate(custom: Partial<typeof catalog> = {}) {
     const fields = Object.entries(r.mods)
     check(fields.length && fields.every(([key, v]) => statKeys.includes(key) && positive(v) &&
       (!['maxHp', 'def', 'atk', 'chain'].includes(key) || whole(v))), r.id + ' 强化属性')
+  }
+  for (const e of c.evolutions) {
+    check(c.skills.some(s => s.id === e.skill) && e.requires.length === 2 && e.requires.every(id => c.rewards.some(r => r.id === id)) &&
+      e.requires[0] !== e.requires[1] && e.description.trim() && positive(e.power) && e.decay > 0 && e.decay <= 1, e.id + ' 进化条件')
   }
   // 只统计单局最多能同时获得的增益。
   const sum = (stat: 'crit' | 'haste') => c.rewards.map(r => r.mods[stat] ?? 0).sort((a, b) => b - a)

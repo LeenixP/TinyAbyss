@@ -17,6 +17,7 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 |---|---|
 | createRun(seed, classId?) / start(run) | 种子转为 uint32，默认 knight（可选 priest）。ready 进入 battle。 |
 | skillsFor(classId) | 返回职业四槽技能数组，顺序同 HUD 的 1–4 与自动施放顺序。未知职业抛错。 |
+| evolutions | 技能进化表：`skill` + 两个 `requires` 强化 + `power`/`decay`。`combat.impact` 按集合判定，与取得顺序无关。 |
 | step(run) | 前进 DT，返回有顺序的 GameEvent[]，非战斗阶段返回空数组。先处理本帧事件再绘制。 |
 | canUse / useSkill(run, index) | 检测或预定，返回布尔值。索引从 0 开始，可先移动到作用距离。cooldown(run, index) 返回总冷却。 |
 | choose(run, index) | 只在 choice 有效。读 choices 中的 ID，叠加一次再换房。won / lost 需建立新局。 |

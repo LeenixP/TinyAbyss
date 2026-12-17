@@ -114,6 +114,16 @@ export interface Affix {
   mods: Mods
 }
 
+export interface Evolution {
+  id: string
+  name: string
+  skill: string
+  requires: [string, string]
+  description: string
+  power: number
+  decay: number
+}
+
 export interface Room {
   id: string
   name: string

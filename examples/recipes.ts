@@ -1,7 +1,7 @@
 /** npm run examples。只在当前进程试装，退出不改变正式数据和存档。 */
 import assert from 'node:assert/strict'
 import type { Skill, Upgrade, Unit, Room } from '../src/game'
-import { rewards, skills, monsters, rooms, classes, frostburst } from '../src/content/dungeon'
+import { rewards, skills, monsters, rooms, classes, frostburst, evolutions } from '../src/content/dungeon'
 import { layouts, type Layout } from '../src/content/landscapes'
 import { themes } from '../src/engine/scene/themes'
 import { createActor } from '../src/engine/actors'
@@ -20,6 +20,7 @@ const layout:Layout={...layouts.crypt,theme:'vault',gate:-.5,garden:[[-3,4],[4,1
 assert(themes[layout.theme] && Math.abs(layout.gate)<=1)
 // 仅本示例进程在 game 模块第一次加载前安装草案，正式内容直接编辑数据表。
 skills[1]=shard
+evolutions[0].skill=shard.id
 rewards.push(sword)
 monsters.push(guard)
 rooms.unshift(shrine)

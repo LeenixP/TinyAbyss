@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { IMPACT } from '../src/contracts/visual'
+import { screen } from '../src/ui/screens'
 import { classes, rewards } from '../src/content/dungeon'
 import {
-  affixes, canUse, createRun, choose, cooldown, DT, previewAffix, restore, rooms, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
+  affixes, canUse, createRun, choose, cooldown, DT, evolutions, previewAffix, restore, rooms, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
   type GameEvent, type Run
 } from '../src/game/index'
 
@@ -228,4 +229,29 @@ test('AFFIX-01 武器词条：预览与实战一致、替换不叠加、卸下�
   assert.throws(() => restore(JSON.stringify(bad)), /无效存档/)
   const legacy = JSON.parse(save(createRun(2))); delete legacy.affix
   assert.equal(restore(JSON.stringify(legacy)).affix, null)
+})
+
+
+test('GROW-01 两次指定强化进化雷击：取得顺序无关、条件生效、属性页可查', () => {
+  const evo = evolutions.find(e => e.skill === 'arc')!
+  assert.deepEqual([...evo.requires].sort(), ['echo', 'ice'])
+  const shoot = (ups: string[]) => {
+    const r = createRun(2); start(r); r.auto = false; r.upgrades = ups
+    useSkill(r, 1)
+    const ev: GameEvent[] = []
+    for (let i = 0; i < 200; i++) { ev.push(...step(r)); if (ev.some(e => e.type === 'fx' && e.fx === 'bolt')) break }
+    return { hp: r.actors.map(a => a.hp), bolts: ev.filter(e => e.type === 'fx' && e.fx === 'bolt').length }
+  }
+  const base = shoot([]), echo = shoot(['echo'])
+  const one = shoot(['echo', 'ice']), two = shoot(['ice', 'echo'])
+  assert.deepEqual(one, two)
+  assert.notDeepEqual(one.hp, echo.hp)
+  assert.equal(one.bolts, echo.bolts)
+  assert.ok(one.hp.slice(1).reduce((a, b) => a + b, 0) < echo.hp.slice(1).reduce((a, b) => a + b, 0))
+
+  const run = createRun(2); start(run); run.upgrades = ['ice', 'echo']
+  const html = screen({ run, paused: true, low: false, speed: 1, panel: 'pack', storage: 'local' })
+  assert.ok(html.includes('天罚雷暴') && html.includes('已激活'))
+  const inactive = screen({ run: { ...run, upgrades: ['ice'] }, paused: true, low: false, speed: 1, panel: 'pack', storage: 'local' })
+  assert.ok(inactive.includes('天罚雷暴') && inactive.includes('未激活'))
 })

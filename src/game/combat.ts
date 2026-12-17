@@ -1,3 +1,4 @@
+import { evolutions } from '../content/dungeon'
 import type { FxId } from '../contracts/visual'
 import { mod, random, skillsFor, unit } from './run'
 import type { Actor, GameEvent, Point, Run } from './types'
@@ -69,7 +70,7 @@ function hit(run: Run, out: GameEvent[], source: Actor, target: Actor, power: nu
   }
 }
 
-function chain(run: Run, out: GameEvent[], source: Actor, first: Actor, power: number, jumps: number, effect: FxId) {
+function chain(run: Run, out: GameEvent[], source: Actor, first: Actor, power: number, jumps: number, effect: FxId, decay = 0.8) {
   const seen = new Set<Actor>()
   const extra = mod(run, 'chain')
   let prev = source
@@ -92,7 +93,7 @@ function chain(run: Run, out: GameEvent[], source: Actor, first: Actor, power: n
     }
     prev = to
     to = alive.sort((a, b) => distance(a, prev) - distance(b, prev))[0]
-    power *= 0.8
+    power *= decay
   }
 }
 
@@ -116,7 +117,9 @@ export function impact(run: Run, out: GameEvent[], a: Actor) {
   const skill = skillsFor(run.classId).find(s => s.id === a.action)!
   const effect = skill.effect
   if (effect.type === 'damage' && effect.jumps) {
-    chain(run, out, a, target, effect.power, effect.jumps, skill.fx)
+    const evolved = evolutions.find(e => e.skill === skill.id && e.requires.every(id => run.upgrades.includes(id)))
+    if (evolved) chain(run, out, a, target, evolved.power, effect.jumps, skill.fx, evolved.decay)
+    else chain(run, out, a, target, effect.power, effect.jumps, skill.fx)
     return
   }
   fx(out, skill.fx, a, target, skill.range || 1.3, 0.55)
