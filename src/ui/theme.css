@@ -23,7 +23,7 @@ header:after,footer:after{content:"";position:absolute;left:8px;right:8px;bottom
 .brand,.floor,.coins,.skills,.tools{display:flex;align-items:center}
 .brand{font:bold italic 21px/1 var(--serif);color:#ffe2ae;gap:5px;text-shadow:0 2px 1px #0008;white-space:nowrap}
 .brand .art{width:26px;height:30px}
-.floor{gap:6px;margin-left:9px;padding-left:13px;border-left:1px solid #7f765e96;letter-spacing:1px}
+.floor{gap:6px;margin-left:9px;padding-left:13px;border-left:1px solid #7f765e96;letter-spacing:1px;white-space:nowrap}
 .floor .glyph{width:17px;color:var(--brass)}
 .floor small{letter-spacing:0;color:#dfc79e;font:14px Georgia}
 .coins{margin-left:auto;min-width:44px;margin-right:5px;font:16px Georgia;color:#ffe3ab;gap:5px}

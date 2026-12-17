@@ -122,6 +122,15 @@ export const events: EventDef[] = [
   { id: 'spring', name: '幽泉', description: '岩缝间涌出一汪温热的泉水。花费 15 金币，回复 40 点生命。', cost: 15, heal: 40 }
 ]
 
+/** 无尽模式强化池耗尽后的可重复余烬增益，不进入标准关间奖励池。 */
+export const boons: Upgrade[] = [
+  { id: 'ember-edge', name: '余烬锋芒', kind: '技艺', icon: 'sword', description: '攻击 +2，可重复叠加（最多 4 层）。', mods: { atk: 2 } },
+  { id: 'ember-ward', name: '余烬壁垒', kind: '技艺', icon: 'shield', description: '防御 +1，可重复叠加（最多 4 层）。', mods: { def: 1 } },
+  { id: 'ember-vital', name: '余烬心火', kind: '遗物', icon: 'heart', description: '生命上限 +12，可重复叠加（最多 4 层）。', mods: { maxHp: 12 } },
+  { id: 'ember-siphon', name: '余烬汲能', kind: '遗物', icon: 'amulet', description: '吸血 +5%，可重复叠加（最多 3 层）。', mods: { leech: 0.05 } }
+]
+export const boonCaps: Record<string, number> = { 'ember-edge': 4, 'ember-ward': 4, 'ember-vital': 4, 'ember-siphon': 3 }
+
 /** 单一武器槽可选词条。同一时间只装一条；换词条是替换，不叠加。 */
 export const affixes: Affix[] = [
   { id: 'edge', name: '锋刃铭文', description: '武器攻击 +2。', icon: 'sword', mods: { atk: 2 } },

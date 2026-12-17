@@ -82,7 +82,7 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
       outfitRow.hidden=!ready||unlocked.length<2
       for(const id of unlocked) btn('outfit-'+id).setAttribute('aria-pressed',String(id===r.outfit))
       set(el('.floor span'),rooms[r.room].name)
-      set(el('.floor small'),r.room+1+' / '+rooms.length)
+      set(el('.floor small'),r.endless?'轮'+(r.cycle+1)+' '+(r.room+1)+'/'+rooms.length:r.room+1+' / '+rooms.length)
       set(el('.coins b'),String(r.gold))
       set(el('.hero-info strong'),hero.name)
       set(el('.hero-info em'),hero.shield?'护盾 '+hero.shield:'')
@@ -120,7 +120,7 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
       set(btn('speed'),s.speed+'×')
       btn('start').hidden=!ready&&!(battle&&s.paused)
       set(el('.embark span'),ready?'开始冒险':'继续冒险')
-      const key=[r.phase,s.panel,s.low,r.seed,r.room,r.classId,r.rule,r.outfit,r.affix,s.conflict].join(':')
+      const key=[r.phase,s.panel,s.low,r.seed,r.room,r.classId,r.rule,r.endless,r.cycle,r.outfit,r.affix,s.conflict].join(':')
       if(force||old!==key){
         old=key
         overlay.innerHTML=screen(s)

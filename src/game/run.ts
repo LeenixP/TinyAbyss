@@ -1,4 +1,4 @@
-import { affixes, classes, events, monsters, rewards, rooms, skills } from '../content/dungeon'
+import { affixes, boonCaps, boons, classes, events, monsters, rewards, rooms, skills } from '../content/dungeon'
 import { outfits } from '../content/landscapes'
 import type { Actor, Rule, RuleId, Run, Skill, Unit, Upgrade } from './types'
 
@@ -12,7 +12,9 @@ export function ruleOf(id: RuleId): Rule {
   if (!Object.hasOwn(rules, id)) throw new Error('规则不存在')
   return rules[id]
 }
-export const upgrades: Record<string, Upgrade> = Object.fromEntries(rewards.map(item => [item.id, item]))
+/** 无尽模式敌人轮次成长与上限：每轮生命 +10%、攻击 +8%，最高 2.0×/1.8×，10 轮后封顶。 */
+export const ENDLESS_LIMITS = { cycleCap: 10, enemyHpStep: 0.1, enemyAtkStep: 0.08, enemyHpMax: 2, enemyAtkMax: 1.8 }
+export const upgrades: Record<string, Upgrade> = Object.fromEntries([...rewards, ...boons].map(item => [item.id, item]))
 const roster = new Map([...classes, ...monsters].map(unit => [unit.id, unit]))
 const skillById = new Map(skills.map(skill => [skill.id, skill]))
 const affixById = new Map(affixes.map(affix => [affix.id, affix]))
@@ -62,9 +64,13 @@ export interface UnitStats { maxHp: number; atk: number; def: number; crit: numb
 /** 规则数值派生入口：英雄叠加强化/词条，敌人按 Run.rule 缩放生命与攻击后取整。 */
 export function derivedStats(run: Run, id: number): UnitStats {
   const def = unit(run, id), rule = ruleOf(run.rule), hero = id === 0
+  const cycle = Math.min(Math.max(0, run.cycle), ENDLESS_LIMITS.cycleCap)
+  const grow = (step: number, cap: number) => run.endless ? Math.min(cap, 1 + step * cycle) : 1
+  const hpScale = rule.enemyHp * grow(ENDLESS_LIMITS.enemyHpStep, ENDLESS_LIMITS.enemyHpMax)
+  const atkScale = rule.enemyAtk * grow(ENDLESS_LIMITS.enemyAtkStep, ENDLESS_LIMITS.enemyAtkMax)
   return {
-    maxHp: hero ? def.hp + mod(run, 'maxHp') : Math.round(def.hp * rule.enemyHp),
-    atk: hero ? def.atk + mod(run, 'atk') : Math.round(def.atk * rule.enemyAtk),
+    maxHp: hero ? def.hp + mod(run, 'maxHp') : Math.round(def.hp * hpScale),
+    atk: hero ? def.atk + mod(run, 'atk') : Math.round(def.atk * atkScale),
     def: def.def + (hero ? mod(run, 'def') : 0),
     crit: def.crit + (hero ? mod(run, 'crit') : 0)
   }
@@ -98,6 +104,7 @@ export function setAffix(run: Run, affixId: string | null): boolean {
 /** 有种子且不消耗 run.rng 的泉水抽签：同种子同房间恒定。 */
 export function eventRoll(run: Run): boolean {
   let h = (run.seed ^ Math.imul(run.room + 1, 0x9e3779b1)) >>> 0
+  if (run.cycle) h = (h ^ Math.imul(run.cycle, 0x85ebca6b)) >>> 0
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0
   return ((h ^ (h >>> 16)) >>> 0) % 100 < 30
@@ -167,12 +174,12 @@ function enter(run: Run) {
   })
 }
 
-export function createRun(seed: number, classId = 'knight', outfit = 'default', rule: RuleId = 'normal'): Run {
+export function createRun(seed: number, classId = 'knight', outfit = 'default', rule: RuleId = 'normal', endless = false): Run {
   if (!classes.some(c => c.id === classId)) throw new Error('职业不存在')
   if (!Object.hasOwn(outfits, outfit)) throw new Error('外观不存在')
   ruleOf(rule)
   const run: Run = {
-    version: 1, classId, rule, outfit, rewarded: false, seed: seed >>> 0, rng: seed >>> 0, phase: 'ready', room: 0, actors: [],
+    version: 1, classId, rule, endless: !!endless, cycle: 0, outfit, rewarded: false, seed: seed >>> 0, rng: seed >>> 0, phase: 'ready', room: 0, actors: [],
     bossPhase: 1, time: 0, roomTime: 0, gold: 0, kills: 0, auto: true, cooldowns: [], queued: -1,
     upgrades: [], affix: null, event: null, choices: [], clearedAt: null
   }
@@ -184,19 +191,45 @@ export function start(run: Run) {
   if (run.phase === 'ready') run.phase = 'battle'
 }
 
+function nextRoom(run: Run) {
+  if (run.room + 1 === rooms.length) {
+    run.room = 0
+    if (run.endless) run.cycle++
+  } else run.room++
+}
+
 export function reward(run: Run) {
-  const available = rewards.filter(r => !run.upgrades.includes(r.id))
-  for (let i = 0; i < 3; i++) {
-    const index = Math.floor(random(run) * available.length)
-    run.choices.push(available.splice(index, 1)[0].id)
+  if (!run.endless) {
+    // 标准模式：固定抽三张未获得的强化，保持旧随机序列。
+    const available = rewards.filter(r => !run.upgrades.includes(r.id))
+    for (let i = 0; i < 3; i++) {
+      const index = Math.floor(random(run) * available.length)
+      run.choices.push(available.splice(index, 1)[0].id)
+    }
+    run.phase = 'choice'
+    return
   }
-  run.phase = 'choice'
+  // 无尽模式：先抽未获得的常规强化，不足三张时以未达层数上限的余烬增益补足。
+  const available = rewards.filter(r => !run.upgrades.includes(r.id)).map(r => r.id)
+  for (const b of boons) {
+    const owned = run.upgrades.filter(id => id === b.id).length
+    if (owned < (boonCaps[b.id] ?? 0) && !available.includes(b.id)) available.push(b.id)
+  }
+  for (let i = 0; i < 3 && available.length; i++) {
+    const index = Math.floor(random(run) * available.length)
+    run.choices.push(available.splice(index, 1)[0])
+  }
+  if (run.choices.length) { run.phase = 'choice'; return }
+  // 强化池耗尽且余烬增益均达上限：直接进入下一房/下一轮，不产生空选项。
+  nextRoom(run)
+  enter(run)
+  run.phase = 'battle'
 }
 
 export function choose(run: Run, index: number) {
   if (run.phase !== 'choice' || !Number.isInteger(index) || !run.choices[index]) return false
   run.upgrades.push(run.choices[index])
-  run.room++
+  nextRoom(run)
   enter(run)
   run.phase = 'battle'
   return true

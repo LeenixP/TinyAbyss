@@ -44,13 +44,13 @@ function game(){
     }else if(id.startsWith('class-')){
       const classId=id.slice(6)
       if(r.phase!=='ready'||classId===r.classId)return
-      s.run=createRun(r.seed,classId,r.outfit,r.rule);s.run.auto=r.auto
+      s.run=createRun(r.seed,classId,r.outfit,r.rule,r.endless);s.run.auto=r.auto
       if(r.affix)setAffix(s.run,r.affix)
     }else if(id.startsWith('outfit-')){
       const outfitId=id.slice(7)
       if(r.phase!=='ready'||r.outfit===outfitId||!Object.hasOwn(outfits,outfitId))return
       if(outfitId!=='default'&&!s.archive.outfits.includes(outfitId))return
-      const next=createRun(r.seed,r.classId,outfitId,r.rule);next.auto=r.auto
+      const next=createRun(r.seed,r.classId,outfitId,r.rule,r.endless);next.auto=r.auto
       if(r.affix)setAffix(next,r.affix)
       s.run=next;s.imported=false
       hud.toast('已装备外观 · '+outfits[outfitId].name)
@@ -70,10 +70,18 @@ function game(){
       case 'rule':{
         if(r.phase!=='ready')return
         const nextRule=r.rule==='normal'?'hard':'normal'
-        const next=createRun(r.seed,r.classId,r.outfit,nextRule);next.auto=r.auto
+        const next=createRun(r.seed,r.classId,r.outfit,nextRule,r.endless);next.auto=r.auto
         if(r.affix)setAffix(next,r.affix)
         s.run=next;s.imported=false
         hud.toast('冒险规则 · '+(nextRule==='hard'?'困难':'标准'))
+        break
+      }
+      case 'endless':{
+        if(r.phase!=='ready')return
+        const next=createRun(r.seed,r.classId,r.outfit,r.rule,!r.endless);next.auto=r.auto
+        if(r.affix)setAffix(next,r.affix)
+        s.run=next;s.imported=false
+        hud.toast('冒险模式 · '+(next.endless?'无尽四房循环':'标准四房通关'))
         break
       }
       case 'speed':s.speed=s.speed===1?2:s.speed===2?3:1;break
@@ -95,7 +103,7 @@ function game(){
         if(s.storage==='invalid')s.storage='local'
         break
       case 'fresh':case 'same':
-        s.run=createRun(id==='same'?r.seed:freshSeed(), r.classId, r.outfit, r.rule)
+        s.run=createRun(id==='same'?r.seed:freshSeed(), r.classId, r.outfit, r.rule, r.endless)
         s.run.auto=r.auto
         s.imported=false
         s.panel=null;s.paused=false

@@ -1,5 +1,5 @@
 # 当前任务
 
-「MODE-01 单档困难规则」已完成（见 HANDOFF）；构筑 P1、EVENT-01、BOSS-01/02、META-01/02、MODE-01 已完成。
+「MODE-02 无尽模式」已完成（见 HANDOFF）。BACKLOG 所列任务（SAVE/VIEW/PERF/SKILL/ITEM/MOB/MAP/UI/BAL/BUG/CLASS/AFFIX/EVENT/GROW/BOSS/META/MODE）已全部收口，完整游戏目标达成。
 
-下一步：MODE-02 无尽模式（四房循环、独立轮次、强化池耗尽与数值上限）——最后一个待领取任务。
+后续可选方向：独立商店、音频、更多首领/职业/事件内容与长期挑战模式。

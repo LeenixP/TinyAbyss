@@ -1,7 +1,7 @@
 import { effects, icons, models, motions } from '../contracts/visual'
-import { affixes, classes, events, evolutions, monsters, rewards, rooms, skills } from './dungeon'
+import { affixes, boonCaps, boons, classes, events, evolutions, monsters, rewards, rooms, skills } from './dungeon'
 
-const catalog = { classes, monsters, rewards, rooms, skills, affixes, evolutions, events }
+const catalog = { classes, monsters, rewards, boons, rooms, skills, affixes, evolutions, events }
 const statKeys = ['atk', 'def', 'maxHp', 'crit', 'chain', 'leech', 'retaliate', 'haste', 'freeze', 'execute']
 const whole = (v: number) => Number.isInteger(v) && v >= 0
 const positive = (v: number) => Number.isFinite(v) && v > 0
@@ -29,6 +29,7 @@ export function validate(custom: Partial<typeof catalog> = {}) {
   identities(units, '单位')
   identities(c.skills, '技能')
   identities(c.rewards, '强化')
+  identities(c.boons, '余烬增益')
   identities(c.affixes, '词条')
   identities(c.evolutions, '进化')
   identities(c.events, '事件')
@@ -85,12 +86,19 @@ export function validate(custom: Partial<typeof catalog> = {}) {
   for (const ev of c.events) check(ev.description.trim() && whole(ev.cost) && whole(ev.heal) && ev.cost > 0 && ev.heal > 0, ev.id + ' 事件数值')
   // 最后一次三选一时需仍有三个未获得的强化。
   check(c.rooms.length === 1 || c.rewards.length >= c.rooms.length + 1, '可选强化不足')
-  for (const r of c.rewards) {
-    check(icons.includes(r.icon) && r.description.trim() && ['装备', '遗物', '技艺'].includes(r.kind), r.id + ' 强化外观')
+  const checkUpgrade = (r: { id: string; icon: any; description: string; kind: string; mods: Record<string, number> }, label: string) => {
+    check(icons.includes(r.icon) && r.description.trim() && ['装备', '遗物', '技艺'].includes(r.kind), r.id + ' ' + label + '外观')
     const fields = Object.entries(r.mods)
     check(fields.length && fields.every(([key, v]) => statKeys.includes(key) && positive(v) &&
-      (!['maxHp', 'def', 'atk', 'chain'].includes(key) || whole(v))), r.id + ' 强化属性')
+      (!['maxHp', 'def', 'atk', 'chain'].includes(key) || whole(v))), r.id + ' ' + label + '属性')
   }
+  for (const r of c.rewards) checkUpgrade(r, '强化')
+  const rewardIds = new Set(c.rewards.map(r => r.id))
+  for (const b of c.boons) {
+    checkUpgrade(b, '余烬增益')
+    check(!rewardIds.has(b.id) && whole(boonCaps[b.id] ?? -1) && (boonCaps[b.id] ?? 0) >= 1 && (boonCaps[b.id] ?? 0) <= 99, b.id + ' 余烬增益上限')
+  }
+  check(c.boons.every(b => Object.keys(boonCaps).includes(b.id)), '余烬增益上限表')
   for (const e of c.evolutions) {
     check(c.skills.some(s => s.id === e.skill) && e.requires.length === 2 && e.requires.every(id => c.rewards.some(r => r.id === id)) &&
       e.requires[0] !== e.requires[1] && e.description.trim() && positive(e.power) && e.decay > 0 && e.decay <= 1, e.id + ' 进化条件')

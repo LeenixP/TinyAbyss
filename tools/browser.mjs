@@ -327,6 +327,31 @@ async function eventUI(){
   assert.equal(after.phase,'choice'); assert.equal(after.event,null); assert.equal(after.choices.length,3)
   console.log('随机泉水 · 事件阶段、购买回血与跳过通过')
 }
+async function endlessUI(){
+  // 种子 3 自动选首项可稳定完成多轮无尽循环。
+  await visit('?capture&seed=3')
+  await click('settings')
+  await page.locator('[data-action="endless"]').click()
+  let r=await page.evaluate(()=>preview.read())
+  assert.equal(r.endless,true); assert.equal(r.cycle,0)
+  assert.ok((await page.locator('[data-action="endless"]').innerText()).includes('无尽'))
+  await page.waitForTimeout(2550)
+  await inspect('24-endless-ready')
+  await page.locator('[data-action="close"]').last().click()
+  await click('start')
+  assert.equal(await page.locator('.floor small').innerText(),'轮1 1/4')
+  for(let i=0;i<3;i++){const c=await reach(3600);assert.equal(c.phase,'choice');await click('pick-0')}
+  const fin=await reach(3600)
+  assert.equal(fin.phase,'choice'); assert.equal(fin.room,3); assert.equal(fin.cycle,0); assert.equal(fin.endless,true)
+  await inspect('24-endless-choice')
+  await click('pick-0')
+  r=await page.evaluate(()=>preview.read())
+  assert.equal(r.phase,'battle'); assert.equal(r.room,0); assert.equal(r.cycle,1); assert.equal(r.endless,true)
+  await step(20)
+  assert.equal(await page.locator('.floor small').innerText(),'轮2 1/4')
+  await inspect('25-endless-cycle2')
+  console.log('无尽模式 · 开局切换、四房循环与轮次续战通过')
+}
 async function ruleUI(){
   const ctx=await browser.newContext({offline:true,viewport:{width:480,height:540}})
   const p=await ctx.newPage(); p.setDefaultTimeout(8000)
@@ -444,6 +469,7 @@ try{
   await storageBlocked()
   await metaUI()
   await ruleUI()
+  await endlessUI()
   await outfitUI()
   await eventUI()
   await frostguardUI()

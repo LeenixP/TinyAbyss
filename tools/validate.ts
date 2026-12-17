@@ -1,4 +1,4 @@
-import { validate, rooms, monsters, classes, skills, upgrades, affixes } from '../src/game'
+import { validate, rooms, monsters, classes, skills, rewards, boons, affixes } from '../src/game'
 import { themes } from '../src/engine/scene/themes'
 import { trialRooms } from '../src/content/dungeon'
 import { layouts, costumes, outfits } from '../src/content/landscapes'
@@ -51,4 +51,4 @@ for(const id of Object.keys(layouts)){
   assert(room && room.spawns.length>0 && (!layout.intro||layout.intro.length===room.spawns.length+1),id+' 试装出生点不匹配')
   assert(room.spawns.every(s=>monsters.some(m=>m.id===s.monster)),id+' 试装怪物不存在')
 }
-console.log(`内容与模型采样通过 · ${rooms.length} 房间 / ${skills.length} 技能 / ${Object.keys(upgrades).length} 强化 / ${affixes.length} 词条 / ${models.length} 模型 / ${motions.length} 动作 / ${effects.length} 特效声明`)
+console.log(`内容与模型采样通过 · ${rooms.length} 房间 / ${skills.length} 技能 / ${rewards.length} 强化 / ${boons.length} 余烬增益 / ${affixes.length} 词条 / ${models.length} 模型 / ${motions.length} 动作 / ${effects.length} 特效声明`)

@@ -23,12 +23,13 @@ export function screen(s:Session){
   switch(s.panel){
     case 'settings':return panel('冒险设置',`
       ${r.phase==='ready'?button('rule','冒险规则 <em>'+rule.name+' · '+(rule.id==='normal'?'标准数值':'敌人更强')+'</em>','切换冒险规则','setting'):''}
+      ${r.phase==='ready'?button('endless','冒险模式 <em>'+(r.endless?'无尽 · 四房循环':'标准 · 四房通关')+'</em>','切换冒险模式','setting'):''}
       ${button('quality','低占用模式 <em>'+(s.low?'已开启 · 24 帧':'已关闭 · 48 帧')+'</em>','','setting')}
       ${button('codex','冒险档案与图鉴 <em>'+s.archive.kills.length+' / '+monsters.length+'</em>','','setting')}
       ${button('help','操作指南'+glyph('arrow'),'','setting')}
       <p class="muted">${storageInfo[s.storage]}</p>
       ${pair(button('export','导出存档'),button('import','导入存档'))}
-      <p class="muted">冒险规则 · ${rule.name}　·　冒险种子 · ${r.seed}</p>
+      <p class="muted">冒险规则 · ${rule.name}${r.endless?' · 无尽第 '+(r.cycle+1)+' 轮':''}　·　冒险种子 · ${r.seed}</p>
       ${pair(button('restart','重新开始'),button('close','返回游戏','','gold'))}`)
     case 'help':return panel('操作指南',`
       <p>英雄会追击并普攻。自动模式会施放技能，关闭后可点图标或按 1–4 预定下一招。空格暂停或继续。</p>
@@ -54,7 +55,7 @@ export function screen(s:Session){
       <h3>武器词条</h3>
       <p class="muted">当前：${r.affix ? affixes.find(a=>a.id===r.affix)?.name : '未装备'} · 单槽替换，不叠加。</p>
       <div class="affix-list">${affixes.map(a=>{const d=previewAffix(r,a.id).delta;const dt=[d.atk?`攻击 ${d.atk>0?'+':''}${d.atk}`:'',d.def?`防御 ${d.def>0?'+':''}${d.def}`:'',d.crit?`暴击 ${d.crit>0?'+':''}${Math.round(d.crit*100)}%`:'',d.maxHp?`生命 ${d.maxHp>0?'+':''}${d.maxHp}`:'',d.leech?`吸血 ${d.leech>0?'+':''}${Math.round(d.leech*100)}%`:'',d.haste?`冷却 -${Math.round(d.haste*100)}%`:''].filter(Boolean).join(' · ');return button('affix-'+a.id, `<strong>${a.name}</strong><small>${dt}</small>`, a.description, 'affix-chip'+(r.affix===a.id?' active':''))}).join('')}</div>
-      ${divider}<p class="muted">击败 ${r.kills} 名敌人　·　${time(r.time)}</p>`)
+      ${divider}<p class="muted">击败 ${r.kills} 名敌人　·　${time(r.time)}${r.endless?'　·　无尽第 '+(r.cycle+1)+' 轮':''}</p>`)
     case 'restart':return panel('重新开始',`<p>放弃当前进度，使用新的随机种子开始冒险？</p>${pair(button('settings','取消'),button('fresh','开始新旅程','','gold'))}`)
     case 'import':return panel('导入冒险',`<p>用以下存档替换当前进度？</p>${stats(s.pending!)}${pair(button('settings','取消'),button('accept','确认导入','','gold'))}`)
   }
@@ -67,15 +68,19 @@ export function screen(s:Session){
       ${pair(button('event-buy',(r.gold>=ev.cost?'花费 ':'')+ev.cost+' 金币 · 回血','','gold'),button('event-skip','跳过'))}
       `,false,'event')
   }
-  if(r.phase==='choice')return panel('选择一项强化',`
-    <p class="sub">${rooms[r.room].name} 已清空　·　进入下一层恢复 30 生命</p>
+  if(r.phase==='choice'){
+    const last=r.room===rooms.length-1
+    const nextLabel=r.endless&&last?`第 ${r.cycle+2} 轮　${glyph('layers')} ${rooms[0].name}`:`下一层　${glyph('layers')} ${rooms[(r.room+1)%rooms.length].name}`
+    return panel('选择一项强化',`
+    <p class="sub">${rooms[r.room].name} 已清空${r.endless?`　·　第 ${r.cycle+1} 轮`:''}　·　进入下一层恢复 ${rule.roomHeal} 生命</p>
     <div class="deck">${r.choices.map((key,i)=>item(upgrades[key],i)).join('')}</div>
-    <div class="next">下一层　${glyph('layers')} ${rooms[r.room+1].name}</div>`,false,'choice')
+    <div class="next">${nextLabel}</div>`,false,'choice')
+  }
   if(r.phase==='won'||r.phase==='lost'){
     const won=r.phase==='won'
     return panel(won?'深渊已破晓':'火种熄灭',`
       ${icon(won?'crest':'skull','end-art')}
-      <p>${won?'熔火锻王倒下了。你带着余烬走出了地牢。':'止步于'+rooms[r.room].name+'，换一种搭配再次挑战。'}</p>
+      <p>${won?'熔火锻王倒下了。你带着余烬走出了地牢。':'止步于'+rooms[r.room].name+(r.endless?'（第 '+(r.cycle+1)+' 轮）':'')+'，换一种搭配再次挑战。'}</p>
       ${won?`<p class="muted">首胜成就已达成 · 新外观「${outfits[FIRST_WIN_OUTFIT].name}」可在开局装备。</p>`:''}
       ${stats(r)}
       <div class="trophies">${r.upgrades.map(id=>icon(upgrades[id].icon,'item-icon')).join('')}</div>

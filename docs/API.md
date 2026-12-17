@@ -15,13 +15,15 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 
 | 调用 | 约定 |
 |---|---|
-| createRun(seed, classId?, outfit?, rule?) / start(run) | 种子转为 uint32，默认 knight（可选 priest）、default 外观、normal 规则。未知职业/外观/规则抛错。ready 进入 battle。 |
+| createRun(seed, classId?, outfit?, rule?, endless?) / start(run) | 种子转为 uint32，默认 knight（可选 priest）、default 外观、normal 规则、标准模式（endless=false）。未知职业/外观/规则抛错。ready 进入 battle。 |
+| ENDLESS_LIMITS / boons / boonCaps | 无尽轮次成长上限（cycleCap 10、每轮敌人生命 +10%/攻击 +8%、最高 2.0×/1.8×）与余烬增益表（每项层数上限 4/4/4/3）。 |
 | rules / ruleOf(id) / derivedStats(run, id) | 规则表与数值派生入口。`normal`：敌人 1×/1×、换房恢复 30；`hard`：敌人生命 ×1.15（四舍五入）、攻击 ×1.1（四舍五入）、换房恢复 20。`derivedStats` 按 `Run.rule` 给出英雄（叠加强化/词条）或敌人的最终生命/攻击/防御/暴击，开局与存档校验共用。 |
 | skillsFor(classId) | 返回职业四槽技能数组，顺序同 HUD 的 1–4 与自动施放顺序。未知职业抛错。 |
 | evolutions | 技能进化表：`skill` + 两个 `requires` 强化 + `power`/`decay`。`combat.impact` 按集合判定，与取得顺序无关。 |
 | step(run) | 前进 DT，返回有顺序的 GameEvent[]，非战斗阶段返回空数组。先处理本帧事件再绘制。 |
 | canUse / useSkill(run, index) | 检测或预定，返回布尔值。索引从 0 开始，可先移动到作用距离。cooldown(run, index) 返回总冷却。 |
-| choose(run, index) | 只在 choice 有效。读 choices 中的 ID，叠加一次再换房。won / lost 需建立新局。 |
+| choose(run, index) | 只在 choice 有效。读 choices 中的 ID，叠加一次再换房；无尽模式清完第 4 房后房号回到 0 且 `cycle++`。标准模式 won / lost 需建立新局；无尽模式不会进入 won。 |
+| reward(run) | 标准模式从 `rewards` 抽三张未获得强化；无尽模式不足三张时以未达层上限的余烬增益补足（choices 1–3），若强化池耗尽且增益全封顶则直接进入下一房/下一轮（phase=battle、choices 为空，不产生空选项）。 |
 | eventRoll(run) / eventBuy(run) / eventSkip(run) | 关间事件：`eventRoll` 按种子与房间返回是否触发（纯函数）；`event` 阶段中 `eventBuy` 扣金币回血、金币不足返回 false，`eventSkip` 直接离开，两者成功后都进入 choice。 |
 | events | 事件定义表（`EventDef`：id、name、description、cost、heal）。 |
 | Unit.boss / BossConfig | `model: 'boss'` 的怪物必填：`phaseAt` 转阶段阈值、`slam.every/duration/radius/power`（阶段 I/II 元组）、`slam.recovery`、`enrage` 文字与特效；可选 `cone`（`every/duration/range/arc/power` 阶段元组）为锥形预警招式。战斗、预警与存档校验统一读取，不在逻辑中硬编码。 |
@@ -49,3 +51,9 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 - `persist(session)` 在非隔离、非冲突且非导入会话中同步档案；`session.imported` 标记来自导入存档的当前局，不写入档案。
 - `settleRun(archive, run)`：仅当 `run.phase === 'won'` 且 `run.rewarded === false` 时结算一次——置 `rewarded = true`、`wins += 1`，并确保成就 `first-win` 与外观 `frostblue` 各入档一次；重复读取胜利界面/读档不会重复发奖。
 - `Run.outfit`（默认 `default`，对应 `content/landscapes.ts` 的 `outfits`）与 `Run.rewarded` 随 v1 存档保存；旧档缺省为 `default` / `false`，未知外观与非法标记会被存档校验拒绝。
+
+## 无尽模式字段
+
+- `Run.endless: boolean` 与 `Run.cycle: number` 随 v1 存档保存，旧档缺省 `false` / `0`；标准模式要求 `cycle === 0` 且不会出现 `won`。
+- 无尽模式的 `choices` 允许 1–3 张（choice 阶段不得为空）；`upgrades` 中常规强化每项至多 1 次、余烬增益不超过 `boonCaps`，且已领取总数不超过 `4 * cycle + room`。
+- 敌人 `maxHp/atk` 由 `derivedStats` 按 `rule` 倍率 × 轮次成长（`ENDLESS_LIMITS` 封顶）后取整；击杀校验按 `cycle * 每轮怪物总数` 累计。

@@ -45,6 +45,10 @@ export interface Run {
   classId: string
   /** 本局规则 ID，旧档缺省 normal。 */
   rule: RuleId
+  /** 是否无尽模式：四房循环且不产生 won，旧档缺省 false。 */
+  endless: boolean
+  /** 无尽模式已完成的四房轮次数（从 0 开始）；标准模式恒为 0。 */
+  cycle: number
   seed: number
   rng: number
   phase: 'ready' | 'battle' | 'choice' | 'event' | 'won' | 'lost'

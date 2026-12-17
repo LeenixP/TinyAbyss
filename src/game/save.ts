@@ -1,5 +1,5 @@
 import { motions } from '../contracts/visual'
-import { affixes, classes, events, rooms } from '../content/dungeon'
+import { affixes, boonCaps, classes, events, rewards, rooms } from '../content/dungeon'
 import { outfits } from '../content/landscapes'
 import { cooldown, createRun, derivedStats, ruleOf, setAffix, skillsFor, unit, upgrades } from './run'
 import type { Point, Run } from './types'
@@ -29,24 +29,40 @@ export function restore(json: string): Run {
   if (r.outfit === undefined) r.outfit = 'default'
   if (r.rewarded === undefined) r.rewarded = false
   if (r.rule === undefined) r.rule = 'normal'
+  if (r.endless === undefined) r.endless = false
+  if (r.cycle === undefined) r.cycle = 0
   check(r.rule === 'normal' || r.rule === 'hard', '规则')
+  check(typeof r.endless === 'boolean' && integer(r.cycle, 9999) && (r.endless || r.cycle === 0), '轮次')
   check(r.affix === null || (typeof r.affix === 'string' && affixes.some(a => a.id === r.affix)), '词条')
   check(typeof r.outfit === 'string' && Object.hasOwn(outfits, r.outfit), '外观')
   check(integer(r.seed, 0xffffffff) && integer(r.rng, 0xffffffff), '种子')
   check(typeof r.classId === 'string' && classes.some(c => c.id === r.classId), '职业')
   check(integer(r.room, rooms.length - 1), '区域')
   const bar = skillsFor(r.classId)
-  const initial = createRun(r.seed, r.classId, r.outfit, ruleOf(r.rule).id)
+  const initial = createRun(r.seed, r.classId, r.outfit, ruleOf(r.rule).id, r.endless)
   check(['ready', 'battle', 'choice', 'event', 'won', 'lost'].includes(r.phase), '阶段')
   check(r.event === null || (typeof r.event === 'string' && events.some(e => e.id === r.event)), '事件')
   if (r.phase !== 'event') check(r.event === null, '事件')
   check([1, 2].includes(r.bossPhase) && typeof r.auto === 'boolean' && typeof r.rewarded === 'boolean', '模式')
   check(scalar(r.time) && scalar(r.roomTime, r.time) && (r.clearedAt === null || scalar(r.clearedAt, r.roomTime)), '计时')
   check(integer(r.gold) && integer(r.kills), '战果')
-  check(Array.isArray(r.upgrades) && r.upgrades.length === r.room &&
-    Array.isArray(r.choices) && r.choices.length === (r.phase === 'choice' ? 3 : 0), '奖励数量')
-  const ids = [...r.upgrades, ...r.choices]
-  check(new Set(ids).size === ids.length && ids.every(id => typeof id === 'string' && Object.hasOwn(upgrades, id)), '奖励')
+  check(Array.isArray(r.upgrades) && Array.isArray(r.choices) &&
+    r.upgrades.every((id: unknown) => typeof id === 'string') && r.choices.every((id: unknown) => typeof id === 'string'), '奖励')
+  if (!r.endless) {
+    check(r.upgrades.length === r.room && r.choices.length === (r.phase === 'choice' ? 3 : 0), '奖励数量')
+    const ids = [...r.upgrades, ...r.choices]
+    check(new Set(ids).size === ids.length && ids.every(id => rewards.some(x => x.id === id)), '奖励')
+  } else {
+    // 无尽：标准强化唯一、余烬增益可重复但有层数上限，已领取数不超过已清房间数。
+    check(r.upgrades.length <= 4 * r.cycle + r.room &&
+      (r.phase === 'choice' ? r.choices.length >= 1 && r.choices.length <= 3 : r.choices.length === 0), '奖励数量')
+    const standard = new Set(rewards.map(x => x.id))
+    check([...r.upgrades, ...r.choices].every(id => Object.hasOwn(upgrades, id)), '奖励')
+    const counts: Record<string, number> = {}
+    for (const id of r.upgrades) counts[id] = (counts[id] ?? 0) + 1
+    check(Object.entries(counts).every(([id, n]) => standard.has(id) ? n === 1 && !r.choices.includes(id) : n <= (boonCaps[id] ?? 0)), '奖励')
+    check(new Set(r.choices).size === r.choices.length, '奖励')
+  }
   check(r.queued === -1 || integer(r.queued, bar.length - 1), '待施放技能')
   check(Array.isArray(r.cooldowns) && r.cooldowns.length === bar.length &&
     r.cooldowns.every((c, i) => scalar(c, cooldown(r, i))), '冷却')
@@ -74,18 +90,19 @@ export function restore(json: string): Run {
   const alive = r.actors[0].hp > 0
   const clear = r.actors.slice(1).every(a => a.hp === 0)
   check((r.clearedAt !== null) === (!alive || clear), '清场时刻')
-  check(r.kills === rooms.slice(0, r.room).reduce((n, room) => n + room.spawns.length, 0) +
+  const perCycle = rooms.reduce((n, room) => n + room.spawns.length, 0)
+  check(r.kills === r.cycle * perCycle + rooms.slice(0, r.room).reduce((n, room) => n + room.spawns.length, 0) +
     r.actors.slice(1).filter(a => a.hp === 0).length, '击杀')
   const final = r.room === rooms.length - 1
   if (r.phase === 'ready') {
     initial.auto = r.auto
-    check(r.room === 0 && r.time === 0, '开局')
+    check(r.room === 0 && r.time === 0 && r.cycle === 0, '开局')
     if (r.affix) setAffix(initial, r.affix)
     return initial
   }
-  if (r.phase === 'choice') check(!final && clear && alive && r.event === null, '选择')
-  if (r.phase === 'event') check(!final && clear && alive && r.event !== null, '事件')
-  if (r.phase === 'won') check(final && clear && alive, '胜利')
+  if (r.phase === 'choice') check((r.endless || !final) && clear && alive && r.event === null, '选择')
+  if (r.phase === 'event') check((r.endless || !final) && clear && alive && r.event !== null, '事件')
+  if (r.phase === 'won') check(!r.endless && final && clear && alive, '胜利')
   if (r.phase === 'lost') check(!alive, '战败')
   return r
 }

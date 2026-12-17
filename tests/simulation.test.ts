@@ -9,7 +9,7 @@ import { costumes, layouts, layoutNames } from '../src/content/landscapes'
 import { themes } from '../src/engine/scene/themes'
 import { trialRooms } from '../src/content/dungeon'
 import {
-  affixes, canUse, createRun, choose, cooldown, DT, derivedStats, evolutions, events, eventBuy, eventSkip, monsters, previewAffix, restore, rooms, rules, ruleOf, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
+  affixes, boonCaps, boons, canUse, createRun, choose, cooldown, DT, derivedStats, ENDLESS_LIMITS, evolutions, events, eventBuy, eventSkip, monsters, previewAffix, restore, rooms, rules, ruleOf, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
   type GameEvent, type RuleId, type Run
 } from '../src/game/index'
 
@@ -472,6 +472,72 @@ test('MODE-01 单档困难规则：规则 ID 与数值派生入口、默认档�
   assert.equal(normalNext!.actors[0].hp, 10 + 30)
   assert.equal(hardNext!.actors[0].hp, 10 + 20)
   assert.equal(hardNext!.actors[1].maxHp, Math.round(monsters.find(m => m.id === rooms[1].spawns[0].monster)!.hp * 1.15))
+})
+
+test('MODE-02 无尽模式：四房循环、独立轮次、强化池耗尽与数值上限，10 轮无死循环或空选项', () => {
+  const normal = createRun(2)
+  assert.equal(normal.endless, false); assert.equal(normal.cycle, 0)
+  const endless = createRun(3, 'knight', 'default', 'normal', true)
+  assert.equal(endless.endless, true); assert.equal(endless.cycle, 0)
+  assert.deepEqual(restore(save(endless)), endless)
+
+  // 旧档缺省 normal 非无尽；游戏内标准模式仍按原规则通关（既有测试覆盖），无尽模式不会进入 won。
+  const legacy = JSON.parse(save(normal)); delete legacy.endless; delete legacy.cycle
+  const legacyRestored = restore(JSON.stringify(legacy))
+  assert.equal(legacyRestored.endless, false); assert.equal(legacyRestored.cycle, 0)
+  assert.equal(legacyRestored.rule, 'normal')
+
+  // 轮次成长与数值上限：每轮递增，到上限后保持不变。
+  const probe = createRun(3, 'knight', 'default', 'normal', true)
+  const def = monsters.find(m => m.id === rooms[0].spawns[0].monster)!
+  const base = derivedStats(probe, 1)
+  probe.cycle = 1; const step1 = derivedStats(probe, 1)
+  probe.cycle = ENDLESS_LIMITS.cycleCap; const capped = derivedStats(probe, 1)
+  probe.cycle = ENDLESS_LIMITS.cycleCap + 40; const beyond = derivedStats(probe, 1)
+  assert.ok(step1.maxHp > base.maxHp && step1.atk > base.atk)
+  assert.deepEqual(beyond, capped)
+  assert.equal(capped.maxHp, Math.round(def.hp * ENDLESS_LIMITS.enemyHpMax))
+  assert.equal(capped.atk, Math.round(def.atk * ENDLESS_LIMITS.enemyAtkMax))
+  const normalProbe = createRun(3); normalProbe.cycle = 50
+  assert.deepEqual(derivedStats(normalProbe, 1), derivedStats(createRun(3), 1))
+
+  // 种子 3 自动选首项可连续 10 轮：每轮 4 房循环，轮次独立递增，选卡 1–3 张且永不空选项。
+  const run = createRun(3, 'knight', 'default', 'normal', true); start(run)
+  let guard = 0, picks = 0, minChoices = 4, maxChoices = 0, saved = 0, firstChoiceJson = ''
+  const cycles = new Set<number>()
+  while (run.cycle < 10 && run.phase !== 'lost' && guard++ < 2000000) {
+    step(run)
+    if (run.phase === 'event') assert.equal(eventSkip(run), true)
+    if (run.phase === 'choice') {
+      minChoices = Math.min(minChoices, run.choices.length); maxChoices = Math.max(maxChoices, run.choices.length)
+      assert.ok(run.choices.length >= 1 && run.choices.length <= 3, '选卡数量 1–3')
+      assert.equal(new Set(run.choices).size, run.choices.length)
+      if (!firstChoiceJson) firstChoiceJson = save(run)
+      if (picks % 5 === 0) { assert.deepEqual(restore(save(run)), run); saved++ }
+      assert.equal(choose(run, 0), true); picks++
+    }
+    cycles.add(run.cycle)
+  }
+  assert.equal(run.phase, 'battle'); assert.equal(run.cycle, 10); assert.equal(run.room, 0)
+  assert.deepEqual(restore(save(run)), run)
+  assert.ok(saved > 0 && minChoices >= 1 && maxChoices <= 3)
+  assert.ok(minChoices < 3, '强化池耗尽前应出现不足三张的补位选卡')
+  assert.equal(picks, 26, '11 项标准强化 + 15 层余烬增益共 26 次选卡')
+  assert.equal(run.upgrades.length, 26)
+  assert.ok(picks < 40, '池耗尽且增益封顶后剩余房间应无选卡自动进入下一房')
+  for (const r of rewards) assert.equal(run.upgrades.filter(id => id === r.id).length, 1)
+  for (const b of boons) assert.equal(run.upgrades.filter(id => id === b.id).length, boonCaps[b.id])
+  assert.ok(cycles.has(0) && cycles.has(9))
+
+  // 存档校验负例：空选项、超上限增益、标准模式混入余烬增益均被拒绝。
+  const empty = JSON.parse(firstChoiceJson); empty.choices = []; assert.throws(() => restore(JSON.stringify(empty)), /无效存档/)
+  const over = JSON.parse(save(run)); over.upgrades.push('ember-edge'); assert.throws(() => restore(JSON.stringify(over)), /无效存档/)
+  const stdRun = createRun(2); start(stdRun)
+  let g2 = 0
+  while (stdRun.phase !== 'choice' && g2++ < 30000) { step(stdRun); if (stdRun.phase === 'event') eventSkip(stdRun) }
+  assert.equal(stdRun.phase, 'choice')
+  const mixed = JSON.parse(save(stdRun)); mixed.choices[0] = 'ember-edge'; assert.throws(() => restore(JSON.stringify(mixed)), /无效存档/)
+  const badCycle = JSON.parse(save(normal)); badCycle.cycle = 2; assert.throws(() => restore(JSON.stringify(badCycle)), /无效存档/)
 })
 
 test('EVENT-01 随机泉水：持久事件阶段、有种子抽取、购买/跳过与读档不重抽', () => {

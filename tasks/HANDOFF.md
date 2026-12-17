@@ -1,11 +1,11 @@
-# 第十六阶段交接（MODE-01 单档困难规则完成）
+# 第十七阶段交接（MODE-02 无尽模式完成，BACKLOG 全部收口）
 
-- 工作区 TinyAbyss。上一检查点 d391dff（META-02）。
-- 本阶段完成 MODE-01：
-  - `game/types.ts` 新增 `RuleId = 'normal' | 'hard'`、`Rule`（enemyHp/enemyAtk/roomHeal）与 `Run.rule`；`game/run.ts` 新增 `rules`、`ruleOf(id)` 与唯一数值派生入口 `derivedStats(run, id)`（英雄叠加强化/词条；敌人按规则倍率四舍五入），`enter` 与房间恢复改用规则派生。困难档最终为敌人生命 ×1.15、攻击 ×1.1、换房恢复 20（标准 1/1/30）；初版 1.25/1.2/15 通关率过低已调优。
-  - `createRun(seed, classId?, outfit?, rule?)` 校验规则存在；`save.ts` 旧档缺省 normal、拒绝非法规则，并用 `derivedStats` 校验单位属性（困难档按普通数值篡改会被拒）。`game/index.ts` 导出 rules/ruleOf/derivedStats。
-  - `main.ts` 新增仅 ready 的 `rule` 切换（保留种子/职业/外观/auto/词条），职业/外观/fresh/same 均继承 rule；`ui/screens.ts` 设置面板增加规则按钮、规则说明与帮助文本；`ui/hud.ts` 同步键加入 rule/outfit。
-  - `tools/balance.ts` 支持 `npm run balance -- <数量> [hard]`，并修复 EVENT-01 后未处理 event 阶段的问题；`docs/BALANCE.md` 新增标准/困难 500 种子采样表（标准 296/315/372 胜，困难 66/62/111 胜）。
-  - 测试新增 MODE-01（规则表、派生入口、默认回归、困难档存取/负例、换房恢复 30 vs 20、旧档缺省）；`tools/browser.mjs` 新增 `ruleUI`（开局切换、敌人 maxHp 121/atk 13、刷新保持、战斗中不可切换），新截图 23-hard-rule。文档 API/CONTENT_GUIDE/BALANCE/TESTING/README 同步。
-- 本轮验证：check、validate、22 项测试、balance 标准/困难、test:visual 全过。
-- 下一步（最后一项）：MODE-02 无尽模式一个四房循环——独立记录轮次、处理强化池耗尽与数值上限、模拟 10 轮无死循环或空选项。
+- 工作区 TinyAbyss。上一检查点 0e60825（MODE-01）。
+- 本阶段完成 MODE-02：
+  - `content/dungeon.ts` 新增 `boons`（余烬锋芒/壁垒/心火/汲能）与 `boonCaps`（4/4/4/3 层）；`game/types.ts` 的 `Run` 新增 `endless: boolean` 与 `cycle: number`（旧档缺省 false/0）。
+  - `game/run.ts`：`createRun(..., endless=false)`；`upgrades` 合并 rewards+boons 供展示与 mod 求和；`reward` 标准分支保持原随机序列与三选一，无尽分支以未达上限的余烬增益补足 1–3 张候选，池耗尽且增益封顶时直接进入下一房/下一轮（不产生空 choice）；`choose` 无尽第 4 房后房号回 0 且 `cycle++`；`eventRoll` 在 cycle>0 时混入轮次哈希；`derivedStats` 敌人按 `ENDLESS_LIMITS` 逐轮成长并在第 10 轮封顶（生命最高 2.0×、攻击最高 1.8×），与规则倍率相乘取整。
+  - `game/step.ts` 无尽模式不进入 won；`game/save.ts` 校验 endless/cycle、无尽奖励（1–3 张选卡、标准唯一、余烬上限、领取数 ≤ 4*cycle+room、choice 不得为空）、击杀按轮次累计、无尽不可 won、允许无尽末房事件/选卡。
+  - `main.ts` 新增仅 ready 的 `endless` 切换（保留种子/职业/外观/规则/auto/词条），职业/外观/规则/fresh/same 均继承 endless；`ui/hud.ts` 顶栏无尽显示紧凑「轮N x/4」并禁止折行；`ui/screens.ts` 设置面板增加冒险模式切换、帮助/页脚/背包/失败文案与选卡下一层（末房显示下一轮）适配，恢复 30 生命文本按规则显示；`ui/theme.css` 顶栏不折行。
+  - 测试新增 MODE-02（种子 3 连续 10 轮、26 次选卡=11 标准+15 余烬、出现补位选卡与池耗尽自动续战、轮次成长封顶、存档往返与空选项/超上限/标准混入负例、旧档缺省）；`tools/browser.mjs` 新增 `endlessUI`（种子 3：设置切换、清四房→第 2 轮、HUD 文本与 3 张新截图），文档 API/CONTENT_GUIDE/TESTING/README 同步。
+- 本轮验证：check、validate、23 项测试、examples、balance 120、test:offline、test:visual 全过。
+- 当前状态：BACKLOG 全部任务完成，游戏具备标准 4 房通关、困难规则、无尽四房循环、两名职业、词条/进化/泉水事件、图鉴档案、首胜成就与外观解锁、双首领（熔火锻王 + 冰晶守卫试装）、素材工坊与完整离线/视觉验收。

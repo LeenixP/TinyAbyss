@@ -148,7 +148,7 @@ export function step(run: Run): GameEvent[] {
   }
   if (run.clearedAt !== null && run.roomTime - run.clearedAt >= 1.28) {
     if (!hero.hp) run.phase = 'lost'
-    else if (run.room + 1 === rooms.length) run.phase = 'won'
+    else if (!run.endless && run.room + 1 === rooms.length) run.phase = 'won'
     else if (eventRoll(run)) { run.phase = 'event'; run.event = events[0].id }
     else reward(run)
   }
