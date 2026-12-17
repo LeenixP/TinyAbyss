@@ -32,6 +32,14 @@ export const forgeBoss: BossConfig = {
   enrage: { label: '熔心暴怒', fx: 'fire', radius: 2.65, duration: 0.72 }
 }
 
+/** 冰晶守卫：在锻王蓄力之外新增一招寒霜锥形吐息，阶段 I 每 6 次、阶段 II 每 4 次出手触发。 */
+export const frostguardBoss: BossConfig = {
+  phaseAt: 0.5,
+  slam: { every: [3, 2], duration: [2.2, 1.72], radius: [1.55, 2.05], power: [1.5, 1.85], recovery: 0.68 },
+  cone: { every: [6, 4], duration: [1.58, 1.28], range: [3.15, 3.75], arc: [Math.PI * 0.52, Math.PI * 0.66], power: [1.35, 1.6] },
+  enrage: { label: '寒核觉醒', fx: 'frost', radius: 2.45, duration: 0.7 }
+}
+
 export const classes: Unit[] = [knight, priest]
 
 export const monsters: Unit[] = [
@@ -42,6 +50,10 @@ export const monsters: Unit[] = [
   {
     id: 'forge', model: 'boss', name: '熔火锻王', hp: 545, atk: 26, def: 2, crit: 0,
     speed: 1.6, reach: 2.7, recovery: 1.0, swing: 1.08, fx: 'fire', boss: forgeBoss
+  },
+  {
+    id: 'frostguard', model: 'boss', name: '冰晶守卫', hp: 470, atk: 23, def: 3, crit: 0,
+    speed: 1.48, reach: 2.6, recovery: 1.02, swing: 1.04, fx: 'frost', boss: frostguardBoss
   }
 ]
 

@@ -14,7 +14,8 @@ export interface Layout {
 export const costumes:Record<string,ActorOptions>={
   veteran:{helmet:'horned',shield:true,colors:{glow:0x78f6ff}},
   thorn:{spikes:true,colors:{body:0x7c4dab,glow:0xff7ad9}},
-  priest:{weapon:'staff',armor:'mail',shield:false,accessory:'gem',colors:{cloth:0x4244af,glow:0x7cf9ff}}
+  priest:{weapon:'staff',armor:'mail',shield:false,accessory:'gem',colors:{cloth:0x4244af,glow:0x7cf9ff}},
+  frostguard:{weapon:'staff',crystal:true,spikes:true,colors:{cloth:0x1f3f73,hair:0xc8f4ff,skin:0x7fd3e6,armor:0x385f86,trim:0x9bdff2,leather:0x27466b,glow:0x8cfaff,body:0x152a45}}
 }
 export const layouts:Record<string,Layout>={
   crypt:{theme:'crypt',gate:.25,barrels:[[-4.17,-.97],[-3.37,-3.86]],cache:[3.35,-3.8],garden:[[-4.1,2.63],[4.65,.24]],

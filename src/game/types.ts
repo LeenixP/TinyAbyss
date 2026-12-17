@@ -57,7 +57,7 @@ export interface Run {
 }
 
 export type GameEvent =
-  | { type: 'fx'; fx: FxId; from: Point; to: Point; radius: number; duration: number }
+  | { type: 'fx'; fx: FxId; from: Point; to: Point; radius: number; duration: number; arc?: number; tint?: FxId }
   | { type: 'text'; at: Point; actor: number; text: string; kind: 'damage' | 'crit' | 'heal' | 'gold' | 'status' }
 
 export interface Skill {
@@ -88,6 +88,19 @@ export interface BossConfig {
     power: [number, number]
     /** 阶段 II 蓄力后的后摇倍率（阶段 I 为 1）。 */
     recovery: number
+  }
+  /** 锥形预警招式：仅部分首领拥有，朝锁定方向释放扇形。 */
+  cone?: {
+    /** 阶段 I / II 每隔几次出手释放一次（出手次数能被该值整除时触发，且须与蓄力周期不冲突）。 */
+    every: [number, number]
+    /** 阶段 I / II 前摇总时长（秒）。 */
+    duration: [number, number]
+    /** 阶段 I / II 扇形半径（长度）。 */
+    range: [number, number]
+    /** 阶段 I / II 扇形总张角（弧度，须小于整圆）。 */
+    arc: [number, number]
+    /** 阶段 I / II 伤害倍率。 */
+    power: [number, number]
   }
   /** 转阶段提示文字与演出。 */
   enrage: { label: string; fx: FxId; radius: number; duration: number }

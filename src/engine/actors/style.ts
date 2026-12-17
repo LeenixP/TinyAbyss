@@ -12,12 +12,13 @@ export interface ActorOptions {
   accessory?:'sun'|'gem'|'none'
   colors?:Partial<Palette>
   spikes?:boolean
+  crystal?:boolean
 }
 export type Palette = Record<'cloth'|'hair'|'skin'|'armor'|'trim'|'leather'|'glow'|'body',number>
 export type Style = Required<Omit<ActorOptions,'colors'>> & { colors:Palette }
 const knight: Style = {
   scale:1,face:'human',hair:'windswept',helmet:'none',armor:'plate',
-  cape:true,weapon:'sword',shield:true,accessory:'sun',spikes:false,
+  cape:true,weapon:'sword',shield:true,accessory:'sun',spikes:false,crystal:false,
   colors:{cloth:0xcf2737,hair:0x894122,skin:0xffc68a,armor:0xaabed1,
     trim:0xffbd54,leather:0x63351f,glow:0x75eeff,body:0x263756}
 }

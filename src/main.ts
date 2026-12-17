@@ -1,4 +1,4 @@
-import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, eventBuy, eventSkip, validate } from './game'
+import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, eventBuy, eventSkip, validate, monsters, rooms } from './game'
 import { World } from './engine/world'
 import { fit, mount, style } from './ui/hud'
 import { studio } from './ui/studio'
@@ -12,6 +12,10 @@ fit(root)
 function game(){
   validate()
   const s=loadSession(params)
+  if(params.has('capture')&&params.has('trial')){
+    const trial=monsters.find(m=>m.id===params.get('trial'))
+    if(trial){rooms[0].spawns=[{monster:trial.id,x:1.35,z:.65}];s.run=createRun(s.run.seed,s.run.classId)}
+  }
   const world=new World(root)
   const hud=mount(root,action)
   const file=document.createElement('input')

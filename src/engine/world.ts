@@ -6,7 +6,7 @@ import { layouts, costumes } from '../content/landscapes'
 import { rooms } from '../content/dungeon'
 import { groundShade, disposeTree } from './scene/atmosphere'
 import { IMPACT } from '../contracts/visual'
-import { blastRadius } from '../game/combat'
+import { blastRadius, bossOf, phaseSlot } from '../game/combat'
 import type { Run, GameEvent, Actor } from '../game/types'
 
 function buildUnit(actor:Actor,parent:HTMLElement,id:string){
@@ -51,8 +51,10 @@ export class World {
     this.views=run.actors.map(a=>{
       const view=buildUnit(a,this.layer,a.id?room.spawns[a.id-1].monster:run.classId)
       this.stage.scene.add(view.unit.root,view.foot)
-      if(a.action==='slam' && a.progress<IMPACT){
-        this.fx.emit({type:'fx',fx:'warning',from:a,to:a.aim,duration:a.duration*IMPACT,radius:blastRadius(run,a)})
+      if((a.action==='slam'||a.action==='cone') && a.progress<IMPACT){
+        const boss=bossOf(run,a),slot=phaseSlot(run),cone=a.action==='cone'&&boss?.cone
+        this.fx.emit({type:'fx',fx:'warning',from:a,to:a.aim,duration:a.duration*IMPACT,
+          radius:cone?cone.range[slot]:blastRadius(run,a),...(cone?{arc:cone.arc[slot],tint:'frost' as const}:{})})
         this.fx.advance(a.duration*a.progress)
       }
       return view

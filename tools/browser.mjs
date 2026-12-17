@@ -291,6 +291,35 @@ async function eventUI(){
   assert.equal(after.phase,'choice'); assert.equal(after.event,null); assert.equal(after.choices.length,3)
   console.log('随机泉水 · 事件阶段、购买回血与跳过通过')
 }
+async function frostguardUI(){
+  // 工坊：锻王关节 + 冰晶装束与锥形预警预览。
+  await visit('?studio')
+  await page.locator('#hold').click()
+  await page.getByLabel('模型').selectOption('boss')
+  await page.getByLabel('装束').selectOption('冰晶守卫')
+  await page.getByLabel('动作').selectOption('cast')
+  await page.getByLabel('特效').selectOption('warning')
+  await page.locator('#emit').click()
+  await page.waitForTimeout(140)
+  await inspect('17-frostguard-studio')
+  // 战斗：capture 试装入口单挑冰晶守卫，捕捉锥形预警与命中。
+  await visit('?capture&seed=2&trial=frostguard')
+  await click('auto')
+  await click('start')
+  let st=await step(1)
+  assert.equal(st.actors[1].name,'冰晶守卫')
+  let guard=0
+  while(guard++<800&&st.phase==='battle'&&st.actors[1].hp>0&&st.actors[1].action!=='cone')st=await step(4)
+  assert.equal(st.actors[1].action,'cone')
+  st=await step(22)
+  await inspect('18-cone-warning')
+  const hpBefore=st.actors[0].hp
+  st=await step(32)
+  await inspect('19-cone-impact')
+  assert.ok(st.actors[0].hp<hpBefore,'锥形吐息应命中扇内英雄')
+  assert.ok(st.actors[1].hp>0)
+  console.log('冰晶守卫 · 工坊装束与锥形预警、战斗命中通过')
+}
 async function workshop(){
   await visit('?studio')
   await page.locator('#hold').click()
@@ -324,6 +353,7 @@ try{
   await conflictUI()
   await storageBlocked()
   await eventUI()
+  await frostguardUI()
   await workshop()
   console.log('Chrome '+browser.version()+' · file:// 断网 · 工坊全特效无异常'+(visual?' · 已写入 screenshots/':''))
 } catch(error){

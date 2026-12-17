@@ -34,4 +34,8 @@
 
 首领蓄力节奏全部来自 `content/dungeon.ts` 的 `forgeBoss`：阶段 I 每 3 次出手蓄力（2.32 秒、半径 1.65、倍率 1.65），生命降至 50% 进入阶段 II，改为每 2 次出手（1.82 秒、半径 2.18、倍率 1.95、后摇 ×0.62）。`combat.blastRadius(run, actor)`、`impact`、`enrage` 与 `step` 均读取该配置；校验拒绝缺失、阶段阈值越界、周期小于 2、元组长度错误或未知演出特效。
 
+锥形招式（可选 `BossConfig.cone`）：冰晶守卫 `frostguard` 复用锻王关节、`crystal` 冰晶王冠装束与 `frost` 特效，在蓄力之外新增扇形吐息。`cone.every` 为触发周期（出手次数被其整除时释放），`duration`、`range`、`arc`（总张角弧度，< 2π）、`power` 均按阶段 I/II 配置。校验要求各阶段 `gcd(slam.every, cone.every) > 1` 以避免与蓄力同回合冲突。结算用 `combat.inCone(origin, aim, target, range, arc)` 判定距离与半角，边界含端点。预警事件复用 `fx: 'warning'`，附带 `arc`（扇形总张角，缺省为圆形）与 `tint: 'frost'`；锥形前摇与蓄力一样不受减速影响并锁定朝向。
+
+`?capture&seed=2&trial=frostguard` 为隔离试装战斗入口（仅 capture 模式，将首房替换为指定怪物，不写存档），用于实拍验证非默认首领。
+
 主题/布局样例：`engine/scene/themes.ts` 的 `garden` 废弃庭院配色，`content/landscapes.ts` 的 `layouts.courtyard`（gate -0.32 与 intro 出生点）及 `dungeon.trialRooms` 的 courtyard 试装房间。它不在默认 4 房进度表，工坊场景下拉可选「废弃庭院」。

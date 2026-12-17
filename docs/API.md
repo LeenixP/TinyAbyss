@@ -23,7 +23,9 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 | choose(run, index) | 只在 choice 有效。读 choices 中的 ID，叠加一次再换房。won / lost 需建立新局。 |
 | eventRoll(run) / eventBuy(run) / eventSkip(run) | 关间事件：`eventRoll` 按种子与房间返回是否触发（纯函数）；`event` 阶段中 `eventBuy` 扣金币回血、金币不足返回 false，`eventSkip` 直接离开，两者成功后都进入 choice。 |
 | events | 事件定义表（`EventDef`：id、name、description、cost、heal）。 |
-| Unit.boss / BossConfig | `model: 'boss'` 的怪物必填：`phaseAt` 转阶段阈值、`slam.every/duration/radius/power`（阶段 I/II 元组）、`slam.recovery`、`enrage` 文字与特效。战斗、预警与存档校验统一读取，不在逻辑中硬编码。 |
+| Unit.boss / BossConfig | `model: 'boss'` 的怪物必填：`phaseAt` 转阶段阈值、`slam.every/duration/radius/power`（阶段 I/II 元组）、`slam.recovery`、`enrage` 文字与特效；可选 `cone`（`every/duration/range/arc/power` 阶段元组）为锥形预警招式。战斗、预警与存档校验统一读取，不在逻辑中硬编码。 |
+| inCone(origin, aim, target, range, arc) | 锥形范围纯函数：目标距顶点 ≤ `range` 且与锁定方向夹角 ≤ `arc/2`（含边界）。 |
+| fx 事件扩展 | `fx` 载荷可选 `arc`（扇形总张角，缺省画圆形预警）与 `tint`（复用另一特效的配色，如 `'frost'`）。 |
 | save(run) / restore(json) | JSON 字符串和 Run 互转。恢复失败抛异常。导入上限 256 KiB。 |
 | validate(custom?) | 覆盖单类表试验配置，非法时抛异常。不会在运行中动态注册。 |
 | statsOf(run, affixId?) / previewAffix(run, id) | 纯计算派生数值与词条替换前后差值，不改 run。`setAffix(run, id\|null)` 换单槽词条并同步英雄数值，返回是否变化。 |

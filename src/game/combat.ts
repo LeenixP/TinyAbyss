@@ -14,8 +14,22 @@ export const phaseSlot = (run: Run) => run.bossPhase - 1
 export const blastRadius = (run: Run, a: Actor) => bossOf(run, a)!.slam.radius[phaseSlot(run)]
 
 /** 在命中帧快照坐标，不向渲染系统传递可变实体引用。 */
-export function fx(out: GameEvent[], id: FxId, from: Point, to: Point, radius = 1.2, duration = 0.42) {
-  out.push({ type: 'fx', fx: id, from: point(from), to: point(to), radius, duration })
+export function fx(out: GameEvent[], id: FxId, from: Point, to: Point, radius = 1.2, duration = 0.42, extra?: { arc?: number; tint?: FxId }) {
+  out.push(extra
+    ? { type: 'fx', fx: id, from: point(from), to: point(to), radius, duration, ...extra }
+    : { type: 'fx', fx: id, from: point(from), to: point(to), radius, duration })
+}
+
+/** 锥形范围判定：目标距顶点不超过 range，且与锁定方向的夹角不超过 arc 的一半。 */
+export function inCone(origin: Point, aim: Point, target: Point, range: number, arc: number) {
+  const dx = target.x - origin.x, dz = target.z - origin.z
+  const d = Math.hypot(dx, dz)
+  if (d > range + 1e-9) return false
+  if (d < 1e-9) return true
+  const ax = aim.x - origin.x, az = aim.z - origin.z
+  const a = Math.hypot(ax, az)
+  if (a < 1e-9) return true
+  return (dx * ax + dz * az) / (d * a) >= Math.cos(arc / 2) - 1e-9
 }
 
 function label(out: GameEvent[], a: Actor, text: string, kind: Extract<GameEvent, { type: 'text' }>['kind']) {
@@ -106,6 +120,13 @@ function chain(run: Run, out: GameEvent[], source: Actor, first: Actor, power: n
 export function impact(run: Run, out: GameEvent[], a: Actor) {
   const target = run.actors[a.target]
   if (!target.hp) return
+  if (a.action === 'cone') {
+    const cone = bossOf(run, a)!.cone!
+    const slot = phaseSlot(run)
+    fx(out, 'frost', a, a.aim, cone.range[slot] * 0.72, 0.62)
+    if (inCone(a, a.aim, target, cone.range[slot], cone.arc[slot])) hit(run, out, a, target, cone.power[slot])
+    return
+  }
   if (a.action === 'slam') {
     const boss = bossOf(run, a)!
     const radius = boss.slam.radius[phaseSlot(run)]

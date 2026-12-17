@@ -134,6 +134,18 @@ function biped(group:Group,style:Style,boss:boolean) {
   }
 }
 
+/** 冰晶守卫：复用锻王头骨挂点，在头顶与两侧叠加冰晶王冠。 */
+function crystals(head:Group,{colors:m}:Style) {
+  part(head,'crystal',[0,.24,-.03],f=>{
+    f.spine([m.armor,0xc9f6ff,m.glow],[[0,.08,0,.13],[0,.6,-.04,.1],[0,1.02,-.14,.004]],5)
+    for(const s of [-1,1]) {
+      f.spine([m.armor,0xd9fbff,m.glow],[[s*.2,.06,-.05,.11],[s*.42,.42,-.12,.075],[s*.54,.72,-.27,.004]],5)
+      f.spine([m.armor,m.glow],[[s*.42,-.06,.04,.09],[s*.68,.22,-.02,.058],[s*.8,.44,-.13,.003]],5)
+    }
+    f.glow(()=>f.rock(0xd9fbff,[0,.2,.35],[.08,.17,.055],5))
+  })
+}
+
 export function createActor(id: ModelId, options:ActorOptions={}) {
   const style=costume(id,options)
   const root=new Group()
@@ -141,6 +153,7 @@ export function createActor(id: ModelId, options:ActorOptions={}) {
   const group=part(root,'rig',[0,0,0])
   group.scale.setScalar(style.scale*(id==='skeleton'?.855:1))
   const rig=id==='slime'?jelly(group,style):biped(group,style,id==='boss')
+  if(style.crystal&&id==='boss') crystals(rig.sockets.head,style)
   const height=({hero:1.95,skeleton:1.67,slime:1.02,boss:3.8})[id]*style.scale
   const pose=(motion:Motion,progress:number,seconds:number)=>{
     const clock=motion==='death'?clamp(progress):seconds

@@ -61,6 +61,14 @@ function act(run: Run, a: Actor, target: Actor, out: GameEvent[], dt: number) {
     a.action = 'slam'
     a.duration = spec.boss.slam.duration[slot]
     fx(out, 'warning', a, a.aim, spec.boss.slam.radius[slot], a.duration * IMPACT)
+  } else if (spec.boss?.cone && (a.turns % spec.boss.cone.every[phaseSlot(run)] === 0)) {
+    // 锥形吐息锁定施放瞬间的朝向，预警扇形与结算共用配置。
+    const slot = phaseSlot(run)
+    const cone = spec.boss.cone
+    a.action = 'cone'
+    a.motion = 'cast'
+    a.duration = cone.duration[slot]
+    fx(out, 'warning', a, a.aim, cone.range[slot], a.duration * IMPACT, { arc: cone.arc[slot], tint: 'frost' })
   }
 }
 
@@ -76,8 +84,8 @@ function tick(run: Run, a: Actor, out: GameEvent[]) {
   }
   const spec = unit(run, a.id)
   const boss = spec.boss
-  // 锤击前摇不受减速与转阶段影响，保证预警持续时间准确。
-  const dt = a.chill && a.action !== 'slam' ? DT * 0.65 : DT
+  // 蓄力与锥形前摇不受减速与转阶段影响，保证预警持续时间准确。
+  const dt = a.chill && a.action !== 'slam' && a.action !== 'cone' ? DT * 0.65 : DT
   a.chill = Math.max(0, a.chill - DT)
   a.cooldown = Math.max(0, a.cooldown - dt)
   if (a.action || a.motion === 'hit') {
@@ -85,7 +93,7 @@ function tick(run: Run, a: Actor, out: GameEvent[]) {
     a.progress = Math.min(1, a.progress + dt / a.duration)
     if (a.action && before < IMPACT && a.progress >= IMPACT) impact(run, out, a)
     if (a.progress < 1 || !a.hp) return
-    if (a.action === 'basic' || a.action === 'slam') {
+    if (a.action === 'basic' || a.action === 'slam' || a.action === 'cone') {
       a.cooldown = spec.recovery * (boss && run.bossPhase === 2 ? boss.slam.recovery : 1)
     }
     a.action = ''
@@ -105,7 +113,7 @@ function separate(actors: Actor[]) {
     const x=actor.x-hero.x,z=actor.z-hero.z
     actor.x=clamp(hero.x+x*Math.cos(angle)-z*Math.sin(angle))
     actor.z=clamp(hero.z+x*Math.sin(angle)+z*Math.cos(angle))
-    if(actor.action&&actor.action!=='slam') actor.facing=Math.atan2(hero.x-actor.x,hero.z-actor.z)
+    if(actor.action&&actor.action!=='slam'&&actor.action!=='cone') actor.facing=Math.atan2(hero.x-actor.x,hero.z-actor.z)
   }
   for (let i = 1; i < actors.length; i++) {
     const a = actors[i]

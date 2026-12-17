@@ -10,6 +10,8 @@ function check(test: unknown, where: string) {
   if (!test) throw new Error('内容校验失败 · ' + where)
 }
 
+const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a
+
 function identities(list: { id: string; name: string }[], kind: string) {
   const seen = new Set<string>()
   check(list.length > 0, '缺少' + kind)
@@ -48,10 +50,17 @@ export function validate(custom: Partial<typeof catalog> = {}) {
         positive(b.slam.recovery), u.id + ' 首领蓄力配置')
       check(b.enrage.label.trim() && effects.includes(b.enrage.fx) &&
         positive(b.enrage.radius) && positive(b.enrage.duration), u.id + ' 首领转阶段演出')
+      if (b.cone) {
+        const c = b.cone
+        check(pair(c.every, true) && pair(c.duration) && pair(c.range) && pair(c.power) &&
+          Array.isArray(c.arc) && c.arc.length === 2 && c.arc.every(a => positive(a) && a < Math.PI * 2),
+          u.id + ' 首领锥形配置')
+        check([0, 1].every(i => gcd(b.slam.every[i], c.every[i]) > 1), u.id + ' 首领招式周期冲突')
+      }
     } else check(!b, u.id + ' 非首领不能携带首领配置')
   }
   for (const s of c.skills) {
-    check(!['basic', 'slam'].includes(s.id), s.id + ' 保留动作')
+    check(!['basic', 'slam', 'cone'].includes(s.id), s.id + ' 保留动作')
     check(icons.includes(s.icon) && effects.includes(s.fx) && motions.includes(s.motion) &&
       ['attack', 'block', 'cast'].includes(s.motion), s.id + ' 图标、特效或动作')
     check(s.description.trim() && positive(s.cooldown) && s.duration >= 0.001 && s.duration <= 60, s.id + ' 冷却或持续时间')

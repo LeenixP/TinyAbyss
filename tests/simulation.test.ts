@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { IMPACT } from '../src/contracts/visual'
-import { blastRadius } from '../src/game/combat'
+import { blastRadius, inCone } from '../src/game/combat'
 import { screen } from '../src/ui/screens'
-import { classes, rewards, thorn } from '../src/content/dungeon'
+import { classes, frostguardBoss, rewards, thorn } from '../src/content/dungeon'
 import { costumes, layouts, layoutNames } from '../src/content/landscapes'
 import { themes } from '../src/engine/scene/themes'
 import { trialRooms } from '../src/content/dungeon'
@@ -348,6 +348,75 @@ test('BOSS-01 首领配置数据化：锻王半径、周期与转阶段阈值来
   assert.throws(() => withBoss('forge', { ...forge.boss, enrage: { ...forge.boss!.enrage, fx: 'nope' } }), /内容校验失败/)
   assert.throws(() => withBoss('forge', undefined), /缺少首领配置/)
   assert.throws(() => withBoss('bones', forge.boss), /非首领/)
+})
+
+test('BOSS-02 冰晶守卫：锥形预警与结算边界内外各一例，前摇读档一致且不改默认房间', () => {
+  const guard = monsters.find(m => m.id === 'frostguard')!
+  assert.equal(guard.model, 'boss'); assert.equal(guard.name, '冰晶守卫'); assert.equal(guard.fx, 'frost')
+  assert.ok(guard.boss?.cone)
+  assert.equal(costumes.frostguard?.crystal, true); assert.equal(costumes.frostguard?.weapon, 'staff')
+  assert.equal(costumes.frostguard?.colors?.glow, 0x8cfaff)
+  assert.deepEqual(frostguardBoss.cone, {
+    every: [6, 4], duration: [1.58, 1.28], range: [3.15, 3.75],
+    arc: [Math.PI * 0.52, Math.PI * 0.66], power: [1.35, 1.6]
+  })
+  assert.ok(rooms.every(r => r.spawns.every(s => s.monster !== 'frostguard')))
+
+  // 锥形边界判定：半径与角度边界含端点，超出即不中。
+  const origin = { x: 0, z: 0 }, aim = { x: 1, z: 0 }, half = Math.PI / 4
+  assert.equal(inCone(origin, aim, { x: 2, z: 0 }, 2, Math.PI / 2), true)
+  assert.equal(inCone(origin, aim, { x: 2.01, z: 0 }, 2, Math.PI / 2), false)
+  assert.equal(inCone(origin, aim, { x: Math.cos(half) * 2, z: Math.sin(half) * 2 }, 2, Math.PI / 2), true)
+  assert.equal(inCone(origin, aim, { x: Math.cos(half + 0.02) * 2, z: Math.sin(half + 0.02) * 2 }, 2, Math.PI / 2), false)
+
+  const old = rooms[0].spawns
+  rooms[0].spawns = [{ monster: 'frostguard', x: 0, z: 0 }]
+  try {
+    const trial = (place: (hero: any, boss: any) => void) => {
+      const run = createRun(2); run.auto = false; start(run)
+      const hero = run.actors[0], boss = run.actors[1]
+      boss.x = 0; boss.z = 0; hero.x = 1; hero.z = 0
+      boss.turns = frostguardBoss.cone!.every[0] - 1
+      const opening = step(run)
+      assert.equal(boss.action, 'cone'); assert.equal(boss.motion, 'cast')
+      assert.equal(boss.duration, frostguardBoss.cone!.duration[0])
+      const warn = opening.find(e => e.type === 'fx' && e.fx === 'warning')
+      assert.ok(warn && warn.type === 'fx' && warn.fx === 'warning')
+      assert.equal(warn.arc, frostguardBoss.cone!.arc[0]); assert.equal(warn.tint, 'frost')
+      assert.equal(warn.radius, frostguardBoss.cone!.range[0])
+      assert.deepEqual(warn.from, { x: boss.x, z: boss.z })
+      // 前摇中断点读档：保存校验接受 cone 动作，两个副本下一步完全一致。
+      const a = restore(save(run)), b = restore(save(run))
+      assert.deepEqual(a, run); assert.deepEqual(step(a), step(b)); assert.deepEqual(a, b)
+      // 推进至命中前一帧，再放置目标，只让最后一帧越过 IMPACT。
+      const inc = DT / boss.duration
+      while (boss.progress + inc < IMPACT) step(run)
+      assert.equal(boss.action, 'cone')
+      place(hero, boss)
+      const before = hero.hp
+      const events = step(run)
+      return { hit: hero.hp < before, frost: events.some(e => e.type === 'fx' && e.fx === 'frost') }
+    }
+    const inside = trial((hero, boss) => { hero.x = boss.x + 2.4; hero.z = boss.z })
+    assert.equal(inside.hit, true); assert.equal(inside.frost, true)
+    const outsideAngle = trial((hero, boss) => {
+      const a = frostguardBoss.cone!.arc[0] / 2 + 0.12
+      hero.x = boss.x + Math.cos(a) * 2; hero.z = boss.z + Math.sin(a) * 2
+    })
+    assert.equal(outsideAngle.hit, false); assert.equal(outsideAngle.frost, true)
+    const outsideRange = trial((hero, boss) => { hero.x = boss.x + frostguardBoss.cone!.range[0] + 0.2; hero.z = boss.z })
+    assert.equal(outsideRange.hit, false)
+  } finally { rooms[0].spawns = old }
+
+  // 锥形配置校验：合法草稿通过，非法周期/张角与周期冲突被拒绝。
+  const withBoss = (id: string, boss: any) => validate({ monsters: monsters.map(m => m.id === id ? { ...m, boss } : m) })
+  const badCone = (patch: any) => withBoss('frostguard', { ...guard.boss, cone: { ...guard.boss!.cone, ...patch } })
+  withBoss('frostguard', { ...guard.boss, cone: { ...guard.boss!.cone, arc: [1.2, 1.4] } })
+  assert.throws(() => badCone({ every: [1, 4] }), /内容校验失败/)
+  assert.throws(() => badCone({ arc: [Math.PI * 2, Math.PI] }), /内容校验失败/)
+  assert.throws(() => badCone({ range: [3.15, 0] }), /内容校验失败/)
+  assert.throws(() => badCone({ every: [4, 4] }), /周期冲突/)
+  assert.throws(() => badCone({ every: [6, 5] }), /周期冲突/)
 })
 
 test('EVENT-01 随机泉水：持久事件阶段、有种子抽取、购买/跳过与读档不重抽', () => {

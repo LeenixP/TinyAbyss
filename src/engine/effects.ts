@@ -49,7 +49,7 @@ function saber(width:number,c:number,span:number) {
 }
 type Update = (progress:number)=>void
 function createEffect(cue:Cue,low:boolean) {
-  const {fx,from,to,radius:r}=cue,c=palette[fx],root=new T.Group()
+  const {fx,from,to,radius:r,arc,tint}=cue,c=palette[fx],root=new T.Group()
   const rnd=randomStream(Math.round(3817*to.z+7453*to.x+r*621))
   const updates:Update[]=[]
   const glow=(x:number,y:number,z:number,w:number,alpha=.8)=>{
@@ -141,6 +141,30 @@ function createEffect(cue:Cue,low:boolean) {
       break
     }
     case 'warning': {
+      if(arc) {
+        // 锥形预警：顶点在施法者脚下，锁定朝向后向前扩张的扇形。
+        const color=tint?palette[tint]:c,half=arc/2,start=-half-Math.PI/2
+        root.position.set(from.x,.06,from.z)
+        root.rotation.y=dir(from,to)
+        const disk=ink(new T.CircleGeometry(r,36,start,arc),color,.28,false)
+        const fill=ink(new T.CircleGeometry(r,36,start,arc),color,.2,true)
+        const rim=ink(new T.RingGeometry(Math.max(0,r-.06),r,36,1,start,arc),color,.95,false)
+        disk.rotation.x=fill.rotation.x=rim.rotation.x=-Math.PI/2
+        root.add(disk,fill,rim)
+        for(const a of [-half,half]) {
+          const edge=ink(new T.BoxGeometry(.06,.02,r),color,.9,false)
+          edge.position.set(Math.sin(a)*r/2,.012,Math.cos(a)*r/2)
+          edge.rotation.y=a
+          root.add(edge)
+        }
+        updates.push(p=>{
+          fill.scale.setScalar(.1+.9*p)
+          fill.material.opacity=.14+p*.26
+          disk.material.opacity=.22+p*.16+Math.sin(23*p)*.04
+          rim.material.opacity=.7+p*.28
+        })
+        break
+      }
       const disk=ring(r,r,c,.24,tau,false),rim=ring(r,.057,c,.99,tau,false),fill=ring(r,.084,0xffb735,.95)
       root.add(disk,rim,fill)
       updates.push(p=>{fill.scale.setScalar(p);disk.material.opacity=.18+p*.23+Math.sin(23*p)*.06})

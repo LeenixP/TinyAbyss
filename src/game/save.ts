@@ -57,8 +57,11 @@ export function restore(json: string): Run {
     check(scalar(a.duration, 60, 0.001) && scalar(a.progress, 1), '动作计时')
     if (a.action) {
       const skill = bar.find(s => s.id === a.action)
-      const melee = a.action === 'basic' || (a.model === 'boss' && a.action === 'slam')
-      check(a.hp && (melee || (skill && id === 0)) && a.motion === (melee ? 'attack' : skill?.motion), '技能')
+      const bossMove = a.model === 'boss' && (a.action === 'slam' || a.action === 'cone')
+      check(a.hp && (a.action === 'basic' || bossMove || (skill && id === 0)), '技能')
+      if (bossMove) check(spec.boss && (a.action === 'slam' || !!spec.boss.cone), '首领动作')
+      const motion = a.action === 'basic' || (bossMove && a.action === 'slam') ? 'attack' : bossMove ? 'cast' : skill?.motion
+      check(a.motion === motion, '技能')
       check(id ? a.target === 0 : (a.target === 0) === (skill?.range === 0), '技能目标')
     } else check(a.action === '', '动作标记')
   })

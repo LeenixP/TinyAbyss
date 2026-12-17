@@ -3,7 +3,7 @@ import { Stage } from '../engine/stage'
 import { Effects } from '../engine/effects'
 import { createActor, type ActorOptions } from '../engine/actors'
 import { groundShade } from '../engine/scene/atmosphere'
-import { layouts, layoutNames } from '../content/landscapes'
+import { layouts, layoutNames, costumes } from '../content/landscapes'
 import { rooms } from '../game'
 import { fit } from './hud'
 
@@ -11,7 +11,8 @@ const presets:Record<string,ActorOptions>={
   默认:{},
   星辉祭司:{weapon:'staff',armor:'mail',shield:false,accessory:'gem',colors:{cloth:0x4244af,glow:0x7cf9ff}},
   北境卫士:{weapon:'sword',helmet:'horned',shield:true,armor:'plate',colors:{cloth:0x185572}},
-  无装备:{helmet:'none',hair:'crop',shield:false,cape:false,weapon:'none',accessory:'none'}
+  无装备:{helmet:'none',hair:'crop',shield:false,cape:false,weapon:'none',accessory:'none'},
+  冰晶守卫:{...costumes.frostguard}
 }
 function select(name:string,values:readonly string[],labels:readonly string[]=values){
   return `<select aria-label="${name}" title="${name}">${values.map((v,i)=>`<option value="${v}">${labels[i]}</option>`).join('')}</select>`
@@ -49,6 +50,10 @@ export function studio(root:HTMLElement){
   room.onchange=move
   panel.querySelector<HTMLButtonElement>('#emit')!.onclick=()=>{
     const id=effect.value as FxId,aim=['shot','loot','bolt','slash'].includes(id)
+    if(id==='warning'&&preset.value==='冰晶守卫'){
+      fx.emit({type:'fx',fx:id,from:{x:0,z:0},to:{x:.95,z:1.45},radius:2.2,duration:.84,arc:Math.PI*.52,tint:'frost'})
+      return
+    }
     fx.emit({type:'fx',fx:id,from:{x:0,z:0},to:aim?{x:1.64,z:.19}:{x:0,z:0},radius:1.34,duration:.84})
   }
   panel.querySelector<HTMLButtonElement>('#exit')!.onclick=()=>location.search=''
