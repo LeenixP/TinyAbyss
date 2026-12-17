@@ -2,15 +2,15 @@ import * as T from 'three'
 import { Stage } from './stage'
 import { createActor, type ActorOptions } from './actors'
 import { Effects, seal } from './effects'
-import { layouts } from './scene/room'
+import { layouts, costumes } from '../content/landscapes'
+import { rooms } from '../content/dungeon'
 import { groundShade, disposeTree } from './scene/atmosphere'
 import { IMPACT } from '../contracts/visual'
 import { blastRadius } from '../game/combat'
 import type { Run, GameEvent, Actor } from '../game/types'
 
-function buildUnit(actor:Actor,parent:HTMLElement){
-  const options:ActorOptions=actor.name==='守誓剑士'?{helmet:'horned',shield:true,colors:{glow:0x78f6ff}}:{}
-  options.scale={hero:1.2,skeleton:1.11,boss:1.18,slime:1.08}[actor.model]
+function buildUnit(actor:Actor,parent:HTMLElement,id:string){
+  const options:ActorOptions={scale:{hero:1.2,skeleton:1.11,boss:1.18,slime:1.08}[actor.model],...costumes[id]}
   const unit=createActor(actor.model,options)
   const size=actor.model==='boss'?3.95:actor.model==='slime'?2:1.86
   const foot=new T.Group()
@@ -44,9 +44,10 @@ export class World {
     this.labels=[];this.layer.replaceChildren()
     for(const {unit,foot} of this.views) { unit.dispose();disposeTree(foot) }
     this.current=run.actors
-    this.stage.setRoom(layouts[run.room],run.seed+run.room)
+    const room=rooms[run.room]
+    this.stage.setRoom(layouts[room.id],run.seed+run.room)
     this.views=run.actors.map(a=>{
-      const view=buildUnit(a,this.layer)
+      const view=buildUnit(a,this.layer,a.id?room.spawns[a.id-1].monster:run.classId)
       this.stage.scene.add(view.unit.root,view.foot)
       if(a.action==='slam' && a.progress<IMPACT){
         this.fx.emit({type:'fx',fx:'warning',from:a,to:a.aim,duration:a.duration*IMPACT,radius:blastRadius(run)})
@@ -89,9 +90,12 @@ export class World {
       unit.root.visible=foot.visible=!dead||a.progress<1
       unit.root.position.set(a.x,0,a.z)
       unit.root.rotation.y=a.facing
-      if(run.phase==='ready'){
-        const [x,z,yaw]=[[-.65,2.46,1.14],[2.22,1.65,-.62],[-3.43,.98,.84],[-.89,-2.24,.28],[2.38,-1.62,-.12]][a.id]??[a.x,a.z,a.facing]
-        unit.root.position.set(x,0,z);unit.root.rotation.y=yaw
+      const pose=layouts[rooms[run.room].id].intro?.[a.id]
+      if(pose&&run.roomTime<.27){
+        const [x,z,yaw]=pose
+        const intro=1-run.roomTime/.27
+        unit.root.position.set(a.x+(x-a.x)*intro,0,a.z+(z-a.z)*intro)
+        unit.root.rotation.y+=(yaw-a.facing)*intro
       }
       unit.pose(a.motion,a.progress,this.time+a.id*.73)
       foot.position.copy(unit.root.position)

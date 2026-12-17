@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { makeRoom, type Layout } from './scene/room'
+import type { Layout } from '../content/landscapes'
+import { makeRoom } from './scene/room'
 
 export const WIDTH=480, HEIGHT=540
 export class Stage {

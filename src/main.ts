@@ -1,14 +1,133 @@
+import { start, choose, step, DT, useSkill, createRun, restore, skills, validate } from './game'
 import { World } from './engine/world'
-import { createRun,step,start } from './game'
-import css from './ui/world.css'
-const sheet=document.createElement('style')
-sheet.textContent='*{box-sizing:border-box}main{position:relative;width:480px;height:540px}'+css
-document.head.append(sheet)
-const world=new World(document.getElementById('game')!)
-const run=createRun(2)
-const ticks=Number(location.hash.slice(1))
-world.draw(run)
-if(ticks)start(run)
-for(let i=0;i<ticks;i++)world.update(run,1/60,step(run))
-world.draw(run)
-document.body.dataset.ready='true'
+import { fit, mount, style } from './ui/hud'
+import { loadSession, download, persist, freshSeed } from './session'
+
+const root=document.getElementById('game')!
+const params=new URLSearchParams(location.search)
+style()
+fit(root)
+
+function game(){
+  validate()
+  const s=loadSession(params)
+  const world=new World(root)
+  const hud=mount(root,action)
+  const file=document.createElement('input')
+  file.type='file';file.accept='.json,application/json'
+  file.onchange=async()=>{
+    const selected=file.files?.[0]
+    if(!selected)return
+    try {
+      if(selected.size>256*1024)throw new Error('存档过大')
+      s.pending=restore(await selected.text())
+      s.panel='import';hud.sync(s,true)
+    }catch(err){hud.toast(err instanceof Error?err.message:'导入失败')}
+  }
+  let previous=performance.now(),deadline=0,acc=0,lastSave=0
+  const tickable=()=>!s.paused&&!s.panel&&!document.hidden
+  function resize(){
+    world.low=s.low
+    world.stage.resize(fit(root),s.low)
+    world.draw(s.run)
+  }
+  function action(id:string){
+    const r=s.run, slot=Number(id.split('-')[1])
+    if(id.startsWith('pick-')){
+      if(!choose(r,slot))return
+      s.paused=false
+    }else if(id.startsWith('skill-')){
+      if(r.phase==='ready'||s.paused)hud.toast(skills[slot].name+' · '+skills[slot].description)
+      else if(!useSkill(r,slot))hud.toast(r.cooldowns[slot]>0?'技能冷却中':'当前无需施放')
+    }else switch(id){
+      case 'pause':case 'start':
+        if(r.phase==='ready')start(r)
+        else if(r.phase==='battle')s.paused=!s.paused
+        break
+      case 'auto':r.auto=!r.auto;hud.toast(r.auto?'自动施放技能':'手动技能 · 移动与普攻仍为自动');break
+      case 'speed':s.speed=s.speed===1?2:s.speed===2?3:1;break
+      case 'pack':case 'settings':case 'restart':case 'help':s.panel=id;break
+      case 'close':s.panel=null;s.pending=undefined;break
+      case 'quality':s.low=!s.low;resize();break
+      case 'export':download(r);break
+      case 'import':file.value='';file.click();break
+      case 'accept':
+        if(!s.pending)return
+        s.run=s.pending;s.pending=undefined;s.panel=null;s.paused=s.run.phase==='battle'
+        if(s.storage==='invalid')s.storage='local'
+        break
+      case 'fresh':case 'same':
+        s.run=createRun(id==='same'?r.seed:freshSeed())
+        s.run.auto=r.auto
+        s.panel=null;s.paused=false
+        if(s.storage==='invalid')s.storage='local'
+        start(s.run)
+        break
+    }
+    if(s.run!==r||id.startsWith('pick-'))acc=0
+    previous=performance.now()
+    persist(s)
+    hud.sync(s)
+    world.draw(s.run)
+  }
+
+  function advance(frames:number){
+    const r=s.run,previousPhase=r.phase
+    if(!tickable())return
+    if(r.phase==='ready')world.update(r,frames*DT,[])
+    else if(r.phase==='battle'){
+      for(let i=0;i<frames&&r.phase==='battle';i++)world.update(r,DT,step(r))
+    }else return
+    if(r.phase!==previousPhase||Math.abs(r.time-lastSave)>1.6){
+      persist(s);lastSave=r.time
+    }
+    hud.sync(s)
+    world.draw(r)
+  }
+  function loop(now:number){
+    requestAnimationFrame(loop)
+    if(now+.2<deadline)return
+    const interval=1000/(s.low?24:48)
+    deadline=now+Math.max(0,interval-Math.max(0,now-deadline)%interval)
+    if(tickable()&&(s.run.phase==='ready'||s.run.phase==='battle')){
+      acc+=Math.max(0,Math.min(.2,(now-previous)/1000))*(s.run.phase==='ready'?1:s.speed)
+      const frames=Math.floor(acc/DT)
+      acc-=frames*DT
+      if(frames)advance(frames)
+    }
+    previous=now
+  }
+  document.addEventListener('keydown',e=>{
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+    if(e.key==='Escape'&&s.panel)action('close')
+    else if(!s.panel&&['ready','battle'].includes(s.run.phase)){
+      if(e.code==='Space'){e.preventDefault();action('pause')}
+      if(/^[1-4]$/.test(e.key))action('skill-'+(Number(e.key)-1))
+    }
+  })
+  window.addEventListener('resize',resize)
+  window.addEventListener('pagehide',()=>persist(s))
+  document.addEventListener('visibilitychange',()=>{
+    previous=performance.now()
+    if(document.hidden)persist(s)
+  })
+  world.stage.renderer.domElement.addEventListener('webglcontextlost',()=>{
+    s.paused=s.run.phase==='battle';persist(s);hud.sync(s)
+    hud.toast('图形上下文中断，已暂停战斗')
+  })
+  world.stage.renderer.domElement.addEventListener('webglcontextrestored',resize)
+  resize()
+  hud.sync(s,true)
+  if(s.storage==='blocked'||s.storage==='invalid')hud.toast('自动存档不可用，请在设置中查看详情')
+  if(params.has('capture')){
+    // 仅隔离预览启用逐帧接口，按正常入口操作和结算。
+    Object.assign(window,{preview:{advance,read:()=>structuredClone(s.run),info:()=>({...world.stage.renderer.info.render})}})
+  } else requestAnimationFrame(loop)
+}
+try {
+  game()
+  document.body.dataset.ready='true'
+} catch(error) {
+  console.error(error)
+  root.textContent='启动失败。请确认 Chrome 可使用 WebGL 2。'+String(error)
+}

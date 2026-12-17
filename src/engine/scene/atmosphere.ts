@@ -45,6 +45,7 @@ export function abyss(theme:Theme,seed:number) {
     g.strokeStyle=css(theme.sky);g.globalAlpha=.68;g.lineWidth=9;g.beginPath();g.arc(x+31,425,24,Math.PI,Math.PI*2);g.stroke();g.globalAlpha=1
   }
   for(let i=0;i<24;i++) light(rnd()*480,410+rnd()*90,30+rnd()*38,css(theme.fog),.24)
+  for(const x of [25,445]) light(x,412,110,css(theme.fog),.26)
   g.filter='blur(3px)';g.drawImage(canvas,0,0,480,540)
   const shade=g.createRadialGradient(240,278,165,240,278,325)
   shade.addColorStop(0,'#03081100');shade.addColorStop(1,'#030811c8')

@@ -1,0 +1,103 @@
+import { skills, rooms, cooldown, type Run } from '../game'
+import type { Session } from '../session'
+import { button, meter, glyph, icon } from './components'
+import { screen } from './screens'
+import css from './theme.css'
+import worldCss from './world.css'
+
+export function style(){
+  const sheet=document.createElement('style')
+  sheet.textContent=css+worldCss;document.head.append(sheet)
+}
+export function fit(root:HTMLElement) {
+  const scale=Math.min(innerWidth/480,innerHeight/540,2.5)
+  root.style.transform='translate(-50%,-50%) scale('+scale+')'
+  return scale
+}
+const set=(el:HTMLElement,value:string)=>{if(el.textContent!==value)el.textContent=value}
+function fill(el:HTMLElement,a:Run['actors'][number]){
+  el.style.setProperty('--hp',a.hp/a.maxHp*100+'%')
+  set(el.lastElementChild as HTMLElement,a.hp+' / '+a.maxHp)
+}
+
+export function mount(root:HTMLElement,action:(id:string)=>void){
+  const hud=document.createElement('div')
+  hud.className='hud'
+  hud.innerHTML=`<header>
+    <div class="brand">${icon('crest')}Tiny Abyss</div>
+    <div class="floor">${glyph('layers')}<span></span><small></small></div>
+    <div class="coins">${icon('coin')}<b></b></div>
+    ${button('pack',glyph('bag'),'装备与属性','tool')}${button('settings',glyph('gear'),'设置与存档','tool')}
+  </header>
+  ${button('pack',icon('portrait','portrait')+'<div><strong></strong><em></em>'+meter('hp')+'</div>','查看骑士属性','hero-info')}
+  <div class="boss-info">${icon('skull')}<strong></strong><em></em>${meter('boss-hp')}</div>
+  <footer>
+    <div class="skills">${skills.map((s,i)=>button('skill-'+i,`${icon(s.icon)}<i></i><kbd>${i+1}</kbd><b></b>`,s.name+' · '+s.description,'skill')).join('')}</div>
+    <div class="tools">
+      ${button('pause',glyph('pause'),'暂停','control')}
+      ${button('auto',glyph('auto')+'<span>自动</span>','自动施放技能','control')}
+      ${button('speed','1×','战斗倍速','control')}
+    </div>
+  </footer>
+  ${button('start',glyph('sword')+'<span>开始冒险</span>','','gold embark')}
+  <div class="overlay"></div>
+  <div class="toast" role="status"></div>`
+  root.append(hud)
+  const el=(q:string)=>hud.querySelector<HTMLElement>(q)!
+  const btn=(id:string)=>el('[data-action="'+id+'"]')
+  const skillBars=skills.map((_,i)=>btn('skill-'+i)),overlay=el('.overlay')
+  let old='',timer=0
+  hud.addEventListener('click',e=>{
+    const node=(e.target as HTMLElement).closest<HTMLElement>('[data-action]')
+    if(node)action(node.dataset.action!)
+    else if(e.target===overlay)action('close')
+  })
+  return {
+    toast(text:string){
+      el('.toast').textContent=text;el('.toast').classList.add('visible')
+      clearTimeout(timer);timer=window.setTimeout(()=>el('.toast').classList.remove('visible'),2400)
+    },
+    sync(s:Session,force=false){
+      const r=s.run,hero=r.actors[0],boss=r.actors.find(a=>a.model==='boss')
+      const ready=r.phase==='ready',battle=r.phase==='battle'
+      hud.dataset.phase=r.phase
+      set(el('.floor span'),rooms[r.room].name)
+      set(el('.floor small'),r.room+1+' / '+rooms.length)
+      set(el('.coins b'),String(r.gold))
+      set(el('.hero-info strong'),hero.name)
+      set(el('.hero-info em'),hero.shield?'护盾 '+hero.shield:'')
+      fill(el('#hp'),hero)
+      el('.boss-info').hidden=!boss
+      if(boss){
+        fill(el('#boss-hp'),boss)
+        set(el('.boss-info strong'),boss.name)
+        set(el('.boss-info em'),r.bossPhase===1?'阶段 I':'狂暴 II')
+      }
+      for(const [i,slot] of skillBars.entries()){
+        const cd=r.cooldowns[i]
+        slot.style.setProperty('--cd',Math.ceil(cd/cooldown(r,i)*100)+'%')
+        slot.classList.toggle('queued',r.queued===i)
+        set(slot.lastElementChild as HTMLElement,cd>0?cd.toFixed(1):'')
+      }
+      const paused=s.paused||ready
+      if(btn('pause').dataset.status!==String(paused)){
+        const title=paused?'继续':'暂停'
+        btn('pause').innerHTML=glyph(paused?'play':'pause')
+        btn('pause').title=title;btn('pause').setAttribute('aria-label',title)
+        btn('pause').dataset.status=String(paused)
+      }
+      btn('auto').setAttribute('aria-pressed',String(r.auto))
+      set(btn('speed'),s.speed+'×')
+      btn('start').hidden=!ready&&!(battle&&s.paused)
+      set(el('.embark span'),ready?'开始冒险':'继续冒险')
+      const key=[r.phase,s.panel,s.low,r.seed,r.room].join(':')
+      if(force||old!==key){
+        old=key
+        overlay.innerHTML=screen(s)
+        overlay.hidden=!overlay.firstElementChild
+        for(const x of hud.querySelectorAll<HTMLElement>('header,footer,.hero-info,.embark'))x.inert=!overlay.hidden
+        if(!overlay.hidden)overlay.querySelector<HTMLElement>('button')?.focus({preventScroll:true})
+      }
+    }
+  }
+}

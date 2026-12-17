@@ -1,21 +1,9 @@
 import * as T from 'three'
 import { RuinKit } from './kit'
-import { themes, type ThemeId } from './themes'
+import { themes } from './themes'
 import { abyss, disposeTree, bloomMap } from './atmosphere'
 
-export interface Layout {
-  theme:ThemeId
-  gate:number
-  barrels:[number,number][]
-  cache?:[number,number]
-  garden:[number,number][]
-}
-export const layouts:Layout[]=[
-  {theme:'crypt',gate:.25,barrels:[[-4.17,-.97],[-3.37,-3.86]],cache:[3.35,-3.8],garden:[[-4.1,2.63],[4.65,.24]]},
-  {theme:'crypt',gate:-.64,barrels:[[4.08,-3.9],[3.18,-3.93]],cache:[-3.8,-1.3],garden:[[3.9,-1.1],[-4.2,3.4],[3.2,4.67]]},
-  {theme:'vault',gate:.83,barrels:[[-4.12,-1.54]],cache:[-3.49,-3.53],garden:[[-4.12,2.03],[3.79,-3.8],[4.6,1.7]]},
-  {theme:'forge',gate:0,barrels:[],garden:[[-4.27,-3.46],[4.07,-3.61],[4.59,.03],[-4.2,1.58]]}
-]
+import type {Layout} from '../../content/landscapes'
 
 export function makeRoom(layout:Layout,seed:number){
   const {gate,theme}=layout,hot=theme==='forge',t=themes[theme]
@@ -36,6 +24,9 @@ export function makeRoom(layout:Layout,seed:number){
     kit.rubble(x*.9,z*.9,6)
   }
   kit.flag(1.38,-.33,5.09,1.17,1.84)
+  if(hot){
+    kit.lava(-1.32,false);kit.lava(3.67,false);kit.lava(.76,true)
+  }
   if(!hot) for(const [x,y,z] of [[-4.79,3.38,1.44],[-4.45,4.07,-4.53],[-2.41,3.87,-4.47],[3.07,3.91,-4.51],[-3.64,.66,5.06],[.43,.37,5.16],[2.39,.22,5.13],[5.14,.44,2.54],[5.09,1.39,-3.02],[-4.63,1.97,3.99]])kit.vines(x,y,z,6)
   for(const [x,z] of layout.garden){
     kit.rubble(x,z,12);kit.crystal(x,.03,z,.74+r()*.45)

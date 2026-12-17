@@ -1,0 +1,52 @@
+import { rooms, skills, upgrades, type Run } from '../game'
+import type { Session } from '../session'
+import { glyph, icon, panel, button, item, divider } from './components'
+
+const time=(seconds:number)=>Math.floor(seconds/60)+' 分 '+Math.floor(seconds%60)+' 秒'
+function stats(run:Run){
+  return `<div class="stats"><div><small>抵达</small>${run.room+1} / ${rooms.length}</div><div><small>击败</small>${run.kills}</div><div><small>金币</small>${run.gold}</div><div><small>用时</small>${time(run.time)}</div></div>`
+}
+const storageInfo={
+  local:'自动保存到当前浏览器。移动文件前请导出存档。',
+  isolated:'种子预览中，进度不会覆盖正式存档。',
+  invalid:'本地存档校验失败，已停止覆盖。可导入存档或确认重新开始。',
+  blocked:'浏览器存储不可用，请在离开前导出存档。'
+}
+const pair=(a:string,b:string)=>`<div class="pair">${a}${b}</div>`
+export function screen(s:Session){
+  const r=s.run,h=r.actors[0]
+  switch(s.panel){
+    case 'settings':return panel('冒险设置',`
+      ${button('quality','低占用模式 <em>'+(s.low?'已开启 · 24 帧':'已关闭 · 48 帧')+'</em>','','setting')}
+      ${button('help','操作指南'+glyph('arrow'),'','setting')}
+      <p class="muted">${storageInfo[s.storage]}</p>
+      ${pair(button('export','导出存档'),button('import','导入存档'))}
+      <p class="muted">冒险种子 · ${r.seed}</p>
+      ${pair(button('restart','重新开始'),button('close','返回游戏','','gold'))}`)
+    case 'help':return panel('操作指南',`
+      <p>骑士会追击并普攻。自动模式会施放技能，关闭后可点图标或按 1–4 预定下一招。空格暂停或继续。</p>
+      ${skills.map((skill,i)=>`<div class="item">${icon(skill.icon,'item-icon')}<div><strong>${i+1} · ${skill.name}　${skill.cooldown} 秒</strong><p>${skill.description}</p></div></div>`).join('')}
+      <p>清场后三选一，进入下一层恢复 30 点生命。锻王蓄力时，趁红圈合拢前施放护盾。</p>${button('settings','返回设置')}`)
+    case 'pack':return panel(h.name,`
+      <div class="stats"><div><small>攻击</small>${h.atk}</div><div><small>防御</small>${h.def}</div><div><small>暴击</small>${Math.round(h.crit*100)}%</div><div><small>护盾</small>${h.shield}</div></div>
+      <h3>随身装备与强化</h3><div class="item">${icon('sword','item-icon')}<div><strong>骑士剑与圆盾</strong><p>初始装备 · 近身普攻与格挡</p></div></div>
+      ${r.upgrades.map(key=>item(upgrades[key])).join('')||'<p class="muted">每次清场后可以选择一项强化。</p>'}
+      ${divider}<p class="muted">击败 ${r.kills} 名敌人　·　${time(r.time)}</p>`)
+    case 'restart':return panel('重新开始',`<p>放弃当前进度，使用新的随机种子开始冒险？</p>${pair(button('settings','取消'),button('fresh','开始新旅程','','gold'))}`)
+    case 'import':return panel('导入冒险',`<p>用以下存档替换当前进度？</p>${stats(s.pending!)}${pair(button('settings','取消'),button('accept','确认导入','','gold'))}`)
+  }
+  if(r.phase==='choice')return panel('选择一项强化',`
+    <p class="sub">${rooms[r.room].name} 已清空　·　进入下一层恢复 30 生命</p>
+    <div class="deck">${r.choices.map((key,i)=>item(upgrades[key],i)).join('')}</div>
+    <div class="next">下一层　${glyph('layers')} ${rooms[r.room+1].name}</div>`,false,'choice')
+  if(r.phase==='won'||r.phase==='lost'){
+    const won=r.phase==='won'
+    return panel(won?'深渊已破晓':'火种熄灭',`
+      ${icon(won?'crest':'skull','end-art')}
+      <p>${won?'熔火锻王倒下了。你带着余烬走出了地牢。':'止步于'+rooms[r.room].name+'，换一种搭配再次挑战。'}</p>
+      ${stats(r)}
+      <div class="trophies">${r.upgrades.map(id=>icon(upgrades[id].icon,'item-icon')).join('')}</div>
+      ${pair(button('same','重试本局'),button('fresh','新的冒险','','gold'))}`,false,'result')
+  }
+  return ''
+}

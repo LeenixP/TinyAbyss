@@ -207,6 +207,26 @@ export class RuinKit {
     for(let k=-1;k<=1;k++)this.light.rock(x+k*h*.18,y+h*(k?.24:.43),z+(k?h*.14:0),h*.32,h*(k?.81:1.24),h*.34,tint(c,k?.64:1),[0,k*.62,-k*.46],true)
     this.glow(x,y+h*.54,z+.07,c,h*2.8,.42)
   }
+  /** 平台断层的发光熔流，近侧与侧沿共用同一截面。 */
+  lava(u:number,side:boolean){
+    const f=this.light
+    const at=(offset:number,y:number,d:number):XYZ=>side?[d,y,u+offset]:[u+offset,y,d]
+    for(let i=0;i<7;i++){
+      const a=i*.116-.407,b=a+.119,z=5.31+f.random()*.09
+      const col=[0xff4612,0xffb01c,0xffec67,0xff9229][i%4]
+      f.quad(at(a,-.2,4.98),at(b,-.2,4.98),at(b,-1,z),at(a,-1,z),col)
+      const h=-3.9-f.random()*1.3
+      f.quad(at(a,-1,z),at(b,-1,z),at(b-.02,h,z+.32),at(a+.015,h,z+.32),col,.38,1)
+    }
+    this.glow(...at(0,-1.45,5.53),0xff6011,3.13,.96)
+    this.glow(...at(0,-3.55,5.94),0xff4311,4.06,.78)
+    let p=at(0,.014,4.98)
+    for(let k=0;k<10;k++){
+      const q=at((f.random()-.5)*.49,.014,4.86-k*.276)
+      f.quad(p,[p[0]+.047,.015,p[2]+.038],[q[0]+.04,.015,q[2]+.036],q,k%3?0xff7814:0xffbc39)
+      p=q
+    }
+  }
   rubble(x:number,z:number,n:number){
     const m=this.rock,r=m.random
     for(let k=0;k<n;k++){
