@@ -1,7 +1,7 @@
 import { validate, rooms, monsters, classes, skills, upgrades, affixes } from '../src/game'
 import { themes } from '../src/engine/scene/themes'
 import { trialRooms } from '../src/content/dungeon'
-import { layouts, costumes } from '../src/content/landscapes'
+import { layouts, costumes, outfits } from '../src/content/landscapes'
 import { createActor } from '../src/engine/actors'
 import { motions, models, icons, effects } from '../src/contracts/visual'
 import { art } from '../src/ui/art'
@@ -19,6 +19,10 @@ for (const r of rooms) {
 }
 const units=[...monsters,...classes]
 for(const id of Object.keys(costumes))assert(units.some(u=>u.id===id),'无效装束 '+id)
+for(const [id,o] of Object.entries(outfits)){
+  assert(/^[a-z][a-z0-9_-]*$/.test(id)&&o.name.trim()&&o.description.trim(),'外观 '+id)
+  if(o.colors)assert(Object.keys(o.colors).every(key=>['cloth','hair','skin','armor','trim','leather','glow','body'].includes(key))&&Object.values(o.colors).every(v=>Number.isFinite(v)&&v>=0&&v<=0xffffff),'外观配色 '+id)
+}
 for(const id of icons)assert(art(id).includes('<svg'),id+' 缺图标')
 for(const {model,id} of units) {
   const rig=createActor(model,costumes[id])

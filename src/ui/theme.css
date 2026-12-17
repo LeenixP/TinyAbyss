@@ -113,6 +113,9 @@ small{display:block;font:12px/1.5 "Microsoft YaHei",sans-serif;color:#cfbc99}
 .studio footer input{vertical-align:middle;accent-color:var(--brass)}
 .studio footer span{display:inline-block;width:32px}
 
+.outfit-row{position:absolute;left:50%;bottom:188px;transform:translateX(-50%);display:flex;gap:8px}
+.outfit-pick{height:28px;padding:2px 12px;font-size:11px;border-radius:15px;background:#14232a;border-color:#6f7059;box-shadow:0 2px 5px #0006}
+.outfit-pick[aria-pressed=true]{border-color:var(--mint);background:#193a36;color:var(--mint)}
 .class-row{position:absolute;left:50%;bottom:136px;transform:translateX(-50%);display:flex;gap:8px}
 .class-pick{height:46px;min-width:152px;padding:3px 9px;flex-direction:column;gap:0;background:#14232a;border-color:#6f7059;box-shadow:0 2px 5px #0006}
 .class-pick strong{font-size:13px;letter-spacing:1px;color:#ffe0aa}

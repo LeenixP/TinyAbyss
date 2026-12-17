@@ -46,3 +46,5 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 - `loadArchive(store?)` / `saveArchive(archive, store?)`：读写前与已存档案按并集合并击杀/外观/成就，`wins` 取较大值；未知版本或损坏数据拒绝读取且不覆盖原存储。`store` 可注入用于测试。
 - `defeatedMonsters(run)` 复用本局击杀状态（已清房间 + 当前房间倒下的怪物）得到怪物 ID；`recordKills(archive, ids)` 仅追加首次击杀并保留顺序。
 - `persist(session)` 在非隔离、非冲突且非导入会话中同步档案；`session.imported` 标记来自导入存档的当前局，不写入档案。
+- `settleRun(archive, run)`：仅当 `run.phase === 'won'` 且 `run.rewarded === false` 时结算一次——置 `rewarded = true`、`wins += 1`，并确保成就 `first-win` 与外观 `frostblue` 各入档一次；重复读取胜利界面/读档不会重复发奖。
+- `Run.outfit`（默认 `default`，对应 `content/landscapes.ts` 的 `outfits`）与 `Run.rewarded` 随 v1 存档保存；旧档缺省为 `default` / `false`，未知外观与非法标记会被存档校验拒绝。

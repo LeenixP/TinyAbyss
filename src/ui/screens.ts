@@ -1,5 +1,6 @@
 import { affixes, events, evolutions, monsters, previewAffix, rooms, skillsFor, upgrades, type Run } from '../game'
-import type { Session } from '../session'
+import { FIRST_WIN, FIRST_WIN_OUTFIT, type Session } from '../session'
+import { outfits } from '../content/landscapes'
 import { glyph, icon, panel, button, item, divider } from './components'
 
 const time=(seconds:number)=>Math.floor(seconds/60)+' 分 '+Math.floor(seconds%60)+' 秒'
@@ -37,6 +38,7 @@ export function screen(s:Session){
       return panel('冒险档案',`
         <div class="stats"><div><small>怪物图鉴</small>${found.size} / ${monsters.length}</div><div><small>通关次数</small>${s.archive.wins}</div></div>
         <p class="muted">首次击败的敌人会记入独立档案；导入本局存档不会覆盖图鉴。</p>
+        <p class="muted">首胜成就：${s.archive.achievements.includes(FIRST_WIN)?'已达成':'未达成'} · 外观「${outfits[FIRST_WIN_OUTFIT].name}」${s.archive.outfits.includes(FIRST_WIN_OUTFIT)?'已解锁，可在开局装备':'首次通关后解锁'}</p>
         <div class="codex-list">${monsters.map(m=>found.has(m.id)
           ? `<div class="item codex-entry found">${icon(m.fx==='fire'?'flame':m.fx==='frost'?'frost':m.model==='slime'?'heart':'skull','item-icon')}<div><strong>${m.name}</strong><small>已收录 · 首次击杀</small></div></div>`
           : `<div class="item codex-entry locked">${icon('skull','item-icon')}<div><strong>未发现</strong><small>首次击败后解锁</small></div></div>`).join('')}</div>
@@ -72,6 +74,7 @@ export function screen(s:Session){
     return panel(won?'深渊已破晓':'火种熄灭',`
       ${icon(won?'crest':'skull','end-art')}
       <p>${won?'熔火锻王倒下了。你带着余烬走出了地牢。':'止步于'+rooms[r.room].name+'，换一种搭配再次挑战。'}</p>
+      ${won?`<p class="muted">首胜成就已达成 · 新外观「${outfits[FIRST_WIN_OUTFIT].name}」可在开局装备。</p>`:''}
       ${stats(r)}
       <div class="trophies">${r.upgrades.map(id=>icon(upgrades[id].icon,'item-icon')).join('')}</div>
       ${pair(button('same','重试本局'),button('fresh','新的冒险','','gold'))}`,false,'result')

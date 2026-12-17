@@ -1,5 +1,6 @@
 import { motions } from '../contracts/visual'
 import { affixes, classes, events, rooms } from '../content/dungeon'
+import { outfits } from '../content/landscapes'
 import { cooldown, createRun, mod, setAffix, skillsFor, unit, upgrades } from './run'
 import type { Point, Run } from './types'
 
@@ -25,16 +26,19 @@ export function restore(json: string): Run {
   check(r && r.version === 1, '版本')
   if (r.affix === undefined) r.affix = null
   if (r.event === undefined) r.event = null
+  if (r.outfit === undefined) r.outfit = 'default'
+  if (r.rewarded === undefined) r.rewarded = false
   check(r.affix === null || (typeof r.affix === 'string' && affixes.some(a => a.id === r.affix)), '词条')
+  check(typeof r.outfit === 'string' && Object.hasOwn(outfits, r.outfit), '外观')
   check(integer(r.seed, 0xffffffff) && integer(r.rng, 0xffffffff), '种子')
   check(typeof r.classId === 'string' && classes.some(c => c.id === r.classId), '职业')
   check(integer(r.room, rooms.length - 1), '区域')
   const bar = skillsFor(r.classId)
-  const initial = createRun(r.seed, r.classId)
+  const initial = createRun(r.seed, r.classId, r.outfit)
   check(['ready', 'battle', 'choice', 'event', 'won', 'lost'].includes(r.phase), '阶段')
   check(r.event === null || (typeof r.event === 'string' && events.some(e => e.id === r.event)), '事件')
   if (r.phase !== 'event') check(r.event === null, '事件')
-  check([1, 2].includes(r.bossPhase) && typeof r.auto === 'boolean', '模式')
+  check([1, 2].includes(r.bossPhase) && typeof r.auto === 'boolean' && typeof r.rewarded === 'boolean', '模式')
   check(scalar(r.time) && scalar(r.roomTime, r.time) && (r.clearedAt === null || scalar(r.clearedAt, r.roomTime)), '计时')
   check(integer(r.gold) && integer(r.kills), '战果')
   check(Array.isArray(r.upgrades) && r.upgrades.length === r.room &&

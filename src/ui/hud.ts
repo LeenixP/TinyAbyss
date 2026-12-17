@@ -1,4 +1,5 @@
 import { classes, cooldown, rooms, skillsFor, type Run } from '../game'
+import { outfits } from '../content/landscapes'
 import type { Session } from '../session'
 import { button, meter, glyph, icon } from './components'
 import { screen } from './screens'
@@ -32,6 +33,7 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
   </header>
   ${button('pack',icon('portrait','portrait')+'<div><strong></strong><em></em>'+meter('hp')+'</div>','查看英雄属性','hero-info')}
   <div class="boss-info">${icon('skull')}<strong></strong><em></em>${meter('boss-hp')}</div>
+  <div class="outfit-row" role="group" hidden aria-label="选择外观"></div>
   <div class="class-row" role="group" hidden aria-label="选择职业">${classes.map(c=>button('class-'+c.id,`<strong>${c.name}</strong><small>${c.blurb ?? ''}</small>`,'选择'+c.name,'class-pick')).join('')}</div>
   <footer>
     <div class="skills">${skillsFor(classes[0].id).map((s,i)=>button('skill-'+i,`${icon(s.icon)}<i></i><kbd>${i+1}</kbd><b></b>`,s.name+' · '+s.description,'skill')).join('')}</div>
@@ -48,7 +50,7 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
   const el=(q:string)=>hud.querySelector<HTMLElement>(q)!
   const btn=(id:string)=>el('[data-action="'+id+'"]')
   const skillBars=[0,1,2,3].map(i=>btn('skill-'+i)),overlay=el('.overlay')
-  let old='',timer=0,barClass=''
+  let old='',timer=0,barClass='',outfitKey=''
   let lastPanel:string|null=null,previousFocus:HTMLElement|null=null
   hud.addEventListener('click',e=>{
     const node=(e.target as HTMLElement).closest<HTMLElement>('[data-action]')
@@ -70,6 +72,15 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
       hud.dataset.phase=r.phase
       el('.class-row').hidden=!ready
       for(const c of classes) btn('class-'+c.id).setAttribute('aria-pressed',String(c.id===r.classId))
+      const unlocked=['default',...s.archive.outfits.filter(id=>id!=='default'&&Object.hasOwn(outfits,id))]
+      const ok=unlocked.join(',')
+      const outfitRow=el('.outfit-row')
+      if(ok!==outfitKey){
+        outfitKey=ok
+        outfitRow.innerHTML=unlocked.map(id=>button('outfit-'+id,outfits[id].name,outfits[id].description,'outfit-pick')).join('')
+      }
+      outfitRow.hidden=!ready||unlocked.length<2
+      for(const id of unlocked) btn('outfit-'+id).setAttribute('aria-pressed',String(id===r.outfit))
       set(el('.floor span'),rooms[r.room].name)
       set(el('.floor small'),r.room+1+' / '+rooms.length)
       set(el('.coins b'),String(r.gold))

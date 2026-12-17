@@ -52,6 +52,10 @@ export interface Run {
   affix: string | null
   /** 当前待决的泉水事件 ID；非 event 阶段为 null。 */
   event: string | null
+  /** 开局外观 ID，对应 content/landscapes.ts 的 outfits；旧档缺省为 default。 */
+  outfit: string
+  /** 胜利结算是否已计入独立档案，避免重复读取或读档重复发奖。 */
+  rewarded: boolean
   choices: string[]
   clearedAt: number | null
 }

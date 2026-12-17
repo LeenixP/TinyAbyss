@@ -1,4 +1,5 @@
 import { affixes, classes, events, monsters, rewards, rooms, skills } from '../content/dungeon'
+import { outfits } from '../content/landscapes'
 import type { Actor, Run, Skill, Unit, Upgrade } from './types'
 
 export const DT = 1 / 60
@@ -144,10 +145,11 @@ function enter(run: Run) {
   })
 }
 
-export function createRun(seed: number, classId = 'knight'): Run {
+export function createRun(seed: number, classId = 'knight', outfit = 'default'): Run {
   if (!classes.some(c => c.id === classId)) throw new Error('职业不存在')
+  if (!Object.hasOwn(outfits, outfit)) throw new Error('外观不存在')
   const run: Run = {
-    version: 1, classId, seed: seed >>> 0, rng: seed >>> 0, phase: 'ready', room: 0, actors: [],
+    version: 1, classId, outfit, rewarded: false, seed: seed >>> 0, rng: seed >>> 0, phase: 'ready', room: 0, actors: [],
     bossPhase: 1, time: 0, roomTime: 0, gold: 0, kills: 0, auto: true, cooldowns: [], queued: -1,
     upgrades: [], affix: null, event: null, choices: [], clearedAt: null
   }

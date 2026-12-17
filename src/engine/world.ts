@@ -2,15 +2,16 @@ import * as T from 'three'
 import { Stage } from './stage'
 import { createActor, type ActorOptions } from './actors'
 import { Effects, seal } from './effects'
-import { layouts, costumes } from '../content/landscapes'
+import { layouts, costumes, outfits, type HeroOutfit } from '../content/landscapes'
 import { rooms } from '../content/dungeon'
 import { groundShade, disposeTree } from './scene/atmosphere'
 import { IMPACT } from '../contracts/visual'
 import { blastRadius, bossOf, phaseSlot } from '../game/combat'
 import type { Run, GameEvent, Actor } from '../game/types'
 
-function buildUnit(actor:Actor,parent:HTMLElement,id:string){
-  const options:ActorOptions={scale:{hero:1.2,skeleton:1.11,boss:1.18,slime:1.08}[actor.model],...costumes[id]}
+function buildUnit(actor:Actor,parent:HTMLElement,id:string,outfit?:HeroOutfit){
+  const base:ActorOptions={scale:{hero:1.2,skeleton:1.11,boss:1.18,slime:1.08}[actor.model],...costumes[id]}
+  const options:ActorOptions=outfit?.colors?{...base,colors:{...base.colors,...outfit.colors}}:base
   const unit=createActor(actor.model,options)
   const size=actor.model==='boss'?3.95:actor.model==='slime'?2:1.86
   const foot=new T.Group()
@@ -33,6 +34,7 @@ export class World {
   private barBoxes:{left:number;top:number;right:number;bottom:number}[]=[]
   private layer=document.createElement('div')
   private current?:Actor[]
+  private outfit=''
   private time=0
   low=false
   constructor(parent:HTMLElement){
@@ -46,10 +48,11 @@ export class World {
     this.labels=[];this.layer.replaceChildren()
     for(const {unit,foot} of this.views) { unit.dispose();disposeTree(foot) }
     this.current=run.actors
+    this.outfit=run.outfit
     const room=rooms[run.room]
     this.stage.setRoom(layouts[room.id],run.seed+run.room)
     this.views=run.actors.map(a=>{
-      const view=buildUnit(a,this.layer,a.id?room.spawns[a.id-1].monster:run.classId)
+      const view=buildUnit(a,this.layer,a.id?room.spawns[a.id-1].monster:run.classId,a.id===0?outfits[run.outfit]:undefined)
       this.stage.scene.add(view.unit.root,view.foot)
       if((a.action==='slam'||a.action==='cone') && a.progress<IMPACT){
         const boss=bossOf(run,a),slot=phaseSlot(run),cone=a.action==='cone'&&boss?.cone
@@ -97,7 +100,7 @@ export class World {
     }
   }
   draw(run:Run){
-    if(run.actors!==this.current)this.reset(run)
+    if(run.actors!==this.current||run.outfit!==this.outfit)this.reset(run)
     // 入场后缓慢推近，容纳侧翼。只依赖模拟坐标和时钟，读档或跳帧也能复现构图。
     const camera=this.stage.camera,hero=run.actors[0]
     const focus=(1-Math.cos(Math.PI*Math.min(run.roomTime/1.55,1)))*.5

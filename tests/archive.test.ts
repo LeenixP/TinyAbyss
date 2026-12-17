@@ -1,9 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
-  ARCHIVE_KEY, emptyArchive, loadArchive, saveArchive, parseArchive, defeatedMonsters, recordKills, type Store
+  ARCHIVE_KEY, FIRST_WIN, FIRST_WIN_OUTFIT, emptyArchive, loadArchive, saveArchive, parseArchive,
+  defeatedMonsters, recordKills, settleRun, type Store
 } from '../src/session'
-import { createRun, start, step, choose, eventSkip } from '../src/game'
+import { outfits } from '../src/content/landscapes'
+import { screen } from '../src/ui/screens'
+import { createRun, start, step, choose, eventSkip, restore, save, type Run } from '../src/game'
 
 function memoryStore(initial: Record<string,string> = {}) {
   const map = new Map(Object.entries(initial))
@@ -70,4 +74,53 @@ test('META-01 独立图鉴档案：独立版本键、首次击杀、合并写入
   assert.equal(saveArchive(emptyArchive(), broken), false)
   assert.deepEqual(loadArchive(null), emptyArchive())
   assert.equal(saveArchive(emptyArchive(), null), false)
+})
+
+test('META-02 首胜成就与外观解锁：同局只发一次，读档/重复渲染不重复发奖，开局可装备新配色', () => {
+  assert.ok(outfits.default && outfits[FIRST_WIN_OUTFIT])
+  assert.ok(outfits[FIRST_WIN_OUTFIT].colors && outfits[FIRST_WIN_OUTFIT].name !== outfits.default.name)
+
+  // 旧 v1 胜利存档缺省 rewarded=false：首次结算发放首胜成就与外观解锁。
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/v1.json', import.meta.url), 'utf8')) as { samples: { name: string; run: Run }[] }
+  const won = restore(JSON.stringify(fixture.samples.find(s => s.name === 'won')!.run))
+  assert.equal(won.rewarded, false); assert.equal(won.outfit, 'default')
+  const archive = emptyArchive()
+  assert.equal(settleRun(archive, won), true)
+  assert.equal(won.rewarded, true); assert.equal(archive.wins, 1)
+  assert.deepEqual(archive.achievements, [FIRST_WIN])
+  assert.deepEqual(archive.outfits, [FIRST_WIN_OUTFIT])
+
+  // 重复读取胜利界面/存档不重复发奖。
+  const session = { run: won, paused: true, low: false, speed: 1 as const, panel: null, storage: 'local' as const, revision: 0, conflict: false, archive, imported: false }
+  const html = screen(session)
+  assert.ok(html.includes('首胜成就已达成') && html.includes(outfits[FIRST_WIN_OUTFIT].name))
+  assert.ok(screen(session).includes('首胜成就已达成'))
+  assert.equal(archive.wins, 1); assert.deepEqual(archive.outfits, [FIRST_WIN_OUTFIT]); assert.deepEqual(archive.achievements, [FIRST_WIN])
+  const again = restore(save(won))
+  assert.equal(again.rewarded, true)
+  assert.equal(settleRun(archive, again), false); assert.equal(archive.wins, 1)
+  const codex = screen({ ...session, panel: 'codex' })
+  assert.ok(codex.includes('首胜成就：已达成') && codex.includes('已解锁，可在开局装备'))
+
+  // 第二次通关：次数累加，成就与外观仍只记一次。
+  const second = createRun(3); second.phase = 'won'
+  assert.equal(settleRun(archive, second), true)
+  assert.equal(archive.wins, 2)
+  assert.deepEqual(archive.outfits, [FIRST_WIN_OUTFIT]); assert.deepEqual(archive.achievements, [FIRST_WIN])
+
+  // 开局装备外观：存取一致；非法外观/非法结算标记被拒绝。
+  const owned = createRun(5, 'knight', FIRST_WIN_OUTFIT); start(owned)
+  const loaded = restore(save(owned))
+  assert.equal(loaded.outfit, FIRST_WIN_OUTFIT); assert.equal(loaded.rewarded, false)
+  assert.throws(() => createRun(5, 'knight', 'nope'), /外观不存在/)
+  assert.throws(() => restore(JSON.stringify({ ...owned, outfit: 'nope' })), /无效存档/)
+  assert.throws(() => restore(JSON.stringify({ ...owned, rewarded: 'yes' })), /无效存档/)
+  assert.throws(() => restore(JSON.stringify({ ...owned, outfit: 7 })), /无效存档/)
+
+  // 独立档案存取往返，未知外观/成就被拒绝。
+  const { store } = memoryStore()
+  assert.equal(saveArchive(archive, store), true)
+  assert.deepEqual(loadArchive(store), archive)
+  assert.equal(parseArchive(JSON.stringify({ ...emptyArchive(), outfits: ['nope'] })), null)
+  assert.equal(parseArchive(JSON.stringify({ ...emptyArchive(), achievements: ['nope'] })), null)
 })

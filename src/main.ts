@@ -1,4 +1,5 @@
 import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, eventBuy, eventSkip, validate, monsters, rooms } from './game'
+import { outfits } from './content/landscapes'
 import { World } from './engine/world'
 import { fit, mount, style } from './ui/hud'
 import { studio } from './ui/studio'
@@ -43,7 +44,16 @@ function game(){
     }else if(id.startsWith('class-')){
       const classId=id.slice(6)
       if(r.phase!=='ready'||classId===r.classId)return
-      s.run=createRun(r.seed,classId);s.run.auto=r.auto
+      s.run=createRun(r.seed,classId,r.outfit);s.run.auto=r.auto
+      if(r.affix)setAffix(s.run,r.affix)
+    }else if(id.startsWith('outfit-')){
+      const outfitId=id.slice(7)
+      if(r.phase!=='ready'||r.outfit===outfitId||!Object.hasOwn(outfits,outfitId))return
+      if(outfitId!=='default'&&!s.archive.outfits.includes(outfitId))return
+      const next=createRun(r.seed,r.classId,outfitId);next.auto=r.auto
+      if(r.affix)setAffix(next,r.affix)
+      s.run=next;s.imported=false
+      hud.toast('已装备外观 · '+outfits[outfitId].name)
     }else if(id.startsWith('pick-')){
       if(!choose(r,slot))return
       s.paused=false
@@ -76,7 +86,7 @@ function game(){
         if(s.storage==='invalid')s.storage='local'
         break
       case 'fresh':case 'same':
-        s.run=createRun(id==='same'?r.seed:freshSeed(), r.classId)
+        s.run=createRun(id==='same'?r.seed:freshSeed(), r.classId, r.outfit)
         s.run.auto=r.auto
         s.imported=false
         s.panel=null;s.paused=false

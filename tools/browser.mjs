@@ -327,6 +327,34 @@ async function eventUI(){
   assert.equal(after.phase,'choice'); assert.equal(after.event,null); assert.equal(after.choices.length,3)
   console.log('随机泉水 · 事件阶段、购买回血与跳过通过')
 }
+async function outfitUI(){
+  const ctx=await browser.newContext({offline:true,viewport:{width:480,height:540}})
+  const p=await ctx.newPage(); p.setDefaultTimeout(8000)
+  const errs=[]; p.on('pageerror',e=>errs.push(e.message))
+  await p.goto(url); await p.waitForSelector('body[data-ready] canvas')
+  // 未解锁时开局不显示额外外观选项。
+  assert.equal(await p.locator('.outfit-row').isVisible(),false)
+  await p.evaluate(()=>localStorage.setItem('tiny-abyss.archive.v1',JSON.stringify({version:1,kills:['bones'],wins:1,outfits:['frostblue'],achievements:['first-win']})))
+  await p.reload(); await p.waitForSelector('body[data-ready] canvas')
+  assert.equal(await p.locator('.outfit-row').isVisible(),true)
+  assert.equal(await p.locator('[data-action="outfit-frostblue"]').count(),1)
+  await p.locator('[data-action="outfit-frostblue"]').click()
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('tiny-abyss.v1')).run.outfit),'frostblue')
+  await inspectOn(p,'21-outfit')
+  await p.locator('[data-action="start"]').first().click()
+  await p.waitForTimeout(180)
+  assert.equal(await p.locator('.outfit-row').isVisible(),false)
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('tiny-abyss.v1')).run.outfit),'frostblue')
+  await inspectOn(p,'22-outfit-battle')
+  await p.locator('[data-action="settings"]').click()
+  await p.locator('[data-action="codex"]').click()
+  await p.locator('.panel').waitFor()
+  const text=await p.locator('.panel').innerText()
+  assert.ok(text.includes('首胜成就：已达成') && text.includes('霜蓝誓约') && text.includes('已解锁'))
+  assert.deepEqual(errs,[])
+  await ctx.close()
+  console.log('首胜成就与外观 · 解锁档案展示、开局装备霜蓝誓约与实战持久化通过')
+}
 async function frostguardUI(){
   // 工坊：锻王关节 + 冰晶装束与锥形预警预览。
   await visit('?studio')
@@ -389,6 +417,7 @@ try{
   await conflictUI()
   await storageBlocked()
   await metaUI()
+  await outfitUI()
   await eventUI()
   await frostguardUI()
   await workshop()

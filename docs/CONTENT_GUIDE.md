@@ -38,4 +38,8 @@
 
 `?capture&seed=2&trial=frostguard` 为隔离试装战斗入口（仅 capture 模式，将首房替换为指定怪物，不写存档），用于实拍验证非默认首领。
 
+## 外观与首胜成就
+
+`content/landscapes.ts` 的 `outfits` 定义开局可选外观：`default` 始终可用，`frostblue`（霜蓝誓约）由首次通关解锁，只覆盖英雄配色（cloth/armor/hair/trim/glow），不改变任何数值。`engine/world.ts` 在重建单位时把所选外观配色叠加到职业装束之上；存档字段 `Run.outfit` 校验外观 ID，`Run.rewarded` 防止同一局重复结算。`session.settleRun` 在胜利时一次性累加 `wins`、写入成就 `first-win` 与外观解锁；`ui/hud.ts` 在 ready 阶段且解锁了额外外观时显示 `.outfit-row` 选择条，`ui/screens.ts` 的冒险档案与胜利结算展示成就和解锁状态。
+
 主题/布局样例：`engine/scene/themes.ts` 的 `garden` 废弃庭院配色，`content/landscapes.ts` 的 `layouts.courtyard`（gate -0.32 与 intro 出生点）及 `dungeon.trialRooms` 的 courtyard 试装房间。它不在默认 4 房进度表，工坊场景下拉可选「废弃庭院」。

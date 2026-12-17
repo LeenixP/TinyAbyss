@@ -11,6 +11,18 @@ export interface Layout {
   /** 开始前的亮相姿势 [x,z,yaw]，按英雄和出生点顺序。 */
   intro?:[number,number,number][]
 }
+export interface HeroOutfit {
+  name:string
+  description:string
+  /** 仅覆盖英雄配色；缺省沿用职业默认装束。 */
+  colors?:NonNullable<ActorOptions['colors']>
+}
+/** 开局可选外观：default 始终可用，其余由独立档案解锁。 */
+export const outfits:Record<string,HeroOutfit>={
+  default:{name:'余烬红',description:'余烬骑士与星辉祭司的初始披风配色。'},
+  frostblue:{name:'霜蓝誓约',description:'首次通关解锁：冰蓝披风、银甲与寒霜辉光。',
+    colors:{cloth:0x2c74b8,armor:0xcdeeff,hair:0xdff8ff,trim:0xa6e4f5,glow:0x8cfaff}}
+}
 export const costumes:Record<string,ActorOptions>={
   veteran:{helmet:'horned',shield:true,colors:{glow:0x78f6ff}},
   thorn:{spikes:true,colors:{body:0x7c4dab,glow:0xff7ad9}},

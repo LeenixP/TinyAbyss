@@ -1,4 +1,5 @@
 import { createRun, monsters, restore, rooms, save, type Run } from './game'
+import { outfits } from './content/landscapes'
 
 export type Panel='pack'|'settings'|'help'|'restart'|'import'|'codex'|null
 export interface Archive {
@@ -25,6 +26,10 @@ export type Session={
 export type Store={getItem(key:string):string|null;setItem(key:string,value:string):void}
 const KEY='tiny-abyss.v1'
 export const ARCHIVE_KEY='tiny-abyss.archive.v1'
+/** 成就与首胜解锁外观 ID。 */
+export const FIRST_WIN='first-win'
+export const FIRST_WIN_OUTFIT='frostblue'
+const ACHIEVEMENTS=[FIRST_WIN]
 const defaultStore=():Store|null=>{try{return typeof localStorage==='undefined'?null:localStorage}catch{return null}}
 export const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
 export const emptyArchive=():Archive=>({version:1,kills:[],wins:0,outfits:[],achievements:[]})
@@ -38,7 +43,7 @@ export function parseArchive(raw:string|null|undefined):Archive|null {
     const ids=(v:unknown,valid:(id:string)=>boolean)=>
       Array.isArray(v)&&v.every((id:unknown)=>typeof id==='string'&&valid(id))&&new Set(v).size===v.length
     if(!ids(d.kills,id=>monsters.some(m=>m.id===id)))return null
-    if(!ids(d.outfits,id=>id.trim().length>0)||!ids(d.achievements,id=>id.trim().length>0))return null
+    if(!ids(d.outfits,id=>Object.hasOwn(outfits,id))||!ids(d.achievements,id=>ACHIEVEMENTS.includes(id)))return null
     return {version:1,kills:[...d.kills],wins:d.wins,outfits:[...d.outfits],achievements:[...d.achievements]}
   }catch{return null}
 }
@@ -89,6 +94,16 @@ export function recordKills(archive:Archive,kills:string[]):boolean {
   return changed
 }
 
+/** 胜利结算：同一局只发一次首胜成就与外观解锁，重复读取或读档不会再次发奖。 */
+export function settleRun(archive:Archive,run:Run):boolean {
+  if(run.phase!=='won'||run.rewarded)return false
+  run.rewarded=true
+  archive.wins+=1
+  if(!archive.achievements.includes(FIRST_WIN))archive.achievements.push(FIRST_WIN)
+  if(!archive.outfits.includes(FIRST_WIN_OUTFIT))archive.outfits.push(FIRST_WIN_OUTFIT)
+  return true
+}
+
 export function loadSession(query:URLSearchParams):Session {
   const isolated=query.has('seed')||query.has('capture')
   const s:Session={run:createRun(query.has('seed')?Number(query.get('seed')):freshSeed()),paused:false,low:false,speed:1,panel:null,storage:isolated?'isolated':'local',revision:0,conflict:false,archive:isolated?emptyArchive():loadArchive(),imported:false}
@@ -109,7 +124,9 @@ export function loadSession(query:URLSearchParams):Session {
 
 export function persist(s:Session){
   if(s.storage!=='isolated'&&s.storage!=='invalid'&&!s.imported&&!s.conflict){
-    if(recordKills(s.archive,defeatedMonsters(s.run)))saveArchive(s.archive)
+    let changed=recordKills(s.archive,defeatedMonsters(s.run))
+    if(settleRun(s.archive,s.run))changed=true
+    if(changed)saveArchive(s.archive)
   }
   if(s.storage==='isolated'||s.storage==='invalid'||s.conflict)return
   try{

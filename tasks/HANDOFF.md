@@ -1,10 +1,11 @@
-# 第十四阶段交接（META-01 独立图鉴档案完成）
+# 第十五阶段交接（META-02 首胜成就与外观解锁完成）
 
-- 工作区 TinyAbyss。上一检查点 717d0fa（BOSS-02）。
-- 本阶段完成 META-01：
-  - `session.ts` 新增独立版本键 `tiny-abyss.archive.v1` 与 `Archive`（version 1、kills 首次击杀顺序、wins、outfits、achievements）。`loadArchive` / `saveArchive` 支持注入存储、损坏/未知版本不覆盖；写入前与已存档案按并集合并击杀/外观/成就（wins 取较大值）。`defeatedMonsters(run)` 复用本局击杀状态（已清房间 + 当前房间倒下的怪物），`recordKills` 只追加首次击杀。
-  - `Session` 新增 `archive` 与 `imported`；`persist` 在非隔离/非冲突/非导入时同步档案；导入确认将 `imported=true`，fresh/same 重置为 false，隔离模式（seed/capture）不读写档案。
-  - `ui/screens.ts` 新增「冒险档案」图鉴面板（双列紧凑卡片，已收录怪物名称，未发现占位，统计图鉴进度与通关次数），设置面板增加入口；`ui/theme.css` 增加紧凑图鉴样式，并给 `.hud` 设置 `z-index:3` 修复飘字盖在遮罩面板之上的层级问题。
-  - 测试新增 `tests/archive.test.ts`；`tools/browser.mjs` 的 inspect 支持指定页面并新增 `metaUI`（真实首杀写入独立键、图鉴展示、导入本局不覆盖档案、视口检查），新截图 `screenshots/20-codex.png`。文档 API/TESTING/README 同步。
-- 本轮验证：check、validate、20 项模拟/档案测试、test:visual（含 metaUI）全过。
-- 下一步：META-02 首胜成就与一种外观解锁（独立档案、landscapes、screens；重复读取胜利结算不重复发奖，开局可装备新配色）→ MODE-01 → MODE-02。
+- 工作区 TinyAbyss。上一检查点 a676d34（META-01）。
+- 本阶段完成 META-02：
+  - `content/landscapes.ts` 新增 `outfits`（`default` 余烬红、`frostblue` 霜蓝誓约；仅覆盖英雄配色）；`tools/validate.ts` 校验外观 ID、名称/说明与调色板键值。
+  - `game/types.ts` 的 `Run` 新增 `outfit: string` 与 `rewarded: boolean`；`run.ts` 的 `createRun(seed, classId, outfit)` 校验外观存在；`save.ts` 旧档缺省 `default`/`false` 并拒绝非法外观与非法结算标记，ready 恢复保留外观。
+  - `session.ts` 新增 `FIRST_WIN='first-win'`、`FIRST_WIN_OUTFIT='frostblue'` 与 `settleRun(archive, run)`（同一局仅结算一次：wins+1、成就与外观唯一写入）；`persist` 在非隔离/非冲突/非导入会话同步击杀与胜利结算；档案校验限定已知外观/成就。
+  - `engine/world.ts` 为英雄叠加外观配色并在外观变化时重建单位；`ui/hud.ts` 在 ready 且解锁额外外观时显示外观选择条（data-action `outfit-<id>`，aria-pressed 同步）；`main.ts` 处理装备外观（保留 auto/affix）、职业切换与新局继承外观；`ui/screens.ts` 胜利结算与冒险档案展示首胜成就与外观解锁状态；`ui/theme.css` 增加外观选择条样式。
+  - 测试：`tests/archive.test.ts` 新增 META-02（旧胜档首胜只发一次、重复读取/存档不重复发奖、二次通关只加次数、存取一致、非法外观/标记拒绝、档案往返）；`tools/browser.mjs` 新增 `outfitUI`（未解锁隐藏、解锁后开局装备霜蓝誓约、进战斗保持、档案面板展示成就）。新截图 21-outfit / 22-outfit-battle，20-codex 更新。文档 API/CONTENT_GUIDE/TESTING/README 同步。
+- 本轮验证：check、validate、21 项测试、test:visual（含 outfitUI）全过。
+- 下一步：MODE-01 单档困难规则（新增规则 ID 与数值派生入口、默认档回归不变、困难档存取一致、balance 支持）→ MODE-02 无尽模式（四房循环、独立轮次、强化池耗尽与数值上限）。
