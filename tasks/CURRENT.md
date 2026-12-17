@@ -1,6 +1,6 @@
 # 当前任务
 
-第三阶段「独立质量审查与品质提升」已收口。审查结论见 [QUALITY_AUDIT](QUALITY_AUDIT.md)，最终交接见 [QUALITY_REVIEW](../QUALITY_REVIEW.md) 与 [HANDOFF](HANDOFF.md)。
+第三阶段后的深度审查与演进设计已完成，游戏代码仍为 `86986ff`。本轮只规划，E01–E19 均未开工。
 
-- S1、S2、S2a、S3、S4、S5、S6 全部完成并建立本地检查点（未推送）。
-- 后续方向见 `QUALITY_REVIEW.md` 的「仍然存在的主要问题」与「建议 Astra 重点处理的高价值问题」。
+- 先看[演进方案](../EVOLUTION_PLAN.md)和[交接](HANDOFF.md)，按[演进任务单](../EVOLUTION_BACKLOG.md)领取。获准开发后，建议 DeepSeek 先做 E01，MiniMax 从 E05 记录旧基线。首批以 E07 锻王决斗为验收点。
+- 上一阶段 S1–S6 已收口，历史见 [QUALITY_AUDIT](QUALITY_AUDIT.md)、[QUALITY_REVIEW](../QUALITY_REVIEW.md) 与 [BACKLOG](BACKLOG.md)。
