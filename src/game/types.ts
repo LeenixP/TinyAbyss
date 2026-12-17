@@ -43,7 +43,7 @@ export interface Run {
   gold: number
   kills: number
   auto: boolean
-  /** 对应 skills 的剩余冷却秒数 */
+  /** 对应当前职业技能栏的剩余冷却秒数 */
   cooldowns: number[]
   /** 待释放技能的索引，-1 为空 */
   queued: number
@@ -84,6 +84,10 @@ export interface Unit {
   /** 普通攻击的前后摇总时长 */
   swing: number
   fx: FxId
+  /** 职业的四个技能 ID，按 1–4 栏位顺序；怪物不使用 */
+  skills?: string[]
+  /** 开局职业选择的一行说明 */
+  blurb?: string
 }
 
 export type Effect =

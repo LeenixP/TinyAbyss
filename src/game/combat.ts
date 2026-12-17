@@ -1,6 +1,5 @@
-import { skills } from '../content/dungeon'
 import type { FxId } from '../contracts/visual'
-import { mod, random, unit } from './run'
+import { mod, random, skillsFor, unit } from './run'
 import type { Actor, GameEvent, Point, Run } from './types'
 
 export const point = ({ x, z }: Point): Point => ({ x, z })
@@ -114,7 +113,7 @@ export function impact(run: Run, out: GameEvent[], a: Actor) {
     if (distance(a, target) <= reach(spec.reach, target) + 0.5) hit(run, out, a, target, 1, true)
     return
   }
-  const skill = skills.find(s => s.id === a.action)!
+  const skill = skillsFor(run.classId).find(s => s.id === a.action)!
   const effect = skill.effect
   if (effect.type === 'damage' && effect.jumps) {
     chain(run, out, a, target, effect.power, effect.jumps, skill.fx)

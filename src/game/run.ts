@@ -1,9 +1,22 @@
 import { classes, monsters, rewards, rooms, skills } from '../content/dungeon'
-import type { Actor, Run, Unit, Upgrade } from './types'
+import type { Actor, Run, Skill, Unit, Upgrade } from './types'
 
 export const DT = 1 / 60
 export const upgrades: Record<string, Upgrade> = Object.fromEntries(rewards.map(item => [item.id, item]))
 const roster = new Map([...classes, ...monsters].map(unit => [unit.id, unit]))
+const skillById = new Map(skills.map(skill => [skill.id, skill]))
+const bars = new Map<string, Skill[]>()
+
+/** 按职业取四槽技能栏。栏位顺序决定 HUD 的 1–4 与自动施放顺序。 */
+export function skillsFor(classId: string): Skill[] {
+  const cached = bars.get(classId)
+  if (cached) return cached
+  const cls = classes.find(c => c.id === classId)
+  if (!cls) throw new Error('职业不存在')
+  const bar = (cls.skills ?? []).map(id => skillById.get(id)!)
+  bars.set(classId, bar)
+  return bar
+}
 
 /** 用相同的初始种子和相同帧的操作重放。渲染不得消耗这个随机流。 */
 export function random(run: Run) {
@@ -22,11 +35,11 @@ export function mod(run: Run, name: keyof Upgrade['mods']) {
 }
 
 export function cooldown(run: Run, index: number) {
-  return skills[index].cooldown * (1 - mod(run, 'haste'))
+  return skillsFor(run.classId)[index].cooldown * (1 - mod(run, 'haste'))
 }
 
 export function canUse(run: Run, index: number) {
-  const effect = skills[index]?.effect
+  const effect = skillsFor(run.classId)[index]?.effect
   if (run.phase !== 'battle' || run.clearedAt !== null || !effect || run.cooldowns[index] > 0) return false
   const hero = run.actors[0]
   if (effect.type === 'guard') return hero.shield < effect.amount * 2
@@ -46,7 +59,7 @@ function enter(run: Run) {
   run.clearedAt = null
   run.bossPhase = 1
   run.queued = -1
-  run.cooldowns = skills.map(() => 0)
+  run.cooldowns = skillsFor(run.classId).map(() => 0)
   run.choices = []
   const previous = run.actors[0]
   const home = { x: -0.83, z: 2.07 }

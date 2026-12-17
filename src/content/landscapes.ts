@@ -12,7 +12,8 @@ export interface Layout {
   intro?:[number,number,number][]
 }
 export const costumes:Record<string,ActorOptions>={
-  veteran:{helmet:'horned',shield:true,colors:{glow:0x78f6ff}}
+  veteran:{helmet:'horned',shield:true,colors:{glow:0x78f6ff}},
+  priest:{weapon:'staff',armor:'mail',shield:false,accessory:'gem',colors:{cloth:0x4244af,glow:0x7cf9ff}}
 }
 export const layouts:Record<string,Layout>={
   crypt:{theme:'crypt',gate:.25,barrels:[[-4.17,-.97],[-3.37,-3.86]],cache:[3.35,-3.8],garden:[[-4.1,2.63],[4.65,.24]],

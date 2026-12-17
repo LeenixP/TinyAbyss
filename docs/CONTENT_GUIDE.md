@@ -6,7 +6,7 @@
 
 |目标|入口与样本|约束|
 |---|---|---|
-|同技能组职业|在 `classes` 添加 `{ ...knight, id: 'guard', name: '守卫', def: 5 }`|用 `createRun(42, 'guard')` 启动模拟。当前界面默认选择 knight，独立技能栏和职业选择界面需要另做。|
+|同技能组职业|在 `classes` 添加 `{ ...knight, id: 'guard', name: '守卫', def: 5 }`|职业的 `skills` 必须是四个存在的技能 ID（按 1–4 栏位）。用 `createRun(42, 'guard')` 启动；ready 阶段的职业按钮来自 `classes`。|
 |技能|从 `skills` 的 cleave、arc、bastion、mend 选模板|按数组下标绑定栏位。前四个位置用于当前界面。扩栏前先更新 UI、快捷键和存档迁移。|
 |装备、遗物、技艺|在 `rewards` 追加带 `mods` 的记录，参照 blade、amber、ice|均为本局永久强化，每项最多一次。类型用于展示，当前没有换装槽位互斥。关间从未获得项抽三选一。|
 |怪物|在 `monsters` 复用 bones 派生变种，参照 veteran|ID 在怪物和职业之间唯一。模型决定挂接的表现，boss 模型还启用大体型近战距离、二阶段与蓄力。|
@@ -19,5 +19,7 @@
 - 查 [命中结算](../src/game/combat.ts) 的 `hit` 与 `impact`。寒霜刻印使用 `freeze` 保存持续秒数，雷击时设置目标的 `chill`，剑击时读取状态，[固定步进](../src/game/step.ts) 维护减速。类似机制先扩展 `Upgrade.mods` 或 `Effect`，同步 [配置校验](../src/content/validate.ts)。伤害与特效事件都在模拟层产生，禁止从动画回调反写血量。
 - 独立随机事件尚未实现。后续可在 [关间抽取](../src/game/run.ts) 增加事件定义与有种子的抽取分支，持久化待选 ID，补充确认界面、恢复和重复领取测试。禁止在每帧渲染时重新抽取。
 - 修改 ID、静态数值、关卡顺序、技能数组或持久字段前，检查 [存档校验](../src/game/save.ts)。版本 1 按当前内容核对状态，跨版本兼容需要显式迁移。不能静默加载为新局。
+
+职业用 `Unit.skills` 声明四槽技能 ID（`skillsFor(classId)` 取栏）；新增技能可先用 `frostburst` 的近身范围伤害模板替换一个槽位试装。
 
 新增行为在 [模拟测试](../tests/simulation.test.ts) 补固定种子正反例。用 `npm run validate` 检查外观引用、几何和动作，用 `npm run examples` 运行 [试装样例](../examples/recipes.ts)。调平衡时复核通关与战败样本，避免靠删断言解决变化。最后在浏览器检查图标、提示文字、动作命中点和遮挡。

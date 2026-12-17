@@ -1,4 +1,4 @@
-import { skills, rooms, cooldown, type Run } from '../game'
+import { classes, cooldown, rooms, skillsFor, type Run } from '../game'
 import type { Session } from '../session'
 import { button, meter, glyph, icon } from './components'
 import { screen } from './screens'
@@ -30,10 +30,11 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
     <div class="coins">${icon('coin')}<b></b></div>
     ${button('pack',glyph('bag'),'装备与属性','tool')}${button('settings',glyph('gear'),'设置与存档','tool')}
   </header>
-  ${button('pack',icon('portrait','portrait')+'<div><strong></strong><em></em>'+meter('hp')+'</div>','查看骑士属性','hero-info')}
+  ${button('pack',icon('portrait','portrait')+'<div><strong></strong><em></em>'+meter('hp')+'</div>','查看英雄属性','hero-info')}
   <div class="boss-info">${icon('skull')}<strong></strong><em></em>${meter('boss-hp')}</div>
+  <div class="class-row" role="group" hidden aria-label="选择职业">${classes.map(c=>button('class-'+c.id,`<strong>${c.name}</strong><small>${c.blurb ?? ''}</small>`,'选择'+c.name,'class-pick')).join('')}</div>
   <footer>
-    <div class="skills">${skills.map((s,i)=>button('skill-'+i,`${icon(s.icon)}<i></i><kbd>${i+1}</kbd><b></b>`,s.name+' · '+s.description,'skill')).join('')}</div>
+    <div class="skills">${skillsFor(classes[0].id).map((s,i)=>button('skill-'+i,`${icon(s.icon)}<i></i><kbd>${i+1}</kbd><b></b>`,s.name+' · '+s.description,'skill')).join('')}</div>
     <div class="tools">
       ${button('pause',glyph('pause'),'暂停','control')}
       ${button('auto',glyph('auto')+'<span>自动</span>','自动施放技能','control')}
@@ -46,8 +47,8 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
   root.append(hud)
   const el=(q:string)=>hud.querySelector<HTMLElement>(q)!
   const btn=(id:string)=>el('[data-action="'+id+'"]')
-  const skillBars=skills.map((_,i)=>btn('skill-'+i)),overlay=el('.overlay')
-  let old='',timer=0
+  const skillBars=[0,1,2,3].map(i=>btn('skill-'+i)),overlay=el('.overlay')
+  let old='',timer=0,barClass=''
   hud.addEventListener('click',e=>{
     const node=(e.target as HTMLElement).closest<HTMLElement>('[data-action]')
     if(node)action(node.dataset.action!)
@@ -62,6 +63,8 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
       const r=s.run,hero=r.actors[0],boss=r.actors.find(a=>a.model==='boss')
       const ready=r.phase==='ready',battle=r.phase==='battle'
       hud.dataset.phase=r.phase
+      el('.class-row').hidden=!ready
+      for(const c of classes) btn('class-'+c.id).setAttribute('aria-pressed',String(c.id===r.classId))
       set(el('.floor span'),rooms[r.room].name)
       set(el('.floor small'),r.room+1+' / '+rooms.length)
       set(el('.coins b'),String(r.gold))
@@ -73,6 +76,15 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
         fill(el('#boss-hp'),boss)
         set(el('.boss-info strong'),boss.name)
         set(el('.boss-info em'),r.bossPhase===1?'阶段 I':'狂暴 II')
+      }
+      if(barClass!==r.classId){
+        barClass=r.classId
+        for(const [i,slot] of skillBars.entries()){
+          const sk=skillsFor(r.classId)[i]
+          slot.innerHTML=icon(sk.icon)+'<i></i><kbd>'+(i+1)+'</kbd><b></b>'
+          slot.title=sk.name+' · '+sk.description
+          slot.setAttribute('aria-label',sk.name+' · '+sk.description)
+        }
       }
       for(const [i,slot] of skillBars.entries()){
         const cd=r.cooldowns[i]
@@ -92,7 +104,7 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
       set(btn('speed'),s.speed+'×')
       btn('start').hidden=!ready&&!(battle&&s.paused)
       set(el('.embark span'),ready?'开始冒险':'继续冒险')
-      const key=[r.phase,s.panel,s.low,r.seed,r.room].join(':')
+      const key=[r.phase,s.panel,s.low,r.seed,r.room,r.classId].join(':')
       if(force||old!==key){
         old=key
         overlay.innerHTML=screen(s)

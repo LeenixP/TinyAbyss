@@ -152,8 +152,35 @@ async function route(){
   assert.equal((await step(3600)).phase,'lost')
   await inspect('11-defeat')
   await click('fresh')
+  const fresh=await step(1)
+  assert.equal(fresh.phase,'ready')
+  assert.equal(fresh.classId,'knight')
+  await click('start')
   assert.equal((await step(1)).phase,'battle')
   console.log('固定种子 · 2 通关、6 战败、重开及三档视口通过 · 雷击帧 '+budget.calls+' 次绘制 / '+budget.triangles+' 三角面')
+}
+async function classSelect(){
+  await visit('?capture&seed=2')
+  assert.equal(await page.locator('.class-row').isVisible(), true)
+  assert.equal(await page.locator('[data-action^="class-"]').count(), 2)
+  assert.equal((await step(1)).classId, 'knight')
+  await click('class-priest')
+  const picked=await step(1)
+  assert.equal(picked.classId, 'priest')
+  assert.equal(picked.seed, 2)
+  assert.equal(picked.actors[0].name, '星辉祭司')
+  assert.ok((await page.locator('[data-action="skill-0"]').getAttribute('aria-label')).includes('霜爆'))
+  await inspect('13-priest')
+  await click('start')
+  assert.equal((await step(1)).phase, 'battle')
+  for(let i=0;i<3;i++){ const x=await step(3600); assert.equal(x.phase, 'choice'); await click('pick-0') }
+  assert.equal((await step(3600)).phase, 'won')
+  await click('fresh')
+  const fresh=await step(1)
+  assert.equal(fresh.phase, 'ready'); assert.equal(fresh.classId, 'priest')
+  await page.reload(); await page.waitForSelector('body[data-ready] canvas')
+  assert.equal((await step(1)).classId, 'knight')
+  console.log('职业选择 · 星辉祭司栏位与装束切换、自动通关通过')
 }
 async function workshop(){
   await visit('?studio')
@@ -177,6 +204,7 @@ try{
   if(!visual)await realClock()
   await viewAudit()
   await route()
+  await classSelect()
   await workshop()
   console.log('Chrome '+browser.version()+' · file:// 断网 · 工坊全特效无异常'+(visual?' · 已写入 screenshots/':''))
 } catch(error){

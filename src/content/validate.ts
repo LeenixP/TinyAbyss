@@ -48,6 +48,11 @@ export function validate(custom: Partial<typeof catalog> = {}) {
       check(['guard', 'heal'].includes(e.type) && s.range === 0 && whole(e.amount) && e.amount > 0, s.id + ' 自身效果')
     }
   }
+  const skillIds = new Set(c.skills.map(s => s.id))
+  for (const u of c.classes) {
+    check(Array.isArray(u.skills) && u.skills.length === 4 && new Set(u.skills).size === 4 &&
+      u.skills.every(id => skillIds.has(id)), u.id + ' 职业四槽技能')
+  }
   // 最后一次三选一时需仍有三个未获得的强化。
   check(c.rooms.length === 1 || c.rewards.length >= c.rooms.length + 1, '可选强化不足')
   for (const r of c.rewards) {

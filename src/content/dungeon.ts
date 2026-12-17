@@ -2,7 +2,14 @@ import type { Room, Skill, Unit, Upgrade } from '../game/types'
 
 export const knight: Unit = {
   id: 'knight', model: 'hero', name: '余烬骑士', hp: 135, atk: 14, def: 3, crit: 0.12,
-  speed: 2.6, reach: 1.68, recovery: 0.31, swing: 0.63, fx: 'slash'
+  speed: 2.6, reach: 1.68, recovery: 0.31, swing: 0.63, fx: 'slash',
+  skills: ['cleave', 'arc', 'bastion', 'mend'], blurb: '近战全能 · 烬风斩与连环雷'
+}
+
+export const priest: Unit = {
+  id: 'priest', model: 'hero', name: '星辉祭司', hp: 125, atk: 14, def: 3, crit: 0.1,
+  speed: 2.5, reach: 1.62, recovery: 0.32, swing: 0.6, fx: 'shot',
+  skills: ['frostburst', 'starlight', 'aegis', 'benediction'], blurb: '星辉法术 · 近身霜爆与祷言'
 }
 
 const bones: Unit = {
@@ -10,7 +17,7 @@ const bones: Unit = {
   speed: 1.03, reach: 1.6, recovery: 1, swing: 0.87, fx: 'slash'
 }
 
-export const classes: Unit[] = [knight]
+export const classes: Unit[] = [knight, priest]
 
 export const monsters: Unit[] = [
   bones,
@@ -24,6 +31,13 @@ export const monsters: Unit[] = [
     speed: 1.6, reach: 2.7, recovery: 1.0, swing: 1.08, fx: 'fire'
   }
 ]
+
+/** 近身冰爆模板：复用 cleave 的范围伤害结算与 frost 特效。独立导出，不强制占 HUD 槽位。 */
+export const frostburst: Skill = {
+  id: 'frostburst', name: '霜爆', icon: 'frost', description: '冰霜在近身炸裂，范围内敌人受到 150% 攻击伤害。',
+  cooldown: 3.8, motion: 'cast', duration: 0.62, range: 2.06, fx: 'frost',
+  effect: { type: 'damage', power: 1.5 }
+}
 
 export const skills: Skill[] = [
   {
@@ -45,6 +59,22 @@ export const skills: Skill[] = [
     id: 'mend', name: '治愈术', icon: 'heal', description: '回复 28 点生命。自动模式下损失足够生命时施放。',
     cooldown: 9.5, motion: 'cast', duration: 0.58, range: 0, fx: 'heal',
     effect: { type: 'heal', amount: 28 }
+  },
+  frostburst,
+  {
+    id: 'starlight', name: '星辉迸射', icon: 'bolt', description: '星辉弹射 2 次，每次造成 120% 攻击伤害并衰减 20%。',
+    cooldown: 4.8, motion: 'cast', duration: 0.6, range: 6.4, fx: 'bolt',
+    effect: { type: 'damage', power: 1.2, jumps: 2 }
+  },
+  {
+    id: 'aegis', name: '星幕', icon: 'guard', description: '获得 24 点星辉护盾，最多累积 48 点，换房消散。',
+    cooldown: 7.6, motion: 'block', duration: 0.5, range: 0, fx: 'guard',
+    effect: { type: 'guard', amount: 24 }
+  },
+  {
+    id: 'benediction', name: '祈愿', icon: 'heal', description: '回复 30 点生命。自动模式下损失足够生命时施放。',
+    cooldown: 8.5, motion: 'cast', duration: 0.58, range: 0, fx: 'heal',
+    effect: { type: 'heal', amount: 30 }
   }
 ]
 

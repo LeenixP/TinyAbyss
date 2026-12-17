@@ -1,4 +1,4 @@
-import { rooms, skills, upgrades, type Run } from '../game'
+import { rooms, skillsFor, upgrades, type Run } from '../game'
 import type { Session } from '../session'
 import { glyph, icon, panel, button, item, divider } from './components'
 
@@ -14,7 +14,7 @@ const storageInfo={
 }
 const pair=(a:string,b:string)=>`<div class="pair">${a}${b}</div>`
 export function screen(s:Session){
-  const r=s.run,h=r.actors[0]
+  const r=s.run,h=r.actors[0],bar=skillsFor(r.classId)
   switch(s.panel){
     case 'settings':return panel('冒险设置',`
       ${button('quality','低占用模式 <em>'+(s.low?'已开启 · 24 帧':'已关闭 · 48 帧')+'</em>','','setting')}
@@ -24,12 +24,12 @@ export function screen(s:Session){
       <p class="muted">冒险种子 · ${r.seed}</p>
       ${pair(button('restart','重新开始'),button('close','返回游戏','','gold'))}`)
     case 'help':return panel('操作指南',`
-      <p>骑士会追击并普攻。自动模式会施放技能，关闭后可点图标或按 1–4 预定下一招。空格暂停或继续。</p>
-      ${skills.map((skill,i)=>`<div class="item">${icon(skill.icon,'item-icon')}<div><strong>${i+1} · ${skill.name}　${skill.cooldown} 秒</strong><p>${skill.description}</p></div></div>`).join('')}
+      <p>英雄会追击并普攻。自动模式会施放技能，关闭后可点图标或按 1–4 预定下一招。空格暂停或继续。</p>
+      ${bar.map((skill,i)=>`<div class="item">${icon(skill.icon,'item-icon')}<div><strong>${i+1} · ${skill.name}　${skill.cooldown} 秒</strong><p>${skill.description}</p></div></div>`).join('')}
       <p>清场后三选一，进入下一层恢复 30 点生命。锻王蓄力时，趁红圈合拢前施放护盾。</p>${button('settings','返回设置')}`)
     case 'pack':return panel(h.name,`
       <div class="stats"><div><small>攻击</small>${h.atk}</div><div><small>防御</small>${h.def}</div><div><small>暴击</small>${Math.round(h.crit*100)}%</div><div><small>护盾</small>${h.shield}</div></div>
-      <h3>随身装备与强化</h3><div class="item">${icon('sword','item-icon')}<div><strong>骑士剑与圆盾</strong><p>初始装备 · 近身普攻与格挡</p></div></div>
+      <h3>随身装备与强化</h3><div class="item">${icon('sword','item-icon')}<div><strong>${r.classId==='priest'?'星杖与圣徽':'骑士剑与圆盾'}</strong><p>初始装备 · ${r.classId==='priest'?'星辉法术与祷言':'近身普攻与格挡'}</p></div></div>
       ${r.upgrades.map(key=>item(upgrades[key])).join('')||'<p class="muted">每次清场后可以选择一项强化。</p>'}
       ${divider}<p class="muted">击败 ${r.kills} 名敌人　·　${time(r.time)}</p>`)
     case 'restart':return panel('重新开始',`<p>放弃当前进度，使用新的随机种子开始冒险？</p>${pair(button('settings','取消'),button('fresh','开始新旅程','','gold'))}`)

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { IMPACT } from '../src/contracts/visual'
-import { rewards } from '../src/content/dungeon'
+import { classes, rewards } from '../src/content/dungeon'
 import {
-  createRun, choose, cooldown, DT, restore, rooms, save, skills, start, step, useSkill, validate,
+  canUse, createRun, choose, cooldown, DT, restore, rooms, save, skills, skillsFor, start, step, useSkill, validate,
   type GameEvent, type Run
 } from '../src/game/index'
 
@@ -102,4 +102,47 @@ test('注册表拒绝 ID 冲突、无效引用、数值越界和空奖励池', (
   assert.throws(() => validate({ skills: [{ ...skills[0], icon: 'missing' as never }] }), /图标/)
   assert.throws(() => validate({ rewards: rewards.slice(0, 2) }), /不足/)
   assert.throws(() => validate({ rooms: [{ ...rooms[0], spawns: [{ x: 0, z: 1, monster: 'missing' }] }] }), /怪物/)
+})
+
+
+test('职业技能栏按职业切换：默认骑士四槽不变，祭司四槽可切换，旧档恢复正确并拒绝坏栏位', () => {
+  assert.deepEqual(skillsFor('knight').map(s => s.id), ['cleave', 'arc', 'bastion', 'mend'])
+  assert.deepEqual(skillsFor('priest').map(s => s.id), ['frostburst', 'starlight', 'aegis', 'benediction'])
+  const p = createRun(2, 'priest')
+  assert.equal(p.classId, 'priest')
+  assert.equal(p.cooldowns.length, 4)
+  start(p)
+  for (let i = 0; i < 30; i++) step(p)
+  assert.deepEqual(restore(save(p)), p)
+  assert.equal(restore(save(p)).classId, 'priest')
+  assert.equal(cooldown(p, 0), skillsFor('priest')[0].cooldown)
+
+  const badClass = JSON.parse(save(p)); badClass.classId = 'nobody'
+  assert.throws(() => restore(JSON.stringify(badClass)), /无效存档/)
+  const badCd = JSON.parse(save(p)); badCd.cooldowns = [0, 0, 0]
+  assert.throws(() => restore(JSON.stringify(badCd)), /无效存档/)
+  assert.throws(() => validate({ classes: [{ ...classes[0], skills: ['cleave', 'arc', 'bastion', 'cleave'] }] }), /四槽技能/)
+  assert.throws(() => validate({ classes: [{ ...classes[0], skills: ['cleave', 'arc', 'bastion', 'nope'] }] }), /四槽技能/)
+  assert.throws(() => validate({ classes: [{ ...classes[0], skills: ['cleave', 'arc', 'bastion'] }] }), /四槽技能/)
+})
+
+test('星辉祭司自动与手动都能跑完一轮，职业装束与栏位一致', () => {
+  const auto = createRun(2, 'priest')
+  start(auto)
+  while (auto.phase === 'battle' && auto.time < 180) {
+    step(auto)
+    if (auto.choices.length) choose(auto, 0)
+  }
+  assert.equal(auto.phase, 'won')
+
+  const manual = createRun(2, 'priest')
+  manual.auto = false
+  start(manual)
+  let guard = 0
+  while (manual.phase === 'battle' && manual.time < 300 && guard++ < 200000) {
+    for (let i = 0; i < 4; i++) if (canUse(manual, i)) useSkill(manual, i)
+    step(manual)
+    if (manual.choices.length) choose(manual, 0)
+  }
+  assert.equal(manual.phase, 'won')
 })

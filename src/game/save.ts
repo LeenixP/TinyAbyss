@@ -1,6 +1,6 @@
 import { motions } from '../contracts/visual'
-import { rooms, skills } from '../content/dungeon'
-import { cooldown, createRun, mod, unit, upgrades } from './run'
+import { classes, rooms } from '../content/dungeon'
+import { cooldown, createRun, mod, skillsFor, unit, upgrades } from './run'
 import type { Point, Run } from './types'
 
 function check(ok: unknown, field: string): asserts ok {
@@ -24,7 +24,9 @@ export function restore(json: string): Run {
   try { r = JSON.parse(json) } catch { throw new Error('存档不是有效的 JSON') }
   check(r && r.version === 1, '版本')
   check(integer(r.seed, 0xffffffff) && integer(r.rng, 0xffffffff), '种子')
-  check(typeof r.classId === 'string' && integer(r.room, rooms.length - 1), '区域')
+  check(typeof r.classId === 'string' && classes.some(c => c.id === r.classId), '职业')
+  check(integer(r.room, rooms.length - 1), '区域')
+  const bar = skillsFor(r.classId)
   const initial = createRun(r.seed, r.classId)
   check(['ready', 'battle', 'choice', 'won', 'lost'].includes(r.phase), '阶段')
   check([1, 2].includes(r.bossPhase) && typeof r.auto === 'boolean', '模式')
@@ -34,8 +36,8 @@ export function restore(json: string): Run {
     Array.isArray(r.choices) && r.choices.length === (r.phase === 'choice' ? 3 : 0), '奖励数量')
   const ids = [...r.upgrades, ...r.choices]
   check(new Set(ids).size === ids.length && ids.every(id => typeof id === 'string' && Object.hasOwn(upgrades, id)), '奖励')
-  check(r.queued === -1 || integer(r.queued, skills.length - 1), '待施放技能')
-  check(Array.isArray(r.cooldowns) && r.cooldowns.length === skills.length &&
+  check(r.queued === -1 || integer(r.queued, bar.length - 1), '待施放技能')
+  check(Array.isArray(r.cooldowns) && r.cooldowns.length === bar.length &&
     r.cooldowns.every((c, i) => scalar(c, cooldown(r, i))), '冷却')
   check(Array.isArray(r.actors) && r.actors.length === rooms[r.room].spawns.length + 1, '单位数量')
   r.actors.forEach((a, id) => {
@@ -49,7 +51,7 @@ export function restore(json: string): Run {
     check(integer(a.turns) && integer(a.target, r.actors.length - 1) && scalar(a.chill) && scalar(a.cooldown), '行动')
     check(scalar(a.duration, 60, 0.001) && scalar(a.progress, 1), '动作计时')
     if (a.action) {
-      const skill = skills.find(s => s.id === a.action)
+      const skill = bar.find(s => s.id === a.action)
       const melee = a.action === 'basic' || (a.model === 'boss' && a.action === 'slam')
       check(a.hp && (melee || (skill && id === 0)) && a.motion === (melee ? 'attack' : skill?.motion), '技能')
       check(id ? a.target === 0 : (a.target === 0) === (skill?.range === 0), '技能目标')

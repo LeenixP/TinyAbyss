@@ -1,4 +1,4 @@
-import { start, choose, step, DT, useSkill, createRun, restore, skills, validate } from './game'
+import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, validate } from './game'
 import { World } from './engine/world'
 import { fit, mount, style } from './ui/hud'
 import { studio } from './ui/studio'
@@ -34,11 +34,16 @@ function game(){
   }
   function action(id:string){
     const r=s.run, slot=Number(id.split('-')[1])
-    if(id.startsWith('pick-')){
+    if(id.startsWith('class-')){
+      const classId=id.slice(6)
+      if(r.phase!=='ready'||classId===r.classId)return
+      s.run=createRun(r.seed,classId);s.run.auto=r.auto
+    }else if(id.startsWith('pick-')){
       if(!choose(r,slot))return
       s.paused=false
     }else if(id.startsWith('skill-')){
-      if(r.phase==='ready'||s.paused)hud.toast(skills[slot].name+' · '+skills[slot].description)
+      const sk=skillsFor(r.classId)[slot]
+      if(sk&&(r.phase==='ready'||s.paused))hud.toast(sk.name+' · '+sk.description)
       else if(!useSkill(r,slot))hud.toast(r.cooldowns[slot]>0?'技能冷却中':'当前无需施放')
     }else switch(id){
       case 'pause':case 'start':
@@ -58,11 +63,11 @@ function game(){
         if(s.storage==='invalid')s.storage='local'
         break
       case 'fresh':case 'same':
-        s.run=createRun(id==='same'?r.seed:freshSeed())
+        s.run=createRun(id==='same'?r.seed:freshSeed(), r.classId)
         s.run.auto=r.auto
         s.panel=null;s.paused=false
         if(s.storage==='invalid')s.storage='local'
-        start(s.run)
+        if(id==='same')start(s.run)
         break
     }
     if(s.run!==r||id.startsWith('pick-'))acc=0

@@ -112,3 +112,9 @@ small{display:block;font:12px/1.5 "Microsoft YaHei",sans-serif;color:#cfbc99}
 .studio footer{height:86px;flex-direction:column;justify-content:center;gap:6px}
 .studio footer input{vertical-align:middle;accent-color:var(--brass)}
 .studio footer span{display:inline-block;width:32px}
+
+.class-row{position:absolute;left:50%;bottom:136px;transform:translateX(-50%);display:flex;gap:8px}
+.class-pick{height:46px;min-width:152px;padding:3px 9px;flex-direction:column;gap:0;background:#14232a;border-color:#6f7059;box-shadow:0 2px 5px #0006}
+.class-pick strong{font-size:13px;letter-spacing:1px;color:#ffe0aa}
+.class-pick small{font-size:10px;color:var(--muted)}
+.class-pick[aria-pressed=true]{border-color:var(--mint);background:#193a36;color:var(--mint)}

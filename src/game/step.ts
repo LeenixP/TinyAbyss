@@ -1,7 +1,7 @@
 import { IMPACT } from '../contracts/visual'
-import { rooms, skills } from '../content/dungeon'
+import { rooms } from '../content/dungeon'
 import { blastRadius, distance, enrage, fx, impact, point, reach } from './combat'
-import { canUse, cooldown, DT, reward, unit } from './run'
+import { canUse, cooldown, DT, reward, skillsFor, unit } from './run'
 import type { Actor, GameEvent, Run } from './types'
 
 function skillIndex(run: Run, enemy: Actor) {
@@ -13,7 +13,7 @@ function skillIndex(run: Run, enemy: Actor) {
   if (!run.auto) return -1
   // 足额治疗优先，随后依次检查范围和护盾余量。技能栏顺序决定同级优先级。
   let other = -1
-  for (const [i, s] of skills.entries()) {
+  for (const [i, s] of skillsFor(run.classId).entries()) {
     if (!canUse(run, i)) continue
     if (s.effect.type === 'heal') {
       if (hero.maxHp - hero.hp >= s.effect.amount) return i
@@ -29,7 +29,7 @@ function skillIndex(run: Run, enemy: Actor) {
 function act(run: Run, a: Actor, target: Actor, out: GameEvent[], dt: number) {
   const spec = unit(run, a.id)
   const index = a.id === 0 ? skillIndex(run, target) : -1
-  const skill = skills[index]
+  const skill = skillsFor(run.classId)[index]
   const range = reach(skill?.range ?? spec.reach, target)
   const d = distance(a, target)
   a.facing = Math.atan2(target.x - a.x, target.z - a.z)
