@@ -16,7 +16,8 @@ export function fit(root:HTMLElement) {
 }
 const set=(el:HTMLElement,value:string)=>{if(el.textContent!==value)el.textContent=value}
 function fill(el:HTMLElement,a:Run['actors'][number]){
-  el.style.setProperty('--hp',a.hp/a.maxHp*100+'%')
+  const hp=a.hp/a.maxHp*100+'%'
+  if(el.style.getPropertyValue('--hp')!==hp)el.style.setProperty('--hp',hp)
   set(el.lastElementChild as HTMLElement,a.hp+' / '+a.maxHp)
 }
 
@@ -75,7 +76,8 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
       }
       for(const [i,slot] of skillBars.entries()){
         const cd=r.cooldowns[i]
-        slot.style.setProperty('--cd',Math.ceil(cd/cooldown(r,i)*100)+'%')
+        const cdv=Math.ceil(cd/cooldown(r,i)*100)+'%'
+        if(slot.style.getPropertyValue('--cd')!==cdv)slot.style.setProperty('--cd',cdv)
         slot.classList.toggle('queued',r.queued===i)
         set(slot.lastElementChild as HTMLElement,cd>0?cd.toFixed(1):'')
       }

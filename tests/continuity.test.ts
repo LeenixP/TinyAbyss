@@ -1,7 +1,43 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createRun,start,choose,step,restore,save} from '../src/game'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {createRun,start,choose,step,restore,save,type Run} from '../src/game'
 import {IMPACT} from '../src/contracts/visual'
+
+type V1Sample={name:string;label:string;run:Run;probe:{steps:number;digest:string}}
+const fixture=JSON.parse(readFileSync(new URL('./fixtures/v1.json',import.meta.url),'utf8')) as {samples:V1Sample[]}
+
+function digest(r:Run){
+  const pick={phase:r.phase,time:r.time,rng:r.rng,room:r.room,roomTime:r.roomTime,bossPhase:r.bossPhase,kills:r.kills,gold:r.gold,upgrades:r.upgrades,choices:r.choices,cooldowns:r.cooldowns,queued:r.queued,actors:r.actors.map(a=>({hp:a.hp,shield:a.shield,x:a.x,z:a.z,chill:a.chill,action:a.action,progress:a.progress,cooldown:a.cooldown,motion:a.motion,target:a.target,turns:a.turns,duration:a.duration,facing:a.facing,aim:a.aim,atk:a.atk,def:a.def,crit:a.crit,maxHp:a.maxHp,id:a.id,model:a.model,name:a.name}))}
+  return createHash('sha256').update(JSON.stringify(pick)).digest('hex').slice(0,32)
+}
+
+test('v1 兼容样本：前摇、三选一、胜败旧档恢复后下一步一致，未知版本明确拒绝',()=>{
+  assert.deepEqual(fixture.samples.map(s=>s.name),['warning','choice','won','lost'])
+  for(const sample of fixture.samples){
+    const restored=restore(JSON.stringify(sample.run))
+    assert.deepEqual(restore(save(restored)),restored,sample.name+' 往返')
+    assert.deepEqual(restored.actors.map(a=>a.hp),sample.run.actors.map(a=>a.hp),sample.name+' 血量')
+    if(sample.name==='warning'){
+      const boss=restored.actors[1]
+      assert.equal(boss.action,'slam');assert.ok(boss.progress<IMPACT)
+      for(let i=0;i<sample.probe.steps;i++)step(restored)
+      assert.equal(digest(restored),sample.probe.digest,'前摇继续 120 帧')
+    }else if(sample.name==='choice'){
+      assert.equal(restored.phase,'choice');assert.equal(restored.choices.length,3)
+      assert.equal(choose(restored,0),true);assert.equal(restored.room,1);assert.equal(restored.phase,'battle')
+    }else{
+      assert.equal(restored.phase,sample.name)
+      assert.deepEqual(step(restored),[])
+      assert.equal(digest(restored),sample.probe.digest)
+    }
+  }
+  const unknown={...fixture.samples[0].run,version:999}
+  assert.throws(()=>restore(JSON.stringify(unknown)),/无效存档/)
+  assert.throws(()=>restore(JSON.stringify({...unknown,version:'1'})),/无效存档/)
+})
+
 
 test('锻王前摇断点继续时冲击只结算一次，命中后读档不重复触发',()=>{
   const run=createRun(2)

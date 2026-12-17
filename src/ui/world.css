@@ -1,10 +1,10 @@
 .world,.labels{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.vital{position:absolute;top:0;left:0;width:33px;height:5.5px;border:1.2px solid #231c21;background:#35282b;border-radius:5px;box-shadow:0 0 0 .65px #ffedca99,0 1px 2px #100c1f70;overflow:hidden}
+.vital{position:absolute;z-index:2;top:0;left:0;width:33px;height:5.5px;border:1.2px solid #231c21;background:#35282b;border-radius:5px;box-shadow:0 0 0 .65px #ffedca99,0 1px 2px #100c1f70;overflow:hidden}
 .vital.hero{width:43px;height:6px}
 .vital i{display:block;background:linear-gradient(#fb9181,#df4544);width:var(--hp);height:100%}
 .vital.hero i{background:linear-gradient(#b1f77e,#64b945)}
 .vital.frozen i{background:#8bddff}
-.float{position:absolute;white-space:nowrap;color:#fff3cb;text-shadow:0 1px 2px black,1px 1px 2px #602316,-1px -1px 2px #602316;font:bold italic 17px Georgia,'Microsoft YaHei';-webkit-text-stroke:2px #321827;paint-order:stroke fill}
+.float{position:absolute;z-index:1;white-space:nowrap;color:#fff3cb;text-shadow:0 1px 2px black,1px 1px 2px #602316,-1px -1px 2px #602316;font:bold italic 17px Georgia,'Microsoft YaHei';-webkit-text-stroke:2px #321827;paint-order:stroke fill}
 .float.crit{color:#ffcf55;font-size:23px}
 .float.heal{color:#9affb8}
 .float.gold{color:#ffda72;font-size:14px}

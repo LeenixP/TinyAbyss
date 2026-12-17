@@ -10,7 +10,8 @@
 | npm run validate | 内容、主题、图标、装束、几何和动作矩阵采样 |
 | npm test | 纯模拟回归，包括存档、连锁、命中、抽取、胜败与无效内容 |
 | npm run examples | 在单独进程注册试验内容并跑战斗 |
-| npm run balance | 种子 1–120 自动技能，每次选首项，输出通关与分房死亡数。可追加 `-- 500` 扩样 |
+| npm run balance | 种子 1–120 三种选卡策略（首项、偏攻击、偏生存），输出通关、平均用时与分房失败率。可追加 `-- 500` 扩样；见 [BALANCE](BALANCE.md) |
+| npm run perf | 构建后用 Chrome 测 CPU 8× 下的两档帧时分位与 30 次换房的几何/纹理计数；见 [PERF](PERF.md) |
 | npm run studio | 重建并在 Windows 常见 Chrome 安装路径启动素材工坊，同时打印本地 URL |
 | npm run build | 写出可单独分发的 dist/index.html |
 | npm run test:offline | 重建，真实 Chrome 离线核对普通入口、存档与完整固定路线 |
@@ -23,3 +24,7 @@
 - 图形基准在 [screenshots](../screenshots/)。脚本检查浏览器异常、网络请求、WebGL2、绘制量、视口越界和文档滚动，截图由人复看，未做逐像素断言。雷击帧的 300 次绘制与 10 万三角面是回归报警线，不代表实测帧率。
 - 常规测试在隔离浏览器上下文打开无查询参数的 file URL，断网，未关闭 Web 安全限制。走手动施法、暂停、倍速、低占用、导出、刷新、拒绝错误文件、导入和恢复。然后跑固定种子完整路线和工坊各特效。
 - 发布前人工检查一次双击入口、暂停后关闭再开、英雄和首领攻击是否穿插、浏览器缩放和较慢电脑表现。工作区里的 HTML 被 Git 忽略，交付源码时须重新构建。
+
+## 近战遮挡基准（VIEW-01）
+
+`tests/fixtures/view-baseline.json` 固定种子 2 首房第 142、204、434 帧的模拟状态摘要与血条外接框（480×540）。`tools/browser.mjs` 在 capture 模式逐帧对照状态，并断言血条互不相交、血条层在飘字之上。`npm run test:visual` 另写 `screenshots/view-01-142.png`、`view-01-204.png`、`view-01-434.png` 三张局部实拍。世界血条改用真实宽度找最近不交槽位，飘字在血条上方选空位并降低层级。

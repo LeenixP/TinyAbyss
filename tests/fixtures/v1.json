@@ -1,0 +1,443 @@
+{
+ "note": "v1 兼容样本：由 c3f2aae 初始基线导出，仅供 restore 回归。",
+ "samples": [
+  {
+   "name": "warning",
+   "label": "锻王前摇",
+   "run": {
+    "version": 1,
+    "classId": "knight",
+    "seed": 2,
+    "rng": 1000330254,
+    "phase": "battle",
+    "room": 3,
+    "actors": [
+     {
+      "id": 0,
+      "model": "hero",
+      "name": "余烬骑士",
+      "x": -0.83,
+      "z": 2.07,
+      "facing": 2.6935339821299102,
+      "motion": "attack",
+      "progress": 0.53921568627451,
+      "hp": 135,
+      "maxHp": 135,
+      "shield": 24,
+      "crit": 0.12,
+      "atk": 14,
+      "def": 3,
+      "chill": 0,
+      "duration": 0.68,
+      "target": 1,
+      "action": "cleave",
+      "aim": {
+       "x": 0.3392517435084279,
+       "z": -0.3625812135060372
+      },
+      "cooldown": 0,
+      "turns": 3
+     },
+     {
+      "id": 1,
+      "model": "boss",
+      "name": "熔火锻王",
+      "x": 0.3392517435084279,
+      "z": -0.3625812135060372,
+      "facing": -0.4480586714598828,
+      "motion": "attack",
+      "progress": 0.17241379310344834,
+      "hp": 492,
+      "maxHp": 545,
+      "shield": 0,
+      "crit": 0,
+      "atk": 26,
+      "def": 2,
+      "chill": 2.7500000000000044,
+      "duration": 2.32,
+      "target": 0,
+      "action": "slam",
+      "aim": {
+       "x": -0.83,
+       "z": 2.07
+      },
+      "cooldown": 0,
+      "turns": 1
+     }
+    ],
+    "bossPhase": 1,
+    "time": 36.93333333333252,
+    "roomTime": 1.5333333333333328,
+    "gold": 113,
+    "kills": 13,
+    "auto": true,
+    "cooldowns": [
+     2.1833333333333345,
+     2.683333333333338,
+     5.100000000000003,
+     0
+    ],
+    "queued": -1,
+    "upgrades": [
+     "prism",
+     "ice",
+     "blood"
+    ],
+    "choices": [],
+    "clearedAt": null
+   },
+   "probe": {
+    "steps": 120,
+    "digest": "a547fd5a1a61c1b8f16ec3e46636b12e"
+   }
+  },
+  {
+   "name": "choice",
+   "label": "三选一",
+   "run": {
+    "version": 1,
+    "classId": "knight",
+    "seed": 2,
+    "rng": 4039202510,
+    "phase": "choice",
+    "room": 0,
+    "actors": [
+     {
+      "id": 0,
+      "model": "hero",
+      "name": "余烬骑士",
+      "x": -0.83,
+      "z": 2.07,
+      "facing": -2.7855905293431493,
+      "motion": "victory",
+      "progress": 1,
+      "hp": 87,
+      "maxHp": 135,
+      "shield": 24,
+      "crit": 0.12,
+      "atk": 14,
+      "def": 3,
+      "chill": 0,
+      "duration": 0.63,
+      "target": 3,
+      "action": "",
+      "aim": {
+       "x": -1.387299196291845,
+       "z": 0.5712609947651073
+      },
+      "cooldown": 0,
+      "turns": 15
+     },
+     {
+      "id": 1,
+      "model": "skeleton",
+      "name": "朽骨剑士",
+      "x": 0.1692268282673195,
+      "z": 3.318337592829291,
+      "facing": -2.4665798215341432,
+      "motion": "death",
+      "progress": 1,
+      "hp": 0,
+      "maxHp": 105,
+      "shield": 0,
+      "crit": 0,
+      "atk": 12,
+      "def": 1,
+      "chill": 0,
+      "duration": 0.63,
+      "target": 0,
+      "action": "",
+      "aim": {
+       "x": -0.83,
+       "z": 2.07
+      },
+      "cooldown": 0.43333333333333185,
+      "turns": 4
+     },
+     {
+      "id": 2,
+      "model": "slime",
+      "name": "碧凝胶",
+      "x": -2.2524420908186937,
+      "z": 2.3504484915461985,
+      "facing": 1.7654595026721664,
+      "motion": "death",
+      "progress": 1,
+      "hp": 0,
+      "maxHp": 80,
+      "shield": 0,
+      "crit": 0,
+      "atk": 10,
+      "def": 0,
+      "chill": 0,
+      "duration": 0.63,
+      "target": 0,
+      "action": "",
+      "aim": {
+       "x": -0.83,
+       "z": 2.07
+      },
+      "cooldown": 0,
+      "turns": 2
+     },
+     {
+      "id": 3,
+      "model": "skeleton",
+      "name": "朽骨剑士",
+      "x": -1.387299196291845,
+      "z": 0.5712609947651073,
+      "facing": 0.3560021242466438,
+      "motion": "death",
+      "progress": 1,
+      "hp": 0,
+      "maxHp": 105,
+      "shield": 0,
+      "crit": 0,
+      "atk": 12,
+      "def": 1,
+      "chill": 0,
+      "duration": 0.63,
+      "target": 0,
+      "action": "",
+      "aim": {
+       "x": -0.83,
+       "z": 2.07
+      },
+      "cooldown": 0.43333333333333185,
+      "turns": 4
+     },
+     {
+      "id": 4,
+      "model": "slime",
+      "name": "碧凝胶",
+      "x": 0.4306918137370317,
+      "z": 1.3556771382795954,
+      "facing": -1.0552888486734813,
+      "motion": "death",
+      "progress": 1,
+      "hp": 0,
+      "maxHp": 80,
+      "shield": 0,
+      "crit": 0,
+      "atk": 10,
+      "def": 0,
+      "chill": 0,
+      "duration": 0.63,
+      "target": 0,
+      "action": "",
+      "aim": {
+       "x": -0.83,
+       "z": 2.07
+      },
+      "cooldown": 0,
+      "turns": 2
+     }
+    ],
+    "bossPhase": 1,
+    "time": 11.450000000000149,
+    "roomTime": 11.450000000000149,
+    "gold": 33,
+    "kills": 4,
+    "auto": true,
+    "cooldowns": [
+     0,
+     0.4333333333333478,
+     5.883333333333341,
+     3.7499999999999414
+    ],
+    "queued": -1,
+    "upgrades": [],
+    "choices": [
+     "prism",
+     "amber",
+     "ice"
+    ],
+    "clearedAt": 10.166666666666751
+   },
+   "probe": {
+    "steps": 0,
+    "digest": "a8348c4cf0ae6962c581c9abc70d8669"
+   }
+  },
+  {
+   "name": "won",
+   "label": "胜利结算",
+   "run": {
+    "version": 1,
+    "classId": "knight",
+    "seed": 2,
+    "rng": 3903743816,
+    "phase": "won",
+    "room": 3,
+    "actors": [
+     {
+      "id": 0,
+      "model": "hero",
+      "name": "余烬骑士",
+      "x": -0.8126713339235504,
+      "z": 2.0339484073581913,
+      "facing": 2.6935339821299102,
+      "motion": "victory",
+      "progress": 1,
+      "hp": 114,
+      "maxHp": 135,
+      "shield": 0,
+      "crit": 0.12,
+      "atk": 14,
+      "def": 3,
+      "chill": 0,
+      "duration": 0.63,
+      "target": 1,
+      "action": "",
+      "aim": {
+       "x": 0.3392517435084279,
+       "z": -0.3625812135060372
+      },
+      "cooldown": 0,
+      "turns": 23
+     },
+     {
+      "id": 1,
+      "model": "boss",
+      "name": "熔火锻王",
+      "x": 0.3392517435084279,
+      "z": -0.3625812135060372,
+      "facing": -0.44805867145988276,
+      "motion": "death",
+      "progress": 1,
+      "hp": 0,
+      "maxHp": 545,
+      "shield": 0,
+      "crit": 0,
+      "atk": 26,
+      "def": 2,
+      "chill": 1.5166666666666755,
+      "duration": 1.24,
+      "target": 0,
+      "action": "",
+      "aim": {
+       "x": -0.8126713339235504,
+       "z": 2.0339484073581913
+      },
+      "cooldown": 0.26249999999999907,
+      "turns": 5
+     }
+    ],
+    "bossPhase": 2,
+    "time": 52.58333333333163,
+    "roomTime": 17.18333333333364,
+    "gold": 148,
+    "kills": 14,
+    "auto": true,
+    "cooldowns": [
+     0.28333333333333716,
+     0.15000000000000918,
+     2.566666666666679,
+     0
+    ],
+    "queued": -1,
+    "upgrades": [
+     "prism",
+     "ice",
+     "blood"
+    ],
+    "choices": [],
+    "clearedAt": 15.90000000000037
+   },
+   "probe": {
+    "steps": 1,
+    "digest": "79be542812fc5e084f0cf00b8240f8db"
+   }
+  },
+  {
+   "name": "lost",
+   "label": "战败结算",
+   "run": {
+    "version": 1,
+    "classId": "knight",
+    "seed": 6,
+    "rng": 4031626214,
+    "phase": "lost",
+    "room": 3,
+    "actors": [
+     {
+      "id": 0,
+      "model": "hero",
+      "name": "余烬骑士",
+      "x": -0.8126713339235504,
+      "z": 2.0339484073581913,
+      "facing": 2.6935339821299107,
+      "motion": "death",
+      "progress": 1,
+      "hp": 0,
+      "maxHp": 135,
+      "shield": 0,
+      "crit": 0.4,
+      "atk": 18,
+      "def": 3,
+      "chill": 0,
+      "duration": 0.63,
+      "target": 1,
+      "action": "",
+      "aim": {
+       "x": 0.339251743508427,
+       "z": -0.3625812135060377
+      },
+      "cooldown": 0,
+      "turns": 19
+     },
+     {
+      "id": 1,
+      "model": "boss",
+      "name": "熔火锻王",
+      "x": 0.339251743508427,
+      "z": -0.3625812135060377,
+      "facing": -0.4480586714598824,
+      "motion": "idle",
+      "progress": 1,
+      "hp": 15,
+      "maxHp": 545,
+      "shield": 0,
+      "crit": 0,
+      "atk": 26,
+      "def": 2,
+      "chill": 0,
+      "duration": 1.08,
+      "target": 0,
+      "action": "",
+      "aim": {
+       "x": -0.8126713339235504,
+       "z": 2.0339484073581913
+      },
+      "cooldown": 0,
+      "turns": 6
+     }
+    ],
+    "bossPhase": 2,
+    "time": 46.26666666666532,
+    "roomTime": 14.316666666666958,
+    "gold": 120,
+    "kills": 13,
+    "auto": true,
+    "cooldowns": [
+     1.6000000000000063,
+     0,
+     4.083333333333347,
+     4.999999999999937
+    ],
+    "queued": -1,
+    "upgrades": [
+     "spark",
+     "blade",
+     "ruby"
+    ],
+    "choices": [],
+    "clearedAt": 13.03333333333356
+   },
+   "probe": {
+    "steps": 1,
+    "digest": "ad7e76a900c26f82b1ee4d553989a3f6"
+   }
+  }
+ ]
+}

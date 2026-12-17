@@ -39,6 +39,29 @@ async function inspect(name){
   if(visual)await page.screenshot({path:'screenshots/'+name+'.png',animations:'disabled'})
   assert.deepEqual(errors,[])
 }
+async function viewAudit(){
+  const baseline=JSON.parse(await readFile('tests/fixtures/view-baseline.json','utf8'))
+  await visit('?capture&seed=2')
+  await click('start')
+  let last=0
+  for(const sample of baseline.frames){
+    const state=await step(sample.frame-last);last=sample.frame
+    const slim={time:state.time,rng:state.rng,room:state.room,kills:state.kills,gold:state.gold,actors:state.actors.map(a=>({id:a.id,hp:a.hp,shield:a.shield,x:a.x,z:a.z,chill:a.chill,action:a.action,progress:a.progress,cooldown:a.cooldown,motion:a.motion}))}
+    assert.deepEqual(slim,sample.state,'视图基准模拟状态 '+sample.frame)
+    const bars=await page.evaluate(()=>[...document.querySelectorAll('.vital')].filter(b=>!b.hidden).map(b=>{const r=b.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom}}))
+    assert.equal(bars.length,sample.bars.length,'血条数量 '+sample.frame)
+    assert.deepEqual(bars.map(b=>({cx:Math.round((b.left+b.right)/2),cy:Math.round((b.top+b.bottom)/2)})),sample.bars.map(b=>({cx:b.cx,cy:b.cy})),'血条中心 '+sample.frame)
+    for(let i=0;i<bars.length;i++)for(let j=i+1;j<bars.length;j++){
+      const a=bars[i],b=bars[j]
+      assert.ok(!(a.left<b.right+2&&b.left<a.right+2&&a.top<b.bottom+2&&b.top<a.bottom+2),'第 '+sample.frame+' 帧血条叠压 '+i+'/'+j)
+    }
+    const layering=await page.evaluate(()=>{const v=document.querySelector('.vital:not([hidden])');const f=document.querySelector('.float');return v&&f?Number(getComputedStyle(v).zIndex)>Number(getComputedStyle(f).zIndex):true})
+    assert.ok(layering,'第 '+sample.frame+' 帧血条应压在飘字之上')
+    if(visual)await page.screenshot({path:'screenshots/view-01-'+sample.frame+'.png',clip:{x:110,y:120,width:280,height:260},animations:'disabled'})
+  }
+  console.log('近战遮挡基准 · 142/204/434 帧模拟状态一致、血条不叠压')
+}
+
 async function realClock(){
   await visit('')
   await click('auto')
@@ -152,6 +175,7 @@ async function workshop(){
 try{
   if(visual)await mkdir('screenshots',{recursive:true})
   if(!visual)await realClock()
+  await viewAudit()
   await route()
   await workshop()
   console.log('Chrome '+browser.version()+' · file:// 断网 · 工坊全特效无异常'+(visual?' · 已写入 screenshots/':''))

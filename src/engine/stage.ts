@@ -8,6 +8,7 @@ export class Stage {
   readonly scene=new T.Scene()
   readonly camera=new T.OrthographicCamera(-7.97,7.97,8.96625,-8.96625,.1,70)
   private room?:ReturnType<typeof makeRoom>
+  private readonly projection = new T.Vector3()
   private sun=new T.DirectionalLight(0xffe1bb,2.33)
   private sky=new T.HemisphereLight(0xc4d7ff,0xb198ab,1.26)
   private rim=new T.DirectionalLight(0x94d9ff,1.42)
@@ -48,7 +49,7 @@ export class Stage {
     this.sky.color.setHex(hot?0xd1b9ff:0xc4d7ff)
   }
   project(x:number,y:number,z:number){
-    const v=new T.Vector3(x,y,z).project(this.camera)
+    const v=this.projection.set(x,y,z).project(this.camera)
     return {x:(v.x+1)*WIDTH/2,y:(1-v.y)*HEIGHT/2}
   }
   draw(seconds:number){

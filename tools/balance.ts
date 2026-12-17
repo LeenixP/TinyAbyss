@@ -1,20 +1,36 @@
-import {createRun,start,step,choose,rooms} from '../src/game'
+import {createRun,start,step,choose,rooms,upgrades} from '../src/game'
 import assert from 'node:assert/strict'
 
 const count=Number(process.argv[2]??120)
 assert(Number.isInteger(count)&&count>=1&&count<=10000,'请提供 1 到 10000 的样本量')
-let wins=0,seconds=0
-const losses=rooms.map(()=>0)
-for(let seed=1;seed<=count;seed++){
-  const run=createRun(seed)
-  start(run)
-  while(run.phase==='battle'&&run.time<180){
-    step(run)
-    if(run.choices.length)assert(choose(run,0))
+
+const attackWeights:Record<string,number>={atk:4,crit:60,execute:20,chain:6,leech:30,freeze:2,haste:3,def:1,maxHp:.2,retaliate:3}
+const survivalWeights:Record<string,number>={def:5,maxHp:.6,retaliate:20,leech:30,haste:3,atk:1,crit:5,execute:1,chain:1,freeze:1}
+type Strategy={name:string;score:(id:string)=>number}
+const strategies:Strategy[]=[
+  {name:'首项',score:()=>0},
+  {name:'偏攻击',score:id=>Object.entries(upgrades[id].mods).reduce((n,[k,v])=>n+(attackWeights[k]??0)*v,0)},
+  {name:'偏生存',score:id=>Object.entries(upgrades[id].mods).reduce((n,[k,v])=>n+(survivalWeights[k]??0)*v,0)}
+]
+for(const st of strategies){
+  let wins=0,seconds=0
+  const losses=rooms.map(()=>0)
+  for(let seed=1;seed<=count;seed++){
+    const run=createRun(seed)
+    start(run)
+    while(run.phase==='battle'&&run.time<180){
+      step(run)
+      if(run.choices.length){
+        let pick=0,best=st.score(run.choices[0])
+        for(let i=1;i<run.choices.length;i++){const s=st.score(run.choices[i]);if(s>best){best=s;pick=i}}
+        assert(choose(run,pick))
+      }
+    }
+    assert(run.phase==='won'||run.phase==='lost','检查卡位或超时 · '+st.name+' · 种子 '+seed)
+    if(run.phase==='won')wins++
+    else losses[run.room]++
+    seconds+=run.time
   }
-  assert(run.phase==='won'||run.phase==='lost','检查卡位或超时 · 种子 '+seed)
-  if(run.phase==='won')wins++
-  else losses[run.room]++
-  seconds+=run.time
+  const rate=(n:number)=>(n/count*100).toFixed(1)+'%'
+  console.log(`${st.name} · 通关 ${wins}/${count} · 平均 ${(seconds/count).toFixed(1)} 模拟秒 · 分房失败率 ${losses.map(rate).join(' / ')}`)
 }
-console.log(`种子 1–${count} · 自动技能、每次首项 · 通关 ${wins} · 各房战败 ${losses.join('/')} · 平均 ${(seconds/count).toFixed(1)} 模拟秒`)

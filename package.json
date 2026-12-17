@@ -13,9 +13,12 @@
     "examples": "tsx examples/recipes.ts",
     "balance": "tsx tools/balance.ts",
     "test:offline": "npm run build && node tools/browser.mjs",
-    "test:visual": "npm run build && node tools/browser.mjs --visual"
+    "test:visual": "npm run build && node tools/browser.mjs --visual",
+    "perf": "npm run build && node tools/perf.mjs"
   },
-  "dependencies": { "three": "0.180.0" },
+  "dependencies": {
+    "three": "0.180.0"
+  },
   "devDependencies": {
     "@types/node": "24.10.1",
     "@types/three": "0.180.0",

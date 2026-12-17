@@ -19,6 +19,7 @@ function buildUnit(actor:Actor,parent:HTMLElement,id:string){
   if(circle){circle.position.y=.035;foot.add(circle)}
   const bar=document.createElement('div')
   bar.className='vital '+actor.model
+  bar.dataset.actor=String(actor.id)
   bar.innerHTML='<i></i>'
   parent.append(bar)
   return {unit,bar,foot,circle}
@@ -28,7 +29,8 @@ export class World {
   readonly stage:Stage
   readonly fx:Effects
   private views:ReturnType<typeof buildUnit>[]=[]
-  private labels:{el:HTMLElement;age:number;top:number}[]=[]
+  private labels:{el:HTMLElement;age:number;top:number;x:number;w:number;h:number}[]=[]
+  private barBoxes:{left:number;top:number;right:number;bottom:number}[]=[]
   private layer=document.createElement('div')
   private current?:Actor[]
   private time=0
@@ -76,10 +78,19 @@ export class World {
         const el=document.createElement('b')
         el.className='float '+e.kind
         el.textContent=e.text
-        const offset=this.labels.filter(l=>Math.abs(l.top-pos.y)<18&&l.age<.28).length
-        el.style.left=pos.x+(offset%3-1)*13+'px'
         this.layer.append(el)
-        this.labels.push({el,age:0,top:pos.y-9-(offset%3)*13})
+        const bw=el.offsetWidth||48,bh=el.offsetHeight||20
+        const spots:number[][]=[]
+        for(const dy of [-9,-27,-45,-63,-81])for(const dx of [0,-24,24,-48,48])spots.push([dx,dy])
+        let slot=spots[0]
+        for(const [dx,dy] of spots){
+          const x=pos.x+dx,y=pos.y+dy
+          const rect={left:x-bw/2,top:y,right:x+bw/2,bottom:y+bh}
+          const hit=this.barBoxes.some(b=>rect.left<b.right&&b.left<rect.right&&rect.top<b.bottom&&b.top<rect.bottom)
+          if(!hit&&!this.labels.some(l=>l.age<.4&&Math.abs(l.x-x)<(l.w+bw)/2+2&&Math.abs(l.top-y)<(l.h+bh)/2+2)){slot=[dx,dy];break}
+        }
+        el.style.left=(pos.x+slot[0])+'px'
+        this.labels.push({el,age:0,top:pos.y+slot[1],x:pos.x+slot[0],w:bw,h:bh})
       }
     }
   }
@@ -92,7 +103,8 @@ export class World {
     camera.position.set(9+hero.x*.48*focus,12.8,15.75+hero.z*.48*focus)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    const anchors:{x:number;y:number}[]=[]
+    // 先放置血条：按真实宽度寻找最近的不相交槽位，避免密集时相互叠压。
+    const anchors:{x:number;y:number;w:number;h:number}[]=[]
     for(const a of run.actors){
       const {unit,bar,foot,circle}=this.views[a.id],dead=a.hp===0
       unit.root.visible=foot.visible=!dead||a.progress<1
@@ -114,13 +126,20 @@ export class World {
       bar.hidden=dead||a.model==='boss'
       if(!bar.hidden){
         const p=this.stage.project(unit.root.position.x,unit.height+.31,unit.root.position.z)
-        while(anchors.some(q=>Math.abs(q.x-p.x)<40&&Math.abs(q.y-p.y)<9))p.y-=9
-        anchors.push(p)
-        bar.style.transform='translate('+Math.round(p.x)+'px,'+Math.round(p.y)+'px) translate(-50%,-50%)'
+        const w=bar.offsetWidth||(a.id===0?43:33),h=bar.offsetHeight||6
+        let spot=p
+        for(const dy of [0,-10,10,-20,20,-30,30,-40,40,-50,50,-60,60]){
+          if(!anchors.some(q=>Math.abs(q.x-spot.x)<(q.w+w)/2+2&&Math.abs(q.y-(p.y+dy))<(q.h+h)/2+2)){
+            spot={x:p.x,y:p.y+dy};break
+          }
+        }
+        anchors.push({x:spot.x,y:spot.y,w,h})
+        bar.style.transform='translate('+Math.round(spot.x)+'px,'+Math.round(spot.y)+'px) translate(-50%,-50%)'
         bar.style.setProperty('--hp',a.hp/a.maxHp*100+'%')
         bar.classList.toggle('frozen',a.chill>0)
       }
     }
+    this.barBoxes=anchors.map(q=>({left:q.x-q.w/2-1,top:q.y-q.h/2-1,right:q.x+q.w/2+1,bottom:q.y+q.h/2+1}))
     for(const {el,age,top} of this.labels){
       el.style.top=top-Math.sqrt(age)*33+'px'
       el.style.opacity=String(Math.min(1,(.91-age)*3))

@@ -122,7 +122,7 @@ function game(){
   if(s.storage==='blocked'||s.storage==='invalid')hud.toast('自动存档不可用，请在设置中查看详情')
   if(params.has('capture')){
     // 仅隔离预览启用逐帧接口，按正常入口操作和结算。
-    Object.assign(window,{preview:{advance,read:()=>structuredClone(s.run),info:()=>({...world.stage.renderer.info.render})}})
+    Object.assign(window,{preview:{advance,read:()=>structuredClone(s.run),info:()=>({...world.stage.renderer.info.render,geometries:world.stage.renderer.info.memory.geometries,textures:world.stage.renderer.info.memory.textures,programs:world.stage.renderer.info.programs?.length??0})}})
   } else requestAnimationFrame(loop)
 }
 try {
