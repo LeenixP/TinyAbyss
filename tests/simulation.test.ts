@@ -127,7 +127,7 @@ test('职业技能栏按职业切换：默认骑士四槽不变，祭司四槽�
 })
 
 test('星辉祭司自动与手动都能跑完一轮，职业装束与栏位一致', () => {
-  const auto = createRun(2, 'priest')
+  const auto = createRun(1, 'priest')
   start(auto)
   while (auto.phase === 'battle' && auto.time < 180) {
     step(auto)
@@ -135,7 +135,7 @@ test('星辉祭司自动与手动都能跑完一轮，职业装束与栏位一�
   }
   assert.equal(auto.phase, 'won')
 
-  const manual = createRun(2, 'priest')
+  const manual = createRun(1, 'priest')
   manual.auto = false
   start(manual)
   let guard = 0
@@ -145,4 +145,50 @@ test('星辉祭司自动与手动都能跑完一轮，职业装束与栏位一�
     if (manual.choices.length) choose(manual, 0)
   }
   assert.equal(manual.phase, 'won')
+})
+
+
+test('ITEM-01 吸血武器与冷却遗物：可被抽到、无重复领取、极限冷却合法、治疗不溢出', () => {
+  const bloodedge = rewards.find(r => r.id === 'bloodedge')!
+  const hourglass = rewards.find(r => r.id === 'hourglass')!
+  assert.ok(bloodedge && bloodedge.kind === '装备' && bloodedge.mods.leech === 0.1 && bloodedge.mods.atk === 3)
+  assert.ok(hourglass && hourglass.kind === '遗物' && hourglass.mods.haste === 0.15)
+
+  // 极限冷却：获得全部两枚冷却遗物后仍有正冷却。
+  const cdRun = createRun(2)
+  cdRun.upgrades = ['prism', 'hourglass']
+  for (let i = 0; i < 4; i++) {
+    assert.ok(cooldown(cdRun, i) > 0)
+    assert.ok(Math.abs(cooldown(cdRun, i) - skillsFor('knight')[i].cooldown * 0.6) < 1e-9)
+  }
+
+  // 首个三选一可抽到两个新奖励；选走 hourglass 后不再重复出现在后续选项。
+  const run = createRun(43)
+  start(run)
+  while (run.phase === 'battle' && run.time < 180) {
+    step(run)
+    if (run.choices.length) {
+      if (run.room === 0) {
+        assert.ok(run.choices.includes('hourglass') && run.choices.includes('bloodedge'))
+        assert.equal(choose(run, run.choices.indexOf('hourglass')), true)
+        assert.ok(run.upgrades.includes('hourglass'))
+      } else {
+        assert.ok(!run.choices.includes('hourglass'))
+        assert.equal(choose(run, 0), true)
+      }
+    }
+  }
+
+  // 吸血治疗封顶在生命上限，不溢出。
+  const healRun = createRun(43)
+  start(healRun); step(healRun)
+  while (healRun.phase === 'battle' && healRun.choices.length === 0) step(healRun)
+  assert.equal(choose(healRun, healRun.choices.indexOf('bloodedge')), true)
+  const hero = healRun.actors[0]
+  hero.hp = hero.maxHp - 1
+  for (let i = 0; i < 3600 && healRun.phase === 'battle'; i++) {
+    step(healRun)
+    assert.ok(healRun.actors[0].hp <= healRun.actors[0].maxHp)
+    if (healRun.choices.length) choose(healRun, 0)
+  }
 })

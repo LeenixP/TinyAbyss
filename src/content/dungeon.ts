@@ -83,8 +83,10 @@ export const rewards: Upgrade[] = [
   { id: 'plate', name: '磐石重盾', kind: '装备', icon: 'shield', description: '防御 +2，生命上限与当前生命 +20。', mods: { def: 2, maxHp: 20 } },
   { id: 'ruby', name: '焚心戒', kind: '遗物', icon: 'ring', description: '对生命低于 40% 的敌人造成额外 60% 伤害。', mods: { execute: 0.6 } },
   { id: 'amber', name: '琥珀吊坠', kind: '遗物', icon: 'amulet', description: '护盾吸收伤害时，向攻击者反弹等量伤害。', mods: { retaliate: 1 } },
+  { id: 'bloodedge', name: '啜血长刃', kind: '装备', icon: 'sword', description: '攻击 +3，造成的伤害 10% 转化为生命。', mods: { atk: 3, leech: 0.1 } },
   { id: 'echo', name: '雷鸣回响', kind: '技艺', icon: 'bolt', description: '雷电额外弹射 2 次。没有新目标时，追加一次半伤雷击。', mods: { chain: 2 } },
   { id: 'ice', name: '寒霜刻印', kind: '技艺', icon: 'frost', description: '雷电使行动减缓 35%，持续 4 秒。对寒霜目标的剑伤 +60%。', mods: { freeze: 4 } },
+  { id: 'hourglass', name: '刹那沙漏', kind: '遗物', icon: 'gem', description: '所有技能冷却时间缩短 15%。', mods: { haste: 0.15 } },
   { id: 'blood', name: '汲血石', kind: '遗物', icon: 'heart', description: '剑击和雷电伤害的 14% 转化为生命。', mods: { leech: 0.14 } },
   { id: 'spark', name: '赤焰之心', kind: '技艺', icon: 'flame', description: '暴击率 +28 个百分点，暴击造成双倍伤害。', mods: { crit: 0.28 } },
   { id: 'prism', name: '回流晶石', kind: '遗物', icon: 'gem', description: '所有技能冷却时间缩短 25%。', mods: { haste: 0.25 } }

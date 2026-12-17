@@ -160,14 +160,14 @@ async function route(){
   console.log('固定种子 · 2 通关、6 战败、重开及三档视口通过 · 雷击帧 '+budget.calls+' 次绘制 / '+budget.triangles+' 三角面')
 }
 async function classSelect(){
-  await visit('?capture&seed=2')
+  await visit('?capture&seed=1')
   assert.equal(await page.locator('.class-row').isVisible(), true)
   assert.equal(await page.locator('[data-action^="class-"]').count(), 2)
   assert.equal((await step(1)).classId, 'knight')
   await click('class-priest')
   const picked=await step(1)
   assert.equal(picked.classId, 'priest')
-  assert.equal(picked.seed, 2)
+  assert.equal(picked.seed, 1)
   assert.equal(picked.actors[0].name, '星辉祭司')
   assert.ok((await page.locator('[data-action="skill-0"]').getAttribute('aria-label')).includes('霜爆'))
   await inspect('13-priest')
