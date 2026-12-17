@@ -38,6 +38,10 @@
 
 `?capture&seed=2&trial=frostguard` 为隔离试装战斗入口（仅 capture 模式，将首房替换为指定怪物，不写存档），用于实拍验证非默认首领。
 
+## 规则与难度
+
+`game/run.ts` 的 `rules` 声明规则 ID（`normal`、`hard`）与派生倍率（`enemyHp`、`enemyAtk`、`roomHeal`），`ruleOf(id)` 取配置，`derivedStats(run, id)` 是唯一数值派生入口：英雄叠加强化与词条，敌人按倍率缩放后取整；`enter` 生成单位与 `save.ts` 校验共用该入口。`Run.rule` 随 v1 存档保存，旧档缺省 `normal`，非法规则或按普通数值伪造的困难档敌人会被拒绝。开局在设置面板点击「冒险规则」可在标准/困难间切换（仅 ready 阶段），新局与重试继承当前规则。`tools/balance.ts` 支持 `npm run balance -- <数量> [hard]`。
+
 ## 外观与首胜成就
 
 `content/landscapes.ts` 的 `outfits` 定义开局可选外观：`default` 始终可用，`frostblue`（霜蓝誓约）由首次通关解锁，只覆盖英雄配色（cloth/armor/hair/trim/glow），不改变任何数值。`engine/world.ts` 在重建单位时把所选外观配色叠加到职业装束之上；存档字段 `Run.outfit` 校验外观 ID，`Run.rewarded` 防止同一局重复结算。`session.settleRun` 在胜利时一次性累加 `wins`、写入成就 `first-win` 与外观解锁；`ui/hud.ts` 在 ready 阶段且解锁了额外外观时显示 `.outfit-row` 选择条，`ui/screens.ts` 的冒险档案与胜利结算展示成就和解锁状态。

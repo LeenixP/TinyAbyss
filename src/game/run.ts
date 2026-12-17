@@ -1,8 +1,17 @@
 import { affixes, classes, events, monsters, rewards, rooms, skills } from '../content/dungeon'
 import { outfits } from '../content/landscapes'
-import type { Actor, Run, Skill, Unit, Upgrade } from './types'
+import type { Actor, Rule, RuleId, Run, Skill, Unit, Upgrade } from './types'
 
 export const DT = 1 / 60
+export const rules: Record<RuleId, Rule> = {
+  normal: { id: 'normal', name: '标准', description: '默认规则：敌人与换房恢复保持基础数值。', enemyHp: 1, enemyAtk: 1, roomHeal: 30 },
+  hard: { id: 'hard', name: '困难', description: '敌人生命 +15%、攻击 +10%，换房仅恢复 20 生命。', enemyHp: 1.15, enemyAtk: 1.1, roomHeal: 20 }
+}
+
+export function ruleOf(id: RuleId): Rule {
+  if (!Object.hasOwn(rules, id)) throw new Error('规则不存在')
+  return rules[id]
+}
 export const upgrades: Record<string, Upgrade> = Object.fromEntries(rewards.map(item => [item.id, item]))
 const roster = new Map([...classes, ...monsters].map(unit => [unit.id, unit]))
 const skillById = new Map(skills.map(skill => [skill.id, skill]))
@@ -47,6 +56,18 @@ export function statsOf(run: Run, affixId: string | null = run.affix): DerivedSt
     (affixId ? affixById.get(affixId)?.mods[name] ?? 0 : 0)
   return { atk: def.atk + extra('atk'), def: def.def + extra('def'), crit: def.crit + extra('crit'),
     maxHp: def.hp + extra('maxHp'), haste: extra('haste'), leech: extra('leech') }
+}
+
+export interface UnitStats { maxHp: number; atk: number; def: number; crit: number }
+/** 规则数值派生入口：英雄叠加强化/词条，敌人按 Run.rule 缩放生命与攻击后取整。 */
+export function derivedStats(run: Run, id: number): UnitStats {
+  const def = unit(run, id), rule = ruleOf(run.rule), hero = id === 0
+  return {
+    maxHp: hero ? def.hp + mod(run, 'maxHp') : Math.round(def.hp * rule.enemyHp),
+    atk: hero ? def.atk + mod(run, 'atk') : Math.round(def.atk * rule.enemyAtk),
+    def: def.def + (hero ? mod(run, 'def') : 0),
+    crit: def.crit + (hero ? mod(run, 'crit') : 0)
+  }
 }
 
 export function previewAffix(run: Run, affixId: string | null) {
@@ -130,26 +151,28 @@ function enter(run: Run) {
   run.choices = []
   run.event = null
   const previous = run.actors[0]
+  const rule = ruleOf(run.rule)
   const home = { x: -0.83, z: 2.07 }
   run.actors = [home, ...rooms[run.room].spawns].map(({ x, z }, id): Actor => {
-    const def = unit(run, id)
-    const maxHp = def.hp + (id === 0 ? mod(run, 'maxHp') : 0)
-    const hp = id === 0 && previous ? Math.min(maxHp, previous.hp + 30 + maxHp - previous.maxHp) : maxHp
+    const def = unit(run, id), stats = derivedStats(run, id)
+    const maxHp = stats.maxHp
+    const hp = id === 0 && previous ? Math.min(maxHp, previous.hp + rule.roomHeal + maxHp - previous.maxHp) : maxHp
     const aim = id === 0 ? rooms[run.room].spawns[0] : home
     return {
       id, model: def.model, name: def.name, x, z, facing: Math.atan2(aim.x - x, aim.z - z),
-      motion: 'idle', progress: 0, hp, maxHp, shield: 0, crit: def.crit + (id ? 0 : mod(run, 'crit')),
-      atk: def.atk + (id ? 0 : mod(run, 'atk')), def: def.def + (id ? 0 : mod(run, 'def')),
+      motion: 'idle', progress: 0, hp, maxHp, shield: 0, crit: stats.crit,
+      atk: stats.atk, def: stats.def,
       chill: 0, duration: 1, target: id === 0 ? 1 : 0, action: '', aim: { x, z }, cooldown: 0, turns: 0
     }
   })
 }
 
-export function createRun(seed: number, classId = 'knight', outfit = 'default'): Run {
+export function createRun(seed: number, classId = 'knight', outfit = 'default', rule: RuleId = 'normal'): Run {
   if (!classes.some(c => c.id === classId)) throw new Error('职业不存在')
   if (!Object.hasOwn(outfits, outfit)) throw new Error('外观不存在')
+  ruleOf(rule)
   const run: Run = {
-    version: 1, classId, outfit, rewarded: false, seed: seed >>> 0, rng: seed >>> 0, phase: 'ready', room: 0, actors: [],
+    version: 1, classId, rule, outfit, rewarded: false, seed: seed >>> 0, rng: seed >>> 0, phase: 'ready', room: 0, actors: [],
     bossPhase: 1, time: 0, roomTime: 0, gold: 0, kills: 0, auto: true, cooldowns: [], queued: -1,
     upgrades: [], affix: null, event: null, choices: [], clearedAt: null
   }

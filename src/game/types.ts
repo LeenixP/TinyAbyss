@@ -26,9 +26,25 @@ export interface Actor extends Point {
   turns: number
 }
 
+export type RuleId = 'normal' | 'hard'
+/** 单档规则配置：难度只通过数值派生入口作用，不改基础内容表。 */
+export interface Rule {
+  id: RuleId
+  name: string
+  description: string
+  /** 敌人生命倍率 */
+  enemyHp: number
+  /** 敌人攻击倍率 */
+  enemyAtk: number
+  /** 换房时英雄恢复的生命 */
+  roomHeal: number
+}
+
 export interface Run {
   version: 1
   classId: string
+  /** 本局规则 ID，旧档缺省 normal。 */
+  rule: RuleId
   seed: number
   rng: number
   phase: 'ready' | 'battle' | 'choice' | 'event' | 'won' | 'lost'

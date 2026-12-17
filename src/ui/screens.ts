@@ -1,4 +1,4 @@
-import { affixes, events, evolutions, monsters, previewAffix, rooms, skillsFor, upgrades, type Run } from '../game'
+import { affixes, events, evolutions, monsters, previewAffix, rooms, ruleOf, skillsFor, upgrades, type Run } from '../game'
 import { FIRST_WIN, FIRST_WIN_OUTFIT, type Session } from '../session'
 import { outfits } from '../content/landscapes'
 import { glyph, icon, panel, button, item, divider } from './components'
@@ -15,24 +15,26 @@ const storageInfo={
 }
 const pair=(a:string,b:string)=>`<div class="pair">${a}${b}</div>`
 export function screen(s:Session){
-  const r=s.run,h=r.actors[0],bar=skillsFor(r.classId)
+  const r=s.run,h=r.actors[0],bar=skillsFor(r.classId),rule=ruleOf(r.rule)
   if(s.conflict)return panel('存档冲突',`
     <p>另一个窗口已保存了更新的进度，本窗口已停止自动保存，避免覆盖。</p>
     <p class="muted">可以先导出本窗口的进度副本，再重新载入最新存档。</p>
     ${pair(button('export','导出当前副本'),button('reload','重新载入','','gold'))}`,false)
   switch(s.panel){
     case 'settings':return panel('冒险设置',`
+      ${r.phase==='ready'?button('rule','冒险规则 <em>'+rule.name+' · '+(rule.id==='normal'?'标准数值':'敌人更强')+'</em>','切换冒险规则','setting'):''}
       ${button('quality','低占用模式 <em>'+(s.low?'已开启 · 24 帧':'已关闭 · 48 帧')+'</em>','','setting')}
       ${button('codex','冒险档案与图鉴 <em>'+s.archive.kills.length+' / '+monsters.length+'</em>','','setting')}
       ${button('help','操作指南'+glyph('arrow'),'','setting')}
       <p class="muted">${storageInfo[s.storage]}</p>
       ${pair(button('export','导出存档'),button('import','导入存档'))}
-      <p class="muted">冒险种子 · ${r.seed}</p>
+      <p class="muted">冒险规则 · ${rule.name}　·　冒险种子 · ${r.seed}</p>
       ${pair(button('restart','重新开始'),button('close','返回游戏','','gold'))}`)
     case 'help':return panel('操作指南',`
       <p>英雄会追击并普攻。自动模式会施放技能，关闭后可点图标或按 1–4 预定下一招。空格暂停或继续。</p>
       ${bar.map((skill,i)=>`<div class="item">${icon(skill.icon,'item-icon')}<div><strong>${i+1} · ${skill.name}　${skill.cooldown} 秒</strong><p>${skill.description}</p></div></div>`).join('')}
-      <p>清场后三选一，进入下一层恢复 30 点生命。锻王蓄力时，趁红圈合拢前施放护盾。</p>${button('settings','返回设置')}`)
+      <p>清场后三选一，进入下一层恢复 30 点生命。锻王蓄力时，趁红圈合拢前施放护盾。</p>
+      <p class="muted">开局可在设置中切换困难规则：${ruleOf('hard').description}</p>${button('settings','返回设置')}`)
     case 'codex': {
       const found=new Set(s.archive.kills)
       return panel('冒险档案',`

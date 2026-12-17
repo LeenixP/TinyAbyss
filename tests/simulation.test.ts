@@ -9,8 +9,8 @@ import { costumes, layouts, layoutNames } from '../src/content/landscapes'
 import { themes } from '../src/engine/scene/themes'
 import { trialRooms } from '../src/content/dungeon'
 import {
-  affixes, canUse, createRun, choose, cooldown, DT, evolutions, events, eventBuy, eventSkip, monsters, previewAffix, restore, rooms, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
-  type GameEvent, type Run
+  affixes, canUse, createRun, choose, cooldown, DT, derivedStats, evolutions, events, eventBuy, eventSkip, monsters, previewAffix, restore, rooms, rules, ruleOf, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
+  type GameEvent, type RuleId, type Run
 } from '../src/game/index'
 
 function play(seed: number, pick = 0) {
@@ -418,6 +418,60 @@ test('BOSS-02 冰晶守卫：锥形预警与结算边界内外各一例，前摇
   assert.throws(() => badCone({ range: [3.15, 0] }), /内容校验失败/)
   assert.throws(() => badCone({ every: [4, 4] }), /周期冲突/)
   assert.throws(() => badCone({ every: [6, 5] }), /周期冲突/)
+})
+
+test('MODE-01 单档困难规则：规则 ID 与数值派生入口、默认档回归不变、困难档存取一致', () => {
+  assert.deepEqual(Object.keys(rules).sort(), ['hard', 'normal'])
+  assert.equal(ruleOf('normal').enemyHp, 1); assert.equal(ruleOf('normal').enemyAtk, 1); assert.equal(ruleOf('normal').roomHeal, 30)
+  assert.equal(ruleOf('hard').enemyHp, 1.15); assert.equal(ruleOf('hard').enemyAtk, 1.1); assert.equal(ruleOf('hard').roomHeal, 20)
+  assert.throws(() => ruleOf('nightmare' as RuleId), /规则不存在/)
+  assert.throws(() => createRun(2, 'knight', 'default', 'nightmare' as RuleId), /规则不存在/)
+
+  const normal = createRun(2), hard = createRun(2, 'knight', 'default', 'hard')
+  assert.equal(normal.rule, 'normal'); assert.equal(hard.rule, 'hard')
+  for (let id = 1; id < normal.actors.length; id++) {
+    const def = monsters.find(m => m.id === rooms[0].spawns[id - 1].monster)!
+    assert.equal(normal.actors[id].maxHp, def.hp); assert.equal(normal.actors[id].atk, def.atk)
+    assert.equal(hard.actors[id].maxHp, Math.round(def.hp * 1.15)); assert.equal(hard.actors[id].atk, Math.round(def.atk * 1.1))
+    assert.deepEqual(derivedStats(hard, id), { maxHp: hard.actors[id].maxHp, atk: hard.actors[id].atk, def: hard.actors[id].def, crit: hard.actors[id].crit })
+  }
+  assert.equal(hard.actors[0].maxHp, normal.actors[0].maxHp); assert.equal(hard.actors[0].atk, normal.actors[0].atk)
+  assert.deepEqual(derivedStats(hard, 0), derivedStats(normal, 0))
+
+  // 困难档存取一致；非法规则与按普通数值伪造的敌人属性被拒绝；旧档缺省 normal。
+  assert.deepEqual(restore(save(hard)), hard)
+  const bad = JSON.parse(save(hard)); bad.rule = 'nightmare'; assert.throws(() => restore(JSON.stringify(bad)), /无效存档/)
+  const forged = JSON.parse(save(hard)); forged.actors[1].maxHp = normal.actors[1].maxHp; forged.actors[1].hp = forged.actors[1].maxHp
+  assert.throws(() => restore(JSON.stringify(forged)), /无效存档/)
+  const legacy = JSON.parse(save(normal)); delete legacy.rule
+  const restoredLegacy = restore(JSON.stringify(legacy))
+  assert.equal(restoredLegacy.rule, 'normal'); assert.deepEqual(restore(save(restoredLegacy)), restoredLegacy)
+
+  // 换房恢复按规则派生：标准 30、困难 15。
+  const clearRoom0 = (seed: number, rule: RuleId) => {
+    const r = createRun(seed, 'knight', 'default', rule); start(r)
+    let guard = 0
+    while ((r.phase === 'battle' || r.phase === 'event') && r.room === 0 && r.time < 60 && guard++ < 40000) {
+      step(r)
+      if (r.phase === 'event') eventSkip(r)
+      if (r.choices.length) {
+        r.actors[0].hp = 10
+        assert.equal(choose(r, 0), true)
+        return r
+      }
+    }
+    return null
+  }
+  let normalNext: Run | null = null, hardNext: Run | null = null
+  for (let seed = 1; seed <= 40 && (!normalNext || !hardNext); seed++) {
+    if (!normalNext) normalNext = clearRoom0(seed, 'normal')
+    if (!hardNext) hardNext = clearRoom0(seed, 'hard')
+  }
+  assert.ok(normalNext && hardNext)
+  assert.equal(normalNext!.room, 1); assert.equal(hardNext!.room, 1)
+  assert.equal(normalNext!.actors[0].hp, 10 + 30)
+  assert.equal(hardNext!.actors[0].hp, 10 + 20)
+  assert.equal(hardNext!.actors[1].maxHp, Math.round(monsters.find(m => m.id === rooms[1].spawns[0].monster)!.hp * 1.15))
 })
 
 test('EVENT-01 随机泉水：持久事件阶段、有种子抽取、购买/跳过与读档不重抽', () => {

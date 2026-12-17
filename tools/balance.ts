@@ -1,8 +1,15 @@
-import {createRun,start,step,choose,rooms,upgrades} from '../src/game'
+import {createRun,start,step,choose,rooms,upgrades,rules,eventSkip} from '../src/game'
+import type {RuleId} from '../src/game'
 import assert from 'node:assert/strict'
 
-const count=Number(process.argv[2]??120)
+const args=process.argv.slice(2)
+const ruleArg=args.find(a=>a==='normal'||a==='hard')
+const rule:RuleId=ruleArg?ruleArg as RuleId:'normal'
+const countArg=args.find(a=>/^\d+$/.test(a))
+const count=Number(countArg??120)
 assert(Number.isInteger(count)&&count>=1&&count<=10000,'请提供 1 到 10000 的样本量')
+assert(Object.hasOwn(rules,rule),'未知规则 '+rule)
+console.log('规则 '+rules[rule].name+' · 种子 1–'+count+' · '+rules[rule].description)
 
 const attackWeights:Record<string,number>={atk:4,crit:60,execute:20,chain:6,leech:30,freeze:2,haste:3,def:1,maxHp:.2,retaliate:3}
 const survivalWeights:Record<string,number>={def:5,maxHp:.6,retaliate:20,leech:30,haste:3,atk:1,crit:5,execute:1,chain:1,freeze:1}
@@ -16,10 +23,12 @@ for(const st of strategies){
   let wins=0,seconds=0
   const losses=rooms.map(()=>0)
   for(let seed=1;seed<=count;seed++){
-    const run=createRun(seed)
+    const run=createRun(seed,'knight','default',rule)
     start(run)
-    while(run.phase==='battle'&&run.time<180){
+    let guard=0
+    while((run.phase==='battle'||run.phase==='event')&&run.time<180&&guard++<200000){
       step(run)
+      if(run.phase==='event'){assert(eventSkip(run))}
       if(run.choices.length){
         let pick=0,best=st.score(run.choices[0])
         for(let i=1;i<run.choices.length;i++){const s=st.score(run.choices[i]);if(s>best){best=s;pick=i}}

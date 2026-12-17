@@ -1,7 +1,7 @@
 import { motions } from '../contracts/visual'
 import { affixes, classes, events, rooms } from '../content/dungeon'
 import { outfits } from '../content/landscapes'
-import { cooldown, createRun, mod, setAffix, skillsFor, unit, upgrades } from './run'
+import { cooldown, createRun, derivedStats, ruleOf, setAffix, skillsFor, unit, upgrades } from './run'
 import type { Point, Run } from './types'
 
 function check(ok: unknown, field: string): asserts ok {
@@ -28,13 +28,15 @@ export function restore(json: string): Run {
   if (r.event === undefined) r.event = null
   if (r.outfit === undefined) r.outfit = 'default'
   if (r.rewarded === undefined) r.rewarded = false
+  if (r.rule === undefined) r.rule = 'normal'
+  check(r.rule === 'normal' || r.rule === 'hard', '规则')
   check(r.affix === null || (typeof r.affix === 'string' && affixes.some(a => a.id === r.affix)), '词条')
   check(typeof r.outfit === 'string' && Object.hasOwn(outfits, r.outfit), '外观')
   check(integer(r.seed, 0xffffffff) && integer(r.rng, 0xffffffff), '种子')
   check(typeof r.classId === 'string' && classes.some(c => c.id === r.classId), '职业')
   check(integer(r.room, rooms.length - 1), '区域')
   const bar = skillsFor(r.classId)
-  const initial = createRun(r.seed, r.classId, r.outfit)
+  const initial = createRun(r.seed, r.classId, r.outfit, ruleOf(r.rule).id)
   check(['ready', 'battle', 'choice', 'event', 'won', 'lost'].includes(r.phase), '阶段')
   check(r.event === null || (typeof r.event === 'string' && events.some(e => e.id === r.event)), '事件')
   if (r.phase !== 'event') check(r.event === null, '事件')
@@ -53,9 +55,9 @@ export function restore(json: string): Run {
     const spec = unit(r, id)
     check(a && a.id === id && a.name === spec.name && a.model === spec.model, '单位身份')
     check(point(a) && point(a.aim) && scalar(a.facing, Math.PI, -Math.PI), '坐标')
-    check(a.maxHp === spec.hp + (id ? 0 : mod(r, 'maxHp')) && integer(a.hp, a.maxHp) && integer(a.shield), '生命')
-    check(a.atk === spec.atk + (id ? 0 : mod(r, 'atk')) && a.def === spec.def + (id ? 0 : mod(r, 'def')) &&
-      a.crit === spec.crit + (id ? 0 : mod(r, 'crit')), '属性')
+    const stats = derivedStats(r, id)
+    check(a.maxHp === stats.maxHp && integer(a.hp, a.maxHp) && integer(a.shield), '生命')
+    check(a.atk === stats.atk && a.def === stats.def && a.crit === stats.crit, '属性')
     check(motions.includes(a.motion) && (a.motion === 'death') === (a.hp === 0), '动作')
     check(integer(a.turns) && integer(a.target, r.actors.length - 1) && scalar(a.chill) && scalar(a.cooldown), '行动')
     check(scalar(a.duration, 60, 0.001) && scalar(a.progress, 1), '动作计时')
