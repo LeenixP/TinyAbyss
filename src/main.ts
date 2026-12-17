@@ -1,6 +1,7 @@
 import { start, choose, step, DT, useSkill, createRun, restore, skills, validate } from './game'
 import { World } from './engine/world'
 import { fit, mount, style } from './ui/hud'
+import { studio } from './ui/studio'
 import { loadSession, download, persist, freshSeed } from './session'
 
 const root=document.getElementById('game')!
@@ -125,7 +126,8 @@ function game(){
   } else requestAnimationFrame(loop)
 }
 try {
-  game()
+  if(params.has('studio'))studio(root)
+  else game()
   document.body.dataset.ready='true'
 } catch(error) {
   console.error(error)

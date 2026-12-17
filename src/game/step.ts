@@ -94,9 +94,16 @@ function tick(run: Run, a: Actor, out: GameEvent[]) {
   if (target?.hp) act(run, a, target, out, dt)
 }
 
-/** 怪群软分离。推力只作用在怪物之间，玩家不被挤离已锁定位置。 */
+/** 让近战怪沿圆周散开。只旋转相对位置，不让分离推力把已经就位的怪推出攻击范围。 */
 function separate(actors: Actor[]) {
   const clamp = (v: number) => Math.max(-3.8, Math.min(3.8, v))
+  const hero=actors[0]
+  function orbit(actor:Actor,angle:number) {
+    const x=actor.x-hero.x,z=actor.z-hero.z
+    actor.x=clamp(hero.x+x*Math.cos(angle)-z*Math.sin(angle))
+    actor.z=clamp(hero.z+x*Math.sin(angle)+z*Math.cos(angle))
+    if(actor.action&&actor.action!=='slam') actor.facing=Math.atan2(hero.x-actor.x,hero.z-actor.z)
+  }
   for (let i = 1; i < actors.length; i++) {
     const a = actors[i]
     if (!a.hp) continue
@@ -104,14 +111,11 @@ function separate(actors: Actor[]) {
       const b = actors[j]
       if (!b.hp) continue
       const d = distance(a, b)
-      if (d >= 1.55) continue
-      const k = (1.55 - d) * 0.25
-      const dx = d ? (a.x - b.x) / d * k : k
-      const dz = d ? (a.z - b.z) / d * k : 0
-      a.x = clamp(a.x + dx)
-      a.z = clamp(a.z + dz)
-      b.x = clamp(b.x - dx)
-      b.z = clamp(b.z - dz)
+      if (d >= 1.98) continue
+      const side=(a.x-hero.x)*(b.z-hero.z)-(b.x-hero.x)*(a.z-hero.z)
+      const angle=Math.min(.021,(1.98-d)*.1)*(side<0?-1:1)
+      orbit(a,-angle)
+      orbit(b,angle)
     }
   }
 }

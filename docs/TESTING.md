@@ -1,0 +1,25 @@
+# 运行、测试与交付
+
+本机验证环境为 Windows、Node.js 24.15.0、npm 11.13.0、Google Chrome 159.0.8154.59。Playwright Core 使用本机 Chrome，不下载 Chromium。工程命令在仓库根目录执行。
+
+| 命令 | 工作 |
+|---|---|
+| npm ci | 按锁文件准备本地开发依赖 |
+| npm run dev | 监听源码并重建 HTML。用 Chrome 刷新文件，无开发服务器 |
+| npm run check | TypeScript 严格检查 |
+| npm run validate | 内容、主题、图标、装束、几何和动作矩阵采样 |
+| npm test | 纯模拟回归，包括存档、连锁、命中、抽取、胜败与无效内容 |
+| npm run examples | 在单独进程注册试验内容并跑战斗 |
+| npm run balance | 种子 1–120 自动技能，每次选首项，输出通关与分房死亡数。可追加 `-- 500` 扩样 |
+| npm run studio | 重建并在 Windows 常见 Chrome 安装路径启动素材工坊，同时打印本地 URL |
+| npm run build | 写出可单独分发的 dist/index.html |
+| npm run test:offline | 重建，真实 Chrome 离线核对普通入口、存档与完整固定路线 |
+| npm run test:visual | 重建，在隔离模式核对布局与路线，覆盖 screenshots 下的同名基准图 |
+
+## 复现
+
+- 在 Chrome 地址栏给本地 HTML 加 `?seed=2`，默认自动技能，每次选最左，预期通关。用 `?seed=6` 同样操作预期在首领战失败。种子模式不覆盖常规存档。只有同种子、同模拟帧输入才保证相同结果。
+- `?seed=2&capture` 关闭实时时钟。点开始后，在开发者工具执行 `preview.advance(24)` 查看雷击，再推进 50 帧可见斩击。用 `preview.read()` 读取状态副本，`preview.info()` 看上一帧绘制量。推进到三选一会停住，需点选后再继续。锻王房第 86 帧为预警，第 124 帧为冲击。仅 capture 模式提供此接口。
+- 图形基准在 [screenshots](../screenshots/)。脚本检查浏览器异常、网络请求、WebGL2、绘制量、视口越界和文档滚动，截图由人复看，未做逐像素断言。雷击帧的 300 次绘制与 10 万三角面是回归报警线，不代表实测帧率。
+- 常规测试在隔离浏览器上下文打开无查询参数的 file URL，断网，未关闭 Web 安全限制。走手动施法、暂停、倍速、低占用、导出、刷新、拒绝错误文件、导入和恢复。然后跑固定种子完整路线和工坊各特效。
+- 发布前人工检查一次双击入口、暂停后关闭再开、英雄和首领攻击是否穿插、浏览器缩放和较慢电脑表现。工作区里的 HTML 被 Git 忽略，交付源码时须重新构建。

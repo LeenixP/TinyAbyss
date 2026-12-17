@@ -1,0 +1,39 @@
+import { validate, rooms, monsters, classes, skills, upgrades } from '../src/game'
+import { themes } from '../src/engine/scene/themes'
+import { layouts, costumes } from '../src/content/landscapes'
+import { createActor } from '../src/engine/actors'
+import { motions, models, icons, effects } from '../src/contracts/visual'
+import { art } from '../src/ui/art'
+import { Mesh } from 'three'
+import assert from 'node:assert/strict'
+
+validate()
+for (const r of rooms) {
+  const layout=layouts[r.id]
+  assert(layout && Object.hasOwn(themes,layout.theme),r.id+' 缺少场景或主题')
+  assert(Math.abs(layout.gate)<=1,r.id+' 门洞越界')
+  const points=[...layout.garden,...layout.barrels,...(layout.cache?[layout.cache]:[])]
+  assert(points.every(pair=>pair.every(n=>Number.isFinite(n)&&Math.abs(n)<=5)),r.id+' 景物超出平台')
+  assert(!layout.intro||layout.intro.length===r.spawns.length+1&&layout.intro.every(p=>p.every(Number.isFinite)),r.id+' 亮相姿势不匹配')
+}
+const units=[...monsters,...classes]
+for(const id of Object.keys(costumes))assert(units.some(u=>u.id===id),'无效装束 '+id)
+for(const id of icons)assert(art(id).includes('<svg'),id+' 缺图标')
+for(const {model,id} of units) {
+  const rig=createActor(model,costumes[id])
+  let meshes=0
+  rig.root.traverse(node=>{
+    if(node instanceof Mesh){
+      meshes++
+      for(const a of Object.values(node.geometry.attributes) as {array:Float32Array}[])assert(a.array.every(Number.isFinite),id+' 顶点非法')
+    }
+  })
+  assert(meshes>0 && rig.height>0,id+' 空模型')
+  for(const motion of motions)for(const phase of [0,.25,.45,.72,1]){
+    rig.pose(motion,phase,phase*1.6)
+    rig.root.updateMatrixWorld()
+    rig.root.traverse(node=>assert(node.matrixWorld.elements.every(Number.isFinite),id+' '+motion+' 关节非法'))
+  }
+  rig.dispose()
+}
+console.log(`内容与模型采样通过 · ${rooms.length} 房间 / ${skills.length} 技能 / ${Object.keys(upgrades).length} 强化 / ${models.length} 模型 / ${motions.length} 动作 / ${effects.length} 特效声明`)

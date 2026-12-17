@@ -6,7 +6,7 @@ export const knight: Unit = {
 }
 
 const bones: Unit = {
-  id: 'bones', model: 'skeleton', name: '朽骨剑士', hp: 105, atk: 13, def: 1, crit: 0,
+  id: 'bones', model: 'skeleton', name: '朽骨剑士', hp: 105, atk: 12, def: 1, crit: 0,
   speed: 1.03, reach: 1.6, recovery: 1, swing: 0.87, fx: 'slash'
 }
 
@@ -14,9 +14,9 @@ export const classes: Unit[] = [knight]
 
 export const monsters: Unit[] = [
   bones,
-  { ...bones, id: 'veteran', name: '守誓剑士', hp: 152, atk: 16, def: 2 },
+  { ...bones, id: 'veteran', name: '守誓剑士', hp: 152, atk: 14, def: 2 },
   {
-    id: 'gel', model: 'slime', name: '碧凝胶', hp: 80, atk: 11, def: 0, crit: 0,
+    id: 'gel', model: 'slime', name: '碧凝胶', hp: 80, atk: 10, def: 0, crit: 0,
     speed: 0.86, reach: 1.45, recovery: 1.45, swing: 0.9, fx: 'shock'
   },
   {

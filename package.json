@@ -8,7 +8,12 @@
     "check": "tsc --noEmit",
     "build": "node tools/build.mjs",
     "test": "tsx --test tests/*.test.ts",
-    "test:offline": "node tools/browser.mjs"
+    "validate": "tsx tools/validate.ts",
+    "studio": "npm run build && node tools/studio.mjs",
+    "examples": "tsx examples/recipes.ts",
+    "balance": "tsx tools/balance.ts",
+    "test:offline": "npm run build && node tools/browser.mjs",
+    "test:visual": "npm run build && node tools/browser.mjs --visual"
   },
   "dependencies": { "three": "0.180.0" },
   "devDependencies": {

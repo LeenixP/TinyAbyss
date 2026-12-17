@@ -44,7 +44,7 @@ test('通关、转阶段、击杀奖励与战败结算', () => {
   assert.equal(run.bossPhase, 2)
   assert.ok(events.some(e => e.type === 'fx' && e.fx === 'warning'))
   assert.ok(events.some(e => e.type === 'text' && e.text === '熔心暴怒'))
-  assert.equal(play(4).run.phase, 'lost')
+  assert.equal(play(6).run.phase, 'lost')
   assert.deepEqual(step(run), [])
 })
 

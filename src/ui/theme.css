@@ -106,3 +106,9 @@ small{display:block;font:12px/1.5 "Microsoft YaHei",sans-serif;color:#cfbc99}
 .toast{position:absolute;top:112px;left:50%;transform:translateX(-50%);width:max-content;max-width:410px;background:#121d23ee;border:1px solid #9a895e;padding:6px 13px;border-radius:20px;color:var(--pale);opacity:0;pointer-events:none;transition:opacity var(--fast);box-shadow:0 4px 12px #0004}
 .toast.visible{opacity:1}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.studio header,.studio footer{justify-content:space-between;gap:3px}
+.studio header b{color:#ffe0a9;font-size:15px}
+.studio select,.studio button{color:var(--pale);border-radius:4px;background:#15242d;border:1px solid var(--trim);padding:4px;font:inherit}
+.studio footer{height:86px;flex-direction:column;justify-content:center;gap:6px}
+.studio footer input{vertical-align:middle;accent-color:var(--brass)}
+.studio footer span{display:inline-block;width:32px}

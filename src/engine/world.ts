@@ -85,6 +85,14 @@ export class World {
   }
   draw(run:Run){
     if(run.actors!==this.current)this.reset(run)
+    // 入场后缓慢推近，容纳侧翼。只依赖模拟坐标和时钟，读档或跳帧也能复现构图。
+    const camera=this.stage.camera,hero=run.actors[0]
+    const focus=(1-Math.cos(Math.PI*Math.min(run.roomTime/1.55,1)))*.5
+    camera.zoom=1+.22*focus
+    camera.position.set(9+hero.x*.48*focus,12.8,15.75+hero.z*.48*focus)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    const anchors:{x:number;y:number}[]=[]
     for(const a of run.actors){
       const {unit,bar,foot,circle}=this.views[a.id],dead=a.hp===0
       unit.root.visible=foot.visible=!dead||a.progress<1
@@ -106,6 +114,8 @@ export class World {
       bar.hidden=dead||a.model==='boss'
       if(!bar.hidden){
         const p=this.stage.project(unit.root.position.x,unit.height+.31,unit.root.position.z)
+        while(anchors.some(q=>Math.abs(q.x-p.x)<40&&Math.abs(q.y-p.y)<9))p.y-=9
+        anchors.push(p)
         bar.style.transform='translate('+Math.round(p.x)+'px,'+Math.round(p.y)+'px) translate(-50%,-50%)'
         bar.style.setProperty('--hp',a.hp/a.maxHp*100+'%')
         bar.classList.toggle('frozen',a.chill>0)

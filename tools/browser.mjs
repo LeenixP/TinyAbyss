@@ -1,21 +1,162 @@
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
+import { mkdir, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const browser = await chromium.launch({channel:'chrome', headless:true,
-  ignoreDefaultArgs: ['--enable-unsafe-swiftshader', '--allow-file-access-from-files','--disable-web-security']})
-try {
-  const page = await browser.newPage({viewport:{width:480,height:540}, offline:true})
-  const errors = []
-  page.on('pageerror', e => errors.push(String(e)))
-  page.on('console', msg=> { if(msg.type()==='error') errors.push(msg.text()) })
-  page.on('request', r => { if (!r.url().startsWith('file:')) errors.push(r.url()) })
-  await page.goto(pathToFileURL('dist/index.html').href)
-  assert.deepEqual(errors, [])
+const visual=process.argv.includes('--visual')
+const url=pathToFileURL('dist/index.html').href
+const browser=await chromium.launch({channel:'chrome',headless:true,
+  ignoreDefaultArgs:['--enable-unsafe-swiftshader','--allow-file-access-from-files','--disable-web-security']})
+const page=await browser.newPage({offline:true,acceptDownloads:true,viewport:{width:480,height:540}})
+page.setDefaultTimeout(8000)
+const errors=[]
+page.on('pageerror',err=>errors.push(err.message))
+page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
+page.on('request',r=>{if(!r.url().startsWith(url))errors.push('外部请求 '+r.url().slice(0,100))})
+const node=id=>page.locator('[data-action="'+id+'"]').first()
+const click=id=>node(id).click()
+const visit=async query=>{
+  await page.goto(url+query)
+  assert.deepEqual(errors,[])
   await page.waitForSelector('body[data-ready] canvas')
-  await page.evaluate(()=>localStorage.setItem('probe','ok'))
+  assert(await page.evaluate(()=>!!document.querySelector('canvas').getContext('webgl2')))
+}
+const step=n=>page.evaluate(n=>{preview.advance(n);return preview.read()},n)
+async function inspect(name){
+  await page.mouse.move(1,1)
+  await page.waitForTimeout(220)
+  const layout=await page.evaluate(()=>{
+    const failures=[]
+    for(const el of document.querySelectorAll('main,canvas,header,footer,button,.panel,.meter,.studio select')){
+      const r=el.getBoundingClientRect()
+      if(!r.width||!r.height)continue
+      if(r.left<-.5||r.top<-.5||r.right>innerWidth+.5||r.bottom>innerHeight+.5)failures.push(el.className||el.tagName)
+    }
+    if(scrollX||scrollY)failures.push('文档滚动')
+    return failures
+  })
+  assert.deepEqual(layout,[],name+' 超出视口 '+layout.join(','))
+  if(visual)await page.screenshot({path:'screenshots/'+name+'.png',animations:'disabled'})
+  assert.deepEqual(errors,[])
+}
+async function realClock(){
+  await visit('')
+  await click('auto')
+  await click('start')
+  await page.keyboard.press('2')
+  await page.waitForFunction(()=>document.querySelector('[data-action=skill-1] b').textContent)
+  await page.keyboard.press('Space')
+  await click('speed')
+  const progress=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tiny-abyss.v1')).run)
+  const before=await progress()
+  assert(before.time>0&&!before.auto)
+  await page.waitForTimeout(320)
+  await click('settings')
+  await click('quality')
+  assert.deepEqual(await progress(),before)
+  assert.equal(await page.locator('canvas').getAttribute('width'),'480')
+  const [download]=await Promise.all([page.waitForEvent('download'),click('export')])
+  const json=await readFile(await download.path(),'utf8')
+  assert.deepEqual(JSON.parse(json),before)
   await page.reload()
-  assert.equal(await page.evaluate(()=>localStorage.getItem('probe')), 'ok')
-  assert.deepEqual(errors, [])
-  console.log('Chrome',browser.version(),'· file:// · 离线 WebGL2 与刷新存储通过')
-} finally { await browser.close() }
+  await node('start').waitFor()
+  assert.equal(await node('start').innerText(),'继续冒险')
+  assert.equal(await node('speed').innerText(),'2×')
+  assert.deepEqual(await progress(),before)
+  await click('pause')
+  await page.waitForTimeout(420)
+  await click('settings')
+  assert((await progress()).time>before.time)
+  const upload=async data=>{
+    const [chooser]=await Promise.all([page.waitForEvent('filechooser'),click('import')])
+    await chooser.setFiles({name:'tiny.json',mimeType:'application/json',buffer:Buffer.from(data)})
+  }
+  await upload('{"version":999}')
+  await page.getByText(/无效存档/).waitFor()
+  assert.equal(await node('accept').count(),0)
+  await upload(json)
+  await click('accept')
+  assert.deepEqual(await progress(),before)
+  await click('pack')
+  await page.locator('.item').first().waitFor()
+  await page.keyboard.press('Escape')
+  console.log('正常入口 · 实时时钟、手动施法、暂停、倍速、低占用、刷新、导出和导入通过')
+}
+
+async function route(){
+  await visit('?capture&seed=2')
+  await inspect('01-crypt')
+  await page.setViewportSize({width:320,height:360})
+  await inspect('02-small')
+  await page.setViewportSize({width:960,height:1080})
+  await inspect('03-diorama')
+  await page.setViewportSize({width:480,height:540})
+  await click('start')
+  const chain=await step(24)
+  assert(chain.actors.filter(a=>a.hp<a.maxHp).length===3)
+  await inspect('04-lightning')
+  const budget=await page.evaluate(()=>preview.info())
+  assert(budget.triangles>5000&&budget.triangles<100000&&budget.calls<300)
+  await click('pause')
+  assert.deepEqual(await step(120),chain)
+  await click('pause')
+  await step(50)
+  await inspect('04-slash')
+  for(let i=0;i<3;i++){
+    const pick=await step(3600)
+    assert.equal(pick.phase,'choice')
+    assert.equal(pick.choices.length,3)
+    if(!i)await inspect('05-choice')
+    await click('pick-0')
+    if(i===1)await inspect('06-vault')
+  }
+  await inspect('07-forge')
+  const warning=await step(86)
+  assert.equal(warning.actors[1].action,'slam')
+  await inspect('08-warning')
+  await step(38)
+  await inspect('09-impact')
+  const won=await step(3600)
+  assert.equal(won.phase,'won')
+  assert.equal(won.bossPhase,2)
+  await inspect('10-victory')
+  await click('same')
+  const retry=await step(1)
+  assert.equal(retry.seed,2);assert.equal(retry.room,0);assert.equal(retry.phase,'battle')
+  await visit('?capture&seed=6')
+  await click('start')
+  for(let i=0;i<3;i++){assert.equal((await step(3600)).phase,'choice');await click('pick-0')}
+  assert.equal((await step(3600)).phase,'lost')
+  await inspect('11-defeat')
+  await click('fresh')
+  assert.equal((await step(1)).phase,'battle')
+  console.log('固定种子 · 2 通关、6 战败、重开及三档视口通过 · 雷击帧 '+budget.calls+' 次绘制 / '+budget.triangles+' 三角面')
+}
+async function workshop(){
+  await visit('?studio')
+  await page.locator('#hold').click()
+  await page.getByLabel('装束').selectOption('星辉祭司')
+  await page.getByLabel('场景').selectOption('oath')
+  await page.getByLabel('动作').selectOption('cast')
+  await page.getByLabel('转向').fill('65')
+  await page.getByLabel('进度').fill('450')
+  await inspect('12-studio')
+  const select=page.getByLabel('特效')
+  for(const id of await select.locator('option').allTextContents()){
+    await select.selectOption(id)
+    await page.locator('#emit').click()
+  }
+  await page.waitForTimeout(350)
+  assert.deepEqual(errors,[])
+}
+try{
+  if(visual)await mkdir('screenshots',{recursive:true})
+  if(!visual)await realClock()
+  await route()
+  await workshop()
+  console.log('Chrome '+browser.version()+' · file:// 断网 · 工坊全特效无异常'+(visual?' · 已写入 screenshots/':''))
+} catch(error){
+  if(errors.length)console.error(errors)
+  console.error('失败位置',page.url(),(await page.locator('body').innerText()).slice(0,260))
+  throw error
+} finally {await browser.close()}

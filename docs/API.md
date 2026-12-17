@@ -1,0 +1,33 @@
+# 公共接口速查
+
+以 [game/index.ts](../src/game/index.ts)、[game/types.ts](../src/game/types.ts) 和 [visual.ts](../src/contracts/visual.ts) 为准。所有动作时间以秒计。调用者持有可变 Run，渲染只读。
+
+```ts
+import { createRun, start, step, useSkill, choose, save, restore } from './src/game'
+const run = createRun(2)
+run.auto = false
+start(run)
+useSkill(run, 1)
+for (let i = 0; i < 24; i++) step(run)
+const resumed = restore(save(run))
+if (resumed.phase === 'choice') choose(resumed, 0)
+```
+
+| 调用 | 约定 |
+|---|---|
+| createRun(seed, classId?) / start(run) | 种子转为 uint32，默认 knight。ready 进入 battle。 |
+| step(run) | 前进 DT，返回有顺序的 GameEvent[]，非战斗阶段返回空数组。先处理本帧事件再绘制。 |
+| canUse / useSkill(run, index) | 检测或预定，返回布尔值。索引从 0 开始，可先移动到作用距离。cooldown(run, index) 返回总冷却。 |
+| choose(run, index) | 只在 choice 有效。读 choices 中的 ID，叠加一次再换房。won / lost 需建立新局。 |
+| save(run) / restore(json) | JSON 字符串和 Run 互转。恢复失败抛异常。导入上限 256 KiB。 |
+| validate(custom?) | 覆盖单类表试验配置，非法时抛异常。不会在运行中动态注册。 |
+
+## 表现与工具
+
+- `createActor(model, options)` 返回 root、height、pose、sockets 和 dispose。[部件协议](ACTORS.md) 含装配示例。
+- `World.update(run, dt, events)` 推进效果，`World.draw(run)` 同步角色、相机、血条和渲染。`GameEvent` 的 fx 载荷为 fx、from、to、radius、duration，点仅含 x 和 z。text 载荷包含 actor、at、text 和 kind。
+- `Effects.emit(cue, low)` 创建一次性表现，`advance(dt)` 到期释放。切房调用 clear。新特效依照 [美术规范](ART_GUIDE.md) 添加。
+- `makeRoom(layout, seed)` 生成 root、sky、animate、dispose。布局坐标和主题表位于 [landscapes.ts](../src/content/landscapes.ts) 与 [themes.ts](../src/engine/scene/themes.ts)。
+- `button(action, content, title?, cls?)` 绑定 data-action，hud.ts 委派给 main 的 action。动态结构只接收项目内可信文本，外部文本使用 textContent。图标用 `icon(id)`。
+
+可执行的独立内容试装见 [recipes.ts](../examples/recipes.ts)。
