@@ -5,7 +5,7 @@ import type { Actor, Rule, RuleId, Run, Skill, Unit, Upgrade } from './types'
 export const DT = 1 / 60
 export const rules: Record<RuleId, Rule> = {
   normal: { id: 'normal', name: '标准', description: '默认规则：敌人与换房恢复保持基础数值。', enemyHp: 1, enemyAtk: 1, roomHeal: 30 },
-  hard: { id: 'hard', name: '困难', description: '敌人生命 +15%、攻击 +10%，换房仅恢复 20 生命。', enemyHp: 1.15, enemyAtk: 1.1, roomHeal: 20 }
+  hard: { id: 'hard', name: '困难', description: '敌人生命 +5%、攻击 +5%，换房仅恢复 25 生命。', enemyHp: 1.05, enemyAtk: 1.05, roomHeal: 25 }
 }
 
 export function ruleOf(id: RuleId): Rule {
@@ -141,7 +141,7 @@ export function canUse(run: Run, index: number) {
   const effect = skillsFor(run.classId)[index]?.effect
   if (run.phase !== 'battle' || run.clearedAt !== null || !effect || run.cooldowns[index] > 0) return false
   const hero = run.actors[0]
-  if (effect.type === 'guard') return hero.shield < effect.amount * 2
+  if (effect.type === 'guard') return hero.shield < effect.amount * 2 * (1 + mod(run, 'ward'))
   if (effect.type === 'heal') return hero.hp < hero.maxHp
   return true
 }

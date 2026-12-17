@@ -163,7 +163,7 @@ export interface Upgrade {
   description: string
   icon: IconId
   kind: '装备' | '遗物' | '技艺'
-  mods: Partial<Record<'atk' | 'def' | 'maxHp' | 'crit' | 'chain' | 'leech' | 'retaliate' | 'haste' | 'freeze' | 'execute', number>>
+  mods: Partial<Record<'atk' | 'def' | 'maxHp' | 'crit' | 'chain' | 'leech' | 'retaliate' | 'haste' | 'freeze' | 'execute' | 'ward', number>>
 }
 
 export type Mods = Upgrade['mods']

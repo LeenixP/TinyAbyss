@@ -51,7 +51,7 @@ test('通关、转阶段、击杀奖励与战败结算', () => {
   assert.equal(run.bossPhase, 2)
   assert.ok(events.some(e => e.type === 'fx' && e.fx === 'warning'))
   assert.ok(events.some(e => e.type === 'text' && e.text === '熔心暴怒'))
-  assert.equal(play(6).run.phase, 'lost')
+  assert.equal(play(1).run.phase, 'lost')
   assert.deepEqual(step(run), [])
 })
 
@@ -160,15 +160,15 @@ test('星辉祭司自动与手动都能跑完一轮，职业装束与栏位一�
 test('ITEM-01 吸血武器与冷却遗物：可被抽到、无重复领取、极限冷却合法、治疗不溢出', () => {
   const bloodedge = rewards.find(r => r.id === 'bloodedge')!
   const hourglass = rewards.find(r => r.id === 'hourglass')!
-  assert.ok(bloodedge && bloodedge.kind === '装备' && bloodedge.mods.leech === 0.1 && bloodedge.mods.atk === 3)
-  assert.ok(hourglass && hourglass.kind === '遗物' && hourglass.mods.haste === 0.15)
+  assert.ok(bloodedge && bloodedge.kind === '装备' && bloodedge.mods.leech === 0.04 && bloodedge.mods.atk === 3)
+  assert.ok(hourglass && hourglass.kind === '遗物' && hourglass.mods.haste === 0.2)
 
   // 极限冷却：获得全部两枚冷却遗物后仍有正冷却。
   const cdRun = createRun(2)
   cdRun.upgrades = ['prism', 'hourglass']
   for (let i = 0; i < 4; i++) {
     assert.ok(cooldown(cdRun, i) > 0)
-    assert.ok(Math.abs(cooldown(cdRun, i) - skillsFor('knight')[i].cooldown * 0.6) < 1e-9)
+    assert.ok(Math.abs(cooldown(cdRun, i) - skillsFor('knight')[i].cooldown * (1 - 0.28 - 0.2)) < 1e-9)
   }
 
   // 首个三选一可抽到两个新奖励；选走 hourglass 后不再重复出现在后续选项。
@@ -423,7 +423,7 @@ test('BOSS-02 冰晶守卫：锥形预警与结算边界内外各一例，前摇
 test('MODE-01 单档困难规则：规则 ID 与数值派生入口、默认档回归不变、困难档存取一致', () => {
   assert.deepEqual(Object.keys(rules).sort(), ['hard', 'normal'])
   assert.equal(ruleOf('normal').enemyHp, 1); assert.equal(ruleOf('normal').enemyAtk, 1); assert.equal(ruleOf('normal').roomHeal, 30)
-  assert.equal(ruleOf('hard').enemyHp, 1.15); assert.equal(ruleOf('hard').enemyAtk, 1.1); assert.equal(ruleOf('hard').roomHeal, 20)
+  assert.equal(ruleOf('hard').enemyHp, 1.05); assert.equal(ruleOf('hard').enemyAtk, 1.05); assert.equal(ruleOf('hard').roomHeal, 25)
   assert.throws(() => ruleOf('nightmare' as RuleId), /规则不存在/)
   assert.throws(() => createRun(2, 'knight', 'default', 'nightmare' as RuleId), /规则不存在/)
 
@@ -432,7 +432,7 @@ test('MODE-01 单档困难规则：规则 ID 与数值派生入口、默认档�
   for (let id = 1; id < normal.actors.length; id++) {
     const def = monsters.find(m => m.id === rooms[0].spawns[id - 1].monster)!
     assert.equal(normal.actors[id].maxHp, def.hp); assert.equal(normal.actors[id].atk, def.atk)
-    assert.equal(hard.actors[id].maxHp, Math.round(def.hp * 1.15)); assert.equal(hard.actors[id].atk, Math.round(def.atk * 1.1))
+    assert.equal(hard.actors[id].maxHp, Math.round(def.hp * 1.05)); assert.equal(hard.actors[id].atk, Math.round(def.atk * 1.05))
     assert.deepEqual(derivedStats(hard, id), { maxHp: hard.actors[id].maxHp, atk: hard.actors[id].atk, def: hard.actors[id].def, crit: hard.actors[id].crit })
   }
   assert.equal(hard.actors[0].maxHp, normal.actors[0].maxHp); assert.equal(hard.actors[0].atk, normal.actors[0].atk)
@@ -470,8 +470,8 @@ test('MODE-01 单档困难规则：规则 ID 与数值派生入口、默认档�
   assert.ok(normalNext && hardNext)
   assert.equal(normalNext!.room, 1); assert.equal(hardNext!.room, 1)
   assert.equal(normalNext!.actors[0].hp, 10 + 30)
-  assert.equal(hardNext!.actors[0].hp, 10 + 20)
-  assert.equal(hardNext!.actors[1].maxHp, Math.round(monsters.find(m => m.id === rooms[1].spawns[0].monster)!.hp * 1.15))
+  assert.equal(hardNext!.actors[0].hp, 10 + 25)
+  assert.equal(hardNext!.actors[1].maxHp, Math.round(monsters.find(m => m.id === rooms[1].spawns[0].monster)!.hp * 1.05))
 })
 
 test('MODE-02 无尽模式：四房循环、独立轮次、强化池耗尽与数值上限，10 轮无死循环或空选项', () => {

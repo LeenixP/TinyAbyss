@@ -152,7 +152,7 @@ async function route(){
   await click('same')
   const retry=await step(1)
   assert.equal(retry.seed,2);assert.equal(retry.room,0);assert.equal(retry.phase,'battle')
-  await visit('?capture&seed=6')
+  await visit('?capture&seed=1')
   await click('start')
   for(let i=0;i<3;i++){assert.equal((await reach(3600)).phase,'choice');await click('pick-0')}
   assert.equal((await reach(3600)).phase,'lost')
@@ -163,7 +163,7 @@ async function route(){
   assert.equal(fresh.classId,'knight')
   await click('start')
   assert.equal((await step(1)).phase,'battle')
-  console.log('固定种子 · 2 通关、6 战败、重开及三档视口通过 · 雷击帧 '+budget.calls+' 次绘制 / '+budget.triangles+' 三角面')
+  console.log('固定种子 · 2 通关、1 战败、重开及三档视口通过 · 雷击帧 '+budget.calls+' 次绘制 / '+budget.triangles+' 三角面')
 }
 async function classSelect(){
   await visit('?capture&seed=1')
@@ -369,7 +369,7 @@ async function ruleUI(){
   await p.locator('[data-action="start"]').first().click()
   await p.waitForTimeout(140)
   st=await run(); assert.equal(st.rule,'hard')
-  assert.equal(st.actors[1].maxHp,121); assert.equal(st.actors[1].atk,13)
+  assert.equal(st.actors[1].maxHp,Math.round(105*1.05)); assert.equal(st.actors[1].atk,Math.round(12*1.05))
   await p.reload(); await p.waitForSelector('body[data-ready] canvas')
   assert.equal((await run()).rule,'hard')
   await p.locator('[data-action="settings"]').click()

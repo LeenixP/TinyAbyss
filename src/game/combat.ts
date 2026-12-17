@@ -71,8 +71,8 @@ function wound(run: Run, out: GameEvent[], a: Actor, amount: number, critical = 
 function hit(run: Run, out: GameEvent[], source: Actor, target: Actor, power: number, sword = false) {
   const crit = source.crit > 0 && random(run) < source.crit
   if (source.id === 0) {
-    if (target.hp < target.maxHp * 0.4) power *= 1 + mod(run, 'execute')
-    if (sword && target.chill > 0 && mod(run, 'freeze')) power *= 1.6
+    if (target.hp < target.maxHp * 0.5) power *= 1 + mod(run, 'execute')
+    if (sword && target.chill > 0 && mod(run, 'freeze')) power *= 1.3
   }
   const damage = Math.max(1, Math.round(source.atk * power * (crit ? 2 : 1) - target.def))
   const absorbed = Math.min(target.shield, damage)
@@ -104,9 +104,10 @@ function chain(run: Run, out: GameEvent[], source: Actor, first: Actor, power: n
     }
     const alive = run.actors.slice(1).filter(a => a.hp && !seen.has(a))
     if (!alive.length) {
-      if (extra && to.hp && i < jumps + extra) {
+      // 雷鸣回响：没有新目标时，最后一道雷在原目标上再落两次。
+      for (let k = 0; k < extra && to.hp; k++) {
         fx(out, effect, source, to, 1.1, 0.68)
-        hit(run, out, source, to, power * 0.5)
+        hit(run, out, source, to, power)
       }
       break
     }
@@ -159,7 +160,8 @@ export function impact(run: Run, out: GameEvent[], a: Actor) {
   } else if (effect.type === 'heal') {
     heal(out, a, effect.amount)
   } else {
-    a.shield = Math.min(2 * effect.amount, a.shield + effect.amount)
+    const amount = Math.round(effect.amount * (1 + mod(run, 'ward')))
+    a.shield = Math.min(2 * amount, a.shield + amount)
   }
 }
 

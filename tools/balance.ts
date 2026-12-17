@@ -11,8 +11,8 @@ assert(Number.isInteger(count)&&count>=1&&count<=10000,'请提供 1 到 10000 �
 assert(Object.hasOwn(rules,rule),'未知规则 '+rule)
 console.log('规则 '+rules[rule].name+' · 种子 1–'+count+' · '+rules[rule].description)
 
-const attackWeights:Record<string,number>={atk:4,crit:60,execute:20,chain:6,leech:30,freeze:2,haste:3,def:1,maxHp:.2,retaliate:3}
-const survivalWeights:Record<string,number>={def:5,maxHp:.6,retaliate:20,leech:30,haste:3,atk:1,crit:5,execute:1,chain:1,freeze:1}
+const attackWeights:Record<string,number>={atk:4,crit:60,execute:20,chain:6,leech:30,freeze:2,haste:3,def:1,maxHp:.2,retaliate:3,ward:1}
+const survivalWeights:Record<string,number>={def:5,maxHp:.6,retaliate:20,ward:15,leech:30,haste:3,atk:1,crit:5,execute:1,chain:1,freeze:1}
 type Strategy={name:string;score:(id:string)=>number}
 const strategies:Strategy[]=[
   {name:'首项',score:()=>0},

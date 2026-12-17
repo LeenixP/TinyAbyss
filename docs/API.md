@@ -17,7 +17,7 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 |---|---|
 | createRun(seed, classId?, outfit?, rule?, endless?) / start(run) | 种子转为 uint32，默认 knight（可选 priest）、default 外观、normal 规则、标准模式（endless=false）。未知职业/外观/规则抛错。ready 进入 battle。 |
 | ENDLESS_LIMITS / boons / boonCaps | 无尽轮次成长（softCap 10：前 10 轮每轮敌人生命 +10%/攻击 +8%；之后每轮 +25%/+12%，cycleCap 40 封顶于 9.5×/5.4×）与余烬增益表（每项层数上限 4/4/4/3）。 |
-| rules / ruleOf(id) / derivedStats(run, id) | 规则表与数值派生入口。`normal`：敌人 1×/1×、换房恢复 30；`hard`：敌人生命 ×1.15（四舍五入）、攻击 ×1.1（四舍五入）、换房恢复 20。`derivedStats` 按 `Run.rule` 给出英雄（叠加强化/词条）或敌人的最终生命/攻击/防御/暴击，开局与存档校验共用。 |
+| rules / ruleOf(id) / derivedStats(run, id) | 规则表与数值派生入口。`normal`：敌人 1×/1×、换房恢复 30；`hard`：敌人生命 ×1.05（四舍五入）、攻击 ×1.05（四舍五入）、换房恢复 25。`derivedStats` 按 `Run.rule` 给出英雄（叠加强化/词条）或敌人的最终生命/攻击/防御/暴击，开局与存档校验共用。 |
 | skillsFor(classId) | 返回职业四槽技能数组，顺序同 HUD 的 1–4 与自动施放顺序。未知职业抛错。 |
 | evolutions | 技能进化表：`skill` + 两个 `requires` 强化 + `power`/`decay`。`combat.impact` 按集合判定，与取得顺序无关。 |
 | step(run) | 前进 DT，返回有顺序的 GameEvent[]，非战斗阶段返回空数组。先处理本帧事件再绘制。 |

@@ -2,7 +2,7 @@ import { effects, icons, models, motions } from '../contracts/visual'
 import { affixes, boonCaps, boons, classes, events, evolutions, monsters, rewards, rooms, skills } from './dungeon'
 
 const catalog = { classes, monsters, rewards, boons, rooms, skills, affixes, evolutions, events }
-const statKeys = ['atk', 'def', 'maxHp', 'crit', 'chain', 'leech', 'retaliate', 'haste', 'freeze', 'execute']
+const statKeys = ['atk', 'def', 'maxHp', 'crit', 'chain', 'leech', 'retaliate', 'haste', 'freeze', 'execute', 'ward']
 const whole = (v: number) => Number.isInteger(v) && v >= 0
 const positive = (v: number) => Number.isFinite(v) && v > 0
 

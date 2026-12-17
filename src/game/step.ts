@@ -85,7 +85,7 @@ function tick(run: Run, a: Actor, out: GameEvent[]) {
   const spec = unit(run, a.id)
   const boss = spec.boss
   // 蓄力与锥形前摇不受减速与转阶段影响，保证预警持续时间准确。
-  const dt = a.chill && a.action !== 'slam' && a.action !== 'cone' ? DT * 0.65 : DT
+  const dt = a.chill && a.action !== 'slam' && a.action !== 'cone' ? DT * 0.75 : DT
   a.chill = Math.max(0, a.chill - DT)
   a.cooldown = Math.max(0, a.cooldown - dt)
   if (a.action || a.motion === 'hit') {

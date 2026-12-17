@@ -7,7 +7,7 @@ export const knight: Unit = {
 }
 
 export const priest: Unit = {
-  id: 'priest', model: 'hero', name: '星辉祭司', hp: 125, atk: 14, def: 3, crit: 0.1,
+  id: 'priest', model: 'hero', name: '星辉祭司', hp: 128, atk: 14, def: 3, crit: 0.1,
   speed: 2.5, reach: 1.62, recovery: 0.32, swing: 0.6, fx: 'shot',
   skills: ['frostburst', 'starlight', 'aegis', 'benediction'], blurb: '星辉法术 · 近身霜爆与祷言'
 }
@@ -87,9 +87,9 @@ export const skills: Skill[] = [
   },
   frostburst,
   {
-    id: 'starlight', name: '星辉迸射', icon: 'bolt', description: '星辉弹射 2 次，每次造成 120% 攻击伤害并衰减 20%。',
+    id: 'starlight', name: '星辉迸射', icon: 'bolt', description: '星辉弹射 2 次，每次造成 130% 攻击伤害并衰减 20%。',
     cooldown: 4.8, motion: 'cast', duration: 0.6, range: 6.4, fx: 'bolt',
-    effect: { type: 'damage', power: 1.2, jumps: 2 }
+    effect: { type: 'damage', power: 1.3, jumps: 2 }
   },
   {
     id: 'aegis', name: '星幕', icon: 'guard', description: '获得 24 点星辉护盾，最多累积 48 点，换房消散。',
@@ -106,15 +106,15 @@ export const skills: Skill[] = [
 export const rewards: Upgrade[] = [
   { id: 'blade', name: '烬铁长剑', kind: '装备', icon: 'sword', description: '攻击 +4，斩击和雷电同步提升。', mods: { atk: 4 } },
   { id: 'plate', name: '磐石重盾', kind: '装备', icon: 'shield', description: '防御 +2，生命上限与当前生命 +20。', mods: { def: 2, maxHp: 20 } },
-  { id: 'ruby', name: '焚心戒', kind: '遗物', icon: 'ring', description: '对生命低于 40% 的敌人造成额外 60% 伤害。', mods: { execute: 0.6 } },
-  { id: 'amber', name: '琥珀吊坠', kind: '遗物', icon: 'amulet', description: '护盾吸收伤害时，向攻击者反弹等量伤害。', mods: { retaliate: 1 } },
-  { id: 'bloodedge', name: '啜血长刃', kind: '装备', icon: 'sword', description: '攻击 +3，造成的伤害 10% 转化为生命。', mods: { atk: 3, leech: 0.1 } },
-  { id: 'echo', name: '雷鸣回响', kind: '技艺', icon: 'bolt', description: '雷电额外弹射 2 次。没有新目标时，追加一次半伤雷击。', mods: { chain: 2 } },
-  { id: 'ice', name: '寒霜刻印', kind: '技艺', icon: 'frost', description: '雷电使行动减缓 35%，持续 4 秒。对寒霜目标的剑伤 +60%。', mods: { freeze: 4 } },
-  { id: 'hourglass', name: '刹那沙漏', kind: '遗物', icon: 'gem', description: '所有技能冷却时间缩短 15%。', mods: { haste: 0.15 } },
-  { id: 'blood', name: '汲血石', kind: '遗物', icon: 'heart', description: '剑击和雷电伤害的 14% 转化为生命。', mods: { leech: 0.14 } },
+  { id: 'ruby', name: '焚心戒', kind: '遗物', icon: 'ring', description: '敌人生命低于一半时，伤害翻倍。', mods: { execute: 1 } },
+  { id: 'amber', name: '琥珀吊坠', kind: '遗物', icon: 'amulet', description: '护盾获取量 +50%。护盾吸收伤害时，向攻击者反弹 1.5 倍伤害。', mods: { retaliate: 1.5, ward: 0.5 } },
+  { id: 'bloodedge', name: '啜血长刃', kind: '装备', icon: 'sword', description: '攻击 +3，造成的伤害 4% 转化为生命。', mods: { atk: 3, leech: 0.04 } },
+  { id: 'echo', name: '雷鸣回响', kind: '技艺', icon: 'bolt', description: '雷电额外弹射 2 次。没有新目标时，追加两次等伤雷击。', mods: { chain: 2 } },
+  { id: 'ice', name: '寒霜刻印', kind: '技艺', icon: 'frost', description: '雷电使行动减缓 25%，持续 4 秒。对寒霜目标的剑伤 +30%。', mods: { freeze: 4 } },
+  { id: 'hourglass', name: '刹那沙漏', kind: '遗物', icon: 'gem', description: '所有技能冷却时间缩短 20%。', mods: { haste: 0.2 } },
+  { id: 'blood', name: '汲血石', kind: '遗物', icon: 'heart', description: '剑击和雷电伤害的 7% 转化为生命。', mods: { leech: 0.07 } },
   { id: 'spark', name: '赤焰之心', kind: '技艺', icon: 'flame', description: '暴击率 +28 个百分点，暴击造成双倍伤害。', mods: { crit: 0.28 } },
-  { id: 'prism', name: '回流晶石', kind: '遗物', icon: 'gem', description: '所有技能冷却时间缩短 25%。', mods: { haste: 0.25 } }
+  { id: 'prism', name: '回流晶石', kind: '遗物', icon: 'gem', description: '所有技能冷却时间缩短 28%。', mods: { haste: 0.28 } }
 ]
 
 /** 单个随机泉水事件：花金币回血，用于关间持久事件阶段。 */
@@ -127,7 +127,7 @@ export const boons: Upgrade[] = [
   { id: 'ember-edge', name: '余烬锋芒', kind: '技艺', icon: 'sword', description: '攻击 +2，可重复叠加（最多 4 层）。', mods: { atk: 2 } },
   { id: 'ember-ward', name: '余烬壁垒', kind: '技艺', icon: 'shield', description: '防御 +1，可重复叠加（最多 4 层）。', mods: { def: 1 } },
   { id: 'ember-vital', name: '余烬心火', kind: '遗物', icon: 'heart', description: '生命上限 +12，可重复叠加（最多 4 层）。', mods: { maxHp: 12 } },
-  { id: 'ember-siphon', name: '余烬汲能', kind: '遗物', icon: 'amulet', description: '吸血 +5%，可重复叠加（最多 3 层）。', mods: { leech: 0.05 } }
+  { id: 'ember-siphon', name: '余烬汲能', kind: '遗物', icon: 'amulet', description: '吸血 +3%，可重复叠加（最多 3 层）。', mods: { leech: 0.03 } }
 ]
 export const boonCaps: Record<string, number> = { 'ember-edge': 4, 'ember-ward': 4, 'ember-vital': 4, 'ember-siphon': 3 }
 
@@ -136,7 +136,7 @@ export const affixes: Affix[] = [
   { id: 'edge', name: '锋刃铭文', description: '武器攻击 +2。', icon: 'sword', mods: { atk: 2 } },
   { id: 'keen', name: '锐眼铭文', description: '暴击率 +8 个百分点。', icon: 'ring', mods: { crit: 0.08 } },
   { id: 'ward', name: '守御铭文', description: '防御 +1，生命上限 +10。', icon: 'shield', mods: { def: 1, maxHp: 10 } },
-  { id: 'siphon', name: '汲能铭文', description: '造成的伤害 5% 转化为生命。', icon: 'heart', mods: { leech: 0.05 } },
+  { id: 'siphon', name: '汲能铭文', description: '造成的伤害 4% 转化为生命。', icon: 'heart', mods: { leech: 0.04 } },
   { id: 'tempo', name: '疾驰铭文', description: '所有技能冷却时间缩短 10%。', icon: 'gem', mods: { haste: 0.1 } }
 ]
 
