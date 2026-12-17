@@ -315,6 +315,8 @@ export function shopLeave(run: Run): boolean {
 export function choose(run: Run, index: number) {
   if (run.phase !== 'choice' || !Number.isInteger(index) || !run.choices[index]) return false
   run.upgrades.push(run.choices[index])
+  // 立即同步属性：商店阶段也会存档，属性不同步会让读档校验失败。
+  syncHero(run)
   advance(run)
   return true
 }

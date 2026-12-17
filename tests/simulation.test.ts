@@ -754,6 +754,12 @@ test('SHOP-01 关间商店：固定货架、限购、存档往返、买不起跳
   const dry = toChoice(2); dry.gold = 200; dry.upgrades = rewards.map(r => r.id); dry.choices = dry.choices.filter(id => !dry.upgrades.includes(id)).slice(0, 3)
   if (dry.choices.length === 3) { assert.equal(choose(dry, 0), true); assert.deepEqual(dry.shop!.map(o => o.kind), ['heal', 'affix']) }
 
+  // 选了带属性的强化：英雄属性立即同步，商店阶段的存档可以恢复。
+  const stat = toChoice(2); stat.gold = 200; stat.choices = ['blade', 'plate', 'spark']
+  assert.equal(choose(stat, 0), true); assert.equal(stat.phase, 'shop')
+  assert.equal(stat.actors[0].atk, 18); assert.equal(stat.actors[0].atk, derivedStats(stat, 0).atk)
+  assert.deepEqual(restore(save(stat)), stat)
+
   // 非法货架与旧档。
   const shop = toChoice(2); shop.gold = 200; assert.equal(choose(shop, 0), true)
   const forged = (mutate: (s: any) => void) => { const s = JSON.parse(save(shop)); mutate(s); assert.throws(() => restore(JSON.stringify(s)), /无效存档/) }

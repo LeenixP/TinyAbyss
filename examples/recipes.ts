@@ -27,7 +27,7 @@ monsters.push(guard)
 rooms.push(shrine)
 const shrinePlan=[rooms.length-1,1,2,3]
 layouts[shrine.id]=layout
-const { validate, createRun, start, step, choose, useSkill, skillsFor }=await import('../src/game')
+const { validate, createRun, start, step, choose, useSkill, skillsFor, shopLeave }=await import('../src/game')
 validate()
 
 // 装配并采样施法动作，法杖尖可作为投射物原点。工坊中选择“星辉祭司”查看同类装束。
@@ -50,9 +50,11 @@ for(let seed=1;seed<=48&&found.size<2;seed++){
   if(slot<0)continue
   const id=run.choices[slot],atk=run.actors[0].atk
   assert(choose(run,slot))
+  if(run.phase==='shop')shopLeave(run)
   if(id===sword.id)assert.equal(run.actors[0].atk,atk+2)
   else {
-    for(let i=0;i<26;i++)step(run)
+    // 生命不足时自动策略优先治疗，这里推进到冰冻出现为止。
+    for(let i=0;i<900&&run.phase==='battle'&&!run.actors.some(a=>a.chill>0);i++)step(run)
     assert(run.actors.some(a=>a.chill>0))
   }
   found.add(id)
