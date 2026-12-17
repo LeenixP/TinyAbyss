@@ -106,9 +106,18 @@ function game(){
     previous=now
   }
   document.addEventListener('keydown',e=>{
-    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+    if(e.repeat){if(e.key==='Enter')e.preventDefault();return}
+    if(e.ctrlKey||e.metaKey||e.altKey)return
     if(e.key==='Escape'&&s.panel)action('close')
-    else if(!s.panel&&['ready','battle'].includes(s.run.phase)){
+    else if(!s.panel&&s.run.phase==='choice'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+      const cards=[...document.querySelectorAll<HTMLElement>('.overlay .card')]
+      if(cards.length){
+        e.preventDefault()
+        const at=cards.indexOf(document.activeElement as HTMLElement)
+        const dir=(e.key==='ArrowRight'||e.key==='ArrowDown')?1:-1
+        cards[at<0?(dir>0?0:cards.length-1):(at+dir+cards.length)%cards.length].focus()
+      }
+    }else if(!s.panel&&['ready','battle'].includes(s.run.phase)){
       if(e.code==='Space'){e.preventDefault();action('pause')}
       if(/^[1-4]$/.test(e.key))action('skill-'+(Number(e.key)-1))
     }

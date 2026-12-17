@@ -49,6 +49,7 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
   const btn=(id:string)=>el('[data-action="'+id+'"]')
   const skillBars=[0,1,2,3].map(i=>btn('skill-'+i)),overlay=el('.overlay')
   let old='',timer=0,barClass=''
+  let lastPanel:string|null=null,previousFocus:HTMLElement|null=null
   hud.addEventListener('click',e=>{
     const node=(e.target as HTMLElement).closest<HTMLElement>('[data-action]')
     if(node)action(node.dataset.action!)
@@ -61,6 +62,10 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
     },
     sync(s:Session,force=false){
       const r=s.run,hero=r.actors[0],boss=r.actors.find(a=>a.model==='boss')
+      const wasPanel=lastPanel
+      if(wasPanel===null&&s.panel!==null)previousFocus=document.activeElement instanceof HTMLElement?document.activeElement:null
+      lastPanel=s.panel
+      const justClosed=wasPanel!==null&&s.panel===null
       const ready=r.phase==='ready',battle=r.phase==='battle'
       hud.dataset.phase=r.phase
       el('.class-row').hidden=!ready
@@ -111,6 +116,7 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
         overlay.hidden=!overlay.firstElementChild
         for(const x of hud.querySelectorAll<HTMLElement>('header,footer,.hero-info,.embark'))x.inert=!overlay.hidden
         if(!overlay.hidden)overlay.querySelector<HTMLElement>('button')?.focus({preventScroll:true})
+        else if(justClosed&&previousFocus?.isConnected){previousFocus.focus({preventScroll:true});previousFocus=null}
       }
     }
   }

@@ -200,6 +200,36 @@ async function affixUI(){
   await page.keyboard.press('Escape')
   console.log('武器词条 · 预览与实战一致、单槽替换不叠加通过')
 }
+async function keyboardUI(){
+  await visit('?capture&seed=2')
+  await click('settings')
+  await page.locator('.panel').waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-action')), 'settings')
+
+  await page.locator('.hero-info').focus()
+  await page.keyboard.press('Enter')
+  await page.locator('.panel').waitFor()
+  await page.keyboard.press('Escape')
+  assert.ok(await page.evaluate(()=>document.activeElement?.classList.contains('hero-info')))
+
+  await click('start')
+  assert.equal((await step(3600)).phase, 'choice')
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-action')), 'pick-0')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-action')), 'pick-1')
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-action')), 'pick-2')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-action')), 'pick-0')
+  await page.keyboard.press('Enter')
+  let st=await page.evaluate(()=>preview.read())
+  assert.equal(st.phase,'battle'); assert.equal(st.room,1); assert.equal(st.upgrades.length,1)
+  await page.keyboard.press('Enter')
+  st=await page.evaluate(()=>preview.read())
+  assert.equal(st.room,1); assert.equal(st.upgrades.length,1)
+  console.log('键盘选卡 · 方向键移动、回车只领取一次、关闭面板焦点回到触发按钮通过')
+}
 async function workshop(){
   await visit('?studio')
   await page.locator('#hold').click()
@@ -224,6 +254,7 @@ try{
   await route()
   await classSelect()
   await affixUI()
+  await keyboardUI()
   await workshop()
   console.log('Chrome '+browser.version()+' · file:// 断网 · 工坊全特效无异常'+(visual?' · 已写入 screenshots/':''))
 } catch(error){
