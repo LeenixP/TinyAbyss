@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { IMPACT } from '../src/contracts/visual'
+import { blastRadius } from '../src/game/combat'
 import { screen } from '../src/ui/screens'
 import { classes, rewards, thorn } from '../src/content/dungeon'
 import { costumes, layouts, layoutNames } from '../src/content/landscapes'
@@ -302,6 +303,52 @@ test('MAP-01 废弃庭院主题与布局：新增主题/布局不改默认进度
   assert.ok(tr.spawns.every(s => monsters.some(m => m.id === s.monster)))
 })
 
+
+test('BOSS-01 首领配置数据化：锻王半径、周期与转阶段阈值来自配置，行为与旧种子一致', () => {
+  const forge = monsters.find(m => m.id === 'forge')!
+  assert.deepEqual(forge.boss, {
+    phaseAt: 0.5,
+    slam: { every: [3, 2], duration: [2.32, 1.82], radius: [1.65, 2.18], power: [1.65, 1.95], recovery: 0.62 },
+    enrage: { label: '熔心暴怒', fx: 'fire', radius: 2.65, duration: 0.72 }
+  })
+  for (const phase of [1, 2] as const) {
+    const probe = createRun(2); probe.room = 3; probe.bossPhase = phase
+    assert.equal(blastRadius(probe, probe.actors[1]), phase === 1 ? 1.65 : 2.18)
+  }
+
+  // 种子 2 通关流程中：阶段 I 每 3 次出手蓄力（时长 2.32），阶段 II 每 2 次出手（时长 1.82）。
+  const run = createRun(2); start(run)
+  const slams: { phase: number; turns: number; duration: number }[] = []
+  let lastTurns = -1, guard = 0
+  while (run.phase !== 'won' && run.phase !== 'lost' && run.time < 180 && guard++ < 200000) {
+    step(run)
+    if (run.phase === 'event') eventSkip(run)
+    if (run.choices.length) choose(run, 0)
+    const boss = run.actors.find(a => a.model === 'boss')
+    if (boss && boss.turns !== lastTurns) {
+      lastTurns = boss.turns
+      if (boss.action === 'slam') slams.push({ phase: run.bossPhase, turns: boss.turns, duration: boss.duration })
+    }
+  }
+  assert.equal(run.phase, 'won')
+  assert.ok(slams.some(s => s.phase === 1) && slams.some(s => s.phase === 2))
+  for (const s of slams) {
+    assert.equal(s.turns % (s.phase === 1 ? 3 : 2), 1)
+    assert.equal(s.duration, s.phase === 1 ? 2.32 : 1.82)
+  }
+
+  // 草稿配置可校验，越界项与缺失/错配首领配置被拒绝。
+  const withBoss = (id: string, boss: any) => validate({ monsters: monsters.map(m => m.id === id ? { ...m, boss } : m) })
+  withBoss('forge', { ...forge.boss, phaseAt: 0.42 })
+  assert.throws(() => withBoss('forge', { ...forge.boss, phaseAt: 1 }), /内容校验失败/)
+  assert.throws(() => withBoss('forge', { ...forge.boss, phaseAt: 0 }), /内容校验失败/)
+  assert.throws(() => withBoss('forge', { ...forge.boss, slam: { ...forge.boss!.slam, every: [1, 2] } }), /内容校验失败/)
+  assert.throws(() => withBoss('forge', { ...forge.boss, slam: { ...forge.boss!.slam, radius: [1.65, 0] } }), /内容校验失败/)
+  assert.throws(() => withBoss('forge', { ...forge.boss, slam: { ...forge.boss!.slam, duration: [2.32] } }), /内容校验失败/)
+  assert.throws(() => withBoss('forge', { ...forge.boss, enrage: { ...forge.boss!.enrage, fx: 'nope' } }), /内容校验失败/)
+  assert.throws(() => withBoss('forge', undefined), /缺少首领配置/)
+  assert.throws(() => withBoss('bones', forge.boss), /非首领/)
+})
 
 test('EVENT-01 随机泉水：持久事件阶段、有种子抽取、购买/跳过与读档不重抽', () => {
   const toEvent = (seed: number) => {

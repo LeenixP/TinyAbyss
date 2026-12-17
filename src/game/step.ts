@@ -1,6 +1,6 @@
 import { IMPACT } from '../contracts/visual'
 import { events, rooms } from '../content/dungeon'
-import { blastRadius, distance, enrage, fx, impact, point, reach } from './combat'
+import { distance, enrage, fx, impact, phaseSlot, point, reach } from './combat'
 import { canUse, cooldown, DT, eventRoll, reward, skillsFor, unit } from './run'
 import type { Actor, GameEvent, Run } from './types'
 
@@ -55,11 +55,12 @@ function act(run: Run, a: Actor, target: Actor, out: GameEvent[], dt: number) {
     run.queued = -1
     run.cooldowns[index] = cooldown(run, index)
     if (skill.range === 0) a.target = a.id
-  } else if (a.model === 'boss' && (a.turns % (run.bossPhase === 2 ? 2 : 3) === 1)) {
-    // 蓄力锁定地面，预警与撞击共用半径和时钟。
+  } else if (spec.boss && (a.turns % spec.boss.slam.every[phaseSlot(run)] === 1)) {
+    // 蓄力锁定地面，预警与撞击共用首领配置的半径与时钟。
+    const slot = phaseSlot(run)
     a.action = 'slam'
-    a.duration = run.bossPhase === 2 ? 1.82 : 2.32
-    fx(out, 'warning', a, a.aim, blastRadius(run), a.duration * IMPACT)
+    a.duration = spec.boss.slam.duration[slot]
+    fx(out, 'warning', a, a.aim, spec.boss.slam.radius[slot], a.duration * IMPACT)
   }
 }
 
@@ -73,6 +74,8 @@ function tick(run: Run, a: Actor, out: GameEvent[]) {
     a.progress = Math.min(1, run.roomTime - run.clearedAt)
     return
   }
+  const spec = unit(run, a.id)
+  const boss = spec.boss
   // 锤击前摇不受减速与转阶段影响，保证预警持续时间准确。
   const dt = a.chill && a.action !== 'slam' ? DT * 0.65 : DT
   a.chill = Math.max(0, a.chill - DT)
@@ -83,12 +86,12 @@ function tick(run: Run, a: Actor, out: GameEvent[]) {
     if (a.action && before < IMPACT && a.progress >= IMPACT) impact(run, out, a)
     if (a.progress < 1 || !a.hp) return
     if (a.action === 'basic' || a.action === 'slam') {
-      a.cooldown = unit(run, a.id).recovery * (a.model === 'boss' && run.bossPhase === 2 ? 0.62 : 1)
+      a.cooldown = spec.recovery * (boss && run.bossPhase === 2 ? boss.slam.recovery : 1)
     }
     a.action = ''
     a.progress = 0
   }
-  if (a.model === 'boss' && a.hp <= a.maxHp * 0.5 && run.bossPhase === 1) enrage(run, out, a)
+  if (boss && a.hp <= a.maxHp * boss.phaseAt && run.bossPhase === 1) enrage(run, out, a)
   const target = a.id ? run.actors[0] : run.actors.slice(1).filter(b => b.hp)
     .sort((b, c) => distance(a, b) - distance(a, c))[0]
   if (target?.hp) act(run, a, target, out, dt)

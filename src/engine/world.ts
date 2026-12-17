@@ -52,7 +52,7 @@ export class World {
       const view=buildUnit(a,this.layer,a.id?room.spawns[a.id-1].monster:run.classId)
       this.stage.scene.add(view.unit.root,view.foot)
       if(a.action==='slam' && a.progress<IMPACT){
-        this.fx.emit({type:'fx',fx:'warning',from:a,to:a.aim,duration:a.duration*IMPACT,radius:blastRadius(run)})
+        this.fx.emit({type:'fx',fx:'warning',from:a,to:a.aim,duration:a.duration*IMPACT,radius:blastRadius(run,a)})
         this.fx.advance(a.duration*a.progress)
       }
       return view

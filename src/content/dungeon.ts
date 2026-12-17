@@ -1,4 +1,4 @@
-import type { Affix, EventDef, Evolution, Room, Skill, Unit, Upgrade } from '../game/types'
+import type { Affix, BossConfig, EventDef, Evolution, Room, Skill, Unit, Upgrade } from '../game/types'
 
 export const knight: Unit = {
   id: 'knight', model: 'hero', name: '余烬骑士', hp: 135, atk: 14, def: 3, crit: 0.12,
@@ -25,6 +25,13 @@ const gel: Unit = {
 /** 棘刺凝胶：复用 gel 数值与 spikes 装束的变种。 */
 export const thorn: Unit = { ...gel, id: 'thorn', name: '棘刺凝胶', hp: 92, atk: 11, speed: 0.94 }
 
+/** 熔火锻王：阶段 I 每 3 次出手蓄力，生命降至一半进入阶段 II，蓄力更快更广。 */
+export const forgeBoss: BossConfig = {
+  phaseAt: 0.5,
+  slam: { every: [3, 2], duration: [2.32, 1.82], radius: [1.65, 2.18], power: [1.65, 1.95], recovery: 0.62 },
+  enrage: { label: '熔心暴怒', fx: 'fire', radius: 2.65, duration: 0.72 }
+}
+
 export const classes: Unit[] = [knight, priest]
 
 export const monsters: Unit[] = [
@@ -34,7 +41,7 @@ export const monsters: Unit[] = [
   thorn,
   {
     id: 'forge', model: 'boss', name: '熔火锻王', hp: 545, atk: 26, def: 2, crit: 0,
-    speed: 1.6, reach: 2.7, recovery: 1.0, swing: 1.08, fx: 'fire'
+    speed: 1.6, reach: 2.7, recovery: 1.0, swing: 1.08, fx: 'fire', boss: forgeBoss
   }
 ]
 

@@ -1,12 +1,17 @@
 import { evolutions } from '../content/dungeon'
 import type { FxId } from '../contracts/visual'
 import { mod, random, skillsFor, unit } from './run'
-import type { Actor, GameEvent, Point, Run } from './types'
+import type { Actor, BossConfig, GameEvent, Point, Run } from './types'
 
 export const point = ({ x, z }: Point): Point => ({ x, z })
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export const reach = (range: number, target: Actor) => range + (target.model === 'boss' ? 0.98 : 0)
-export const blastRadius = (run: Run) => run.bossPhase === 1 ? 1.65 : 2.18
+/** 读取首领单位的配置；非首领单位返回 undefined。 */
+export const bossOf = (run: Run, a: Actor): BossConfig | undefined => unit(run, a.id).boss
+/** 当前首领阶段在配置元组中的下标：阶段 I 为 0，阶段 II 为 1。 */
+export const phaseSlot = (run: Run) => run.bossPhase - 1
+/** 蓄力砸地在当前阶段的地面预警与命中半径，来自首领配置。 */
+export const blastRadius = (run: Run, a: Actor) => bossOf(run, a)!.slam.radius[phaseSlot(run)]
 
 /** 在命中帧快照坐标，不向渲染系统传递可变实体引用。 */
 export function fx(out: GameEvent[], id: FxId, from: Point, to: Point, radius = 1.2, duration = 0.42) {
@@ -102,10 +107,11 @@ export function impact(run: Run, out: GameEvent[], a: Actor) {
   const target = run.actors[a.target]
   if (!target.hp) return
   if (a.action === 'slam') {
-    const radius = blastRadius(run)
+    const boss = bossOf(run, a)!
+    const radius = boss.slam.radius[phaseSlot(run)]
     fx(out, 'fire', a, a.aim, radius, 0.58)
     fx(out, 'shock', a.aim, a.aim, radius, 0.64)
-    if (distance(a.aim, target) <= radius) hit(run, out, a, target, run.bossPhase === 1 ? 1.65 : 1.95)
+    if (distance(a.aim, target) <= radius) hit(run, out, a, target, boss.slam.power[phaseSlot(run)])
     return
   }
   if (a.action === 'basic') {
@@ -137,7 +143,9 @@ export function impact(run: Run, out: GameEvent[], a: Actor) {
 }
 
 export function enrage(run: Run, out: GameEvent[], a: Actor) {
+  const boss = bossOf(run, a)
   run.bossPhase = 2
-  label(out, a, '熔心暴怒', 'status')
-  fx(out, 'fire', a, a, 2.65, 0.72)
+  if (!boss) return
+  label(out, a, boss.enrage.label, 'status')
+  fx(out, boss.enrage.fx, a, a, boss.enrage.radius, boss.enrage.duration)
 }

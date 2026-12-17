@@ -38,6 +38,17 @@ export function validate(custom: Partial<typeof catalog> = {}) {
     check(whole(u.hp) && u.hp > 0 && whole(u.atk) && u.atk > 0 && whole(u.def) &&
       [u.reach, u.speed, u.recovery].every(positive) && u.crit >= 0 && u.crit <= 1 &&
       u.swing >= 0.001 && u.swing <= 60, u.id + ' 单位数值')
+    const b = u.boss
+    if (u.model === 'boss') {
+      if (!b) throw new Error('内容校验失败 · ' + u.id + ' 缺少首领配置')
+      const pair = (v: [number, number], int = false) => Array.isArray(v) && v.length === 2 &&
+        v.every(n => positive(n) && (!int || (whole(n) && n >= 2)))
+      check(positive(b.phaseAt) && b.phaseAt < 1, u.id + ' 首领转阶段阈值')
+      check(pair(b.slam.every, true) && pair(b.slam.duration) && pair(b.slam.radius) && pair(b.slam.power) &&
+        positive(b.slam.recovery), u.id + ' 首领蓄力配置')
+      check(b.enrage.label.trim() && effects.includes(b.enrage.fx) &&
+        positive(b.enrage.radius) && positive(b.enrage.duration), u.id + ' 首领转阶段演出')
+    } else check(!b, u.id + ' 非首领不能携带首领配置')
   }
   for (const s of c.skills) {
     check(!['basic', 'slam'].includes(s.id), s.id + ' 保留动作')

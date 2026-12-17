@@ -73,6 +73,26 @@ export interface Skill {
   effect: Effect
 }
 
+export interface BossConfig {
+  /** 阶段 II 触发阈值：首领生命不高于 maxHp * phaseAt 时转阶段。 */
+  phaseAt: number
+  /** 蓄力砸地节奏：半径、周期与时长按阶段 I / II 配置。 */
+  slam: {
+    /** 阶段 I / II 每隔几次出手蓄力一次。 */
+    every: [number, number]
+    /** 阶段 I / II 蓄力总时长（秒）。 */
+    duration: [number, number]
+    /** 阶段 I / II 地面预警与命中半径。 */
+    radius: [number, number]
+    /** 阶段 I / II 伤害倍率。 */
+    power: [number, number]
+    /** 阶段 II 蓄力后的后摇倍率（阶段 I 为 1）。 */
+    recovery: number
+  }
+  /** 转阶段提示文字与演出。 */
+  enrage: { label: string; fx: FxId; radius: number; duration: number }
+}
+
 export interface Unit {
   id: string
   name: string
@@ -92,6 +112,8 @@ export interface Unit {
   skills?: string[]
   /** 开局职业选择的一行说明 */
   blurb?: string
+  /** 首领（model 为 boss 的怪物必填）的蓄力节奏与转阶段配置 */
+  boss?: BossConfig
 }
 
 export type Effect =

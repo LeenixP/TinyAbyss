@@ -9,7 +9,7 @@
 |同技能组职业|在 `classes` 添加 `{ ...knight, id: 'guard', name: '守卫', def: 5 }`|职业的 `skills` 必须是四个存在的技能 ID（按 1–4 栏位）。用 `createRun(42, 'guard')` 启动；ready 阶段的职业按钮来自 `classes`。|
 |技能|从 `skills` 的 cleave、arc、bastion、mend 选模板|按数组下标绑定栏位。前四个位置用于当前界面。扩栏前先更新 UI、快捷键和存档迁移。|
 |装备、遗物、技艺|在 `rewards` 追加带 `mods` 的记录，参照 blade、amber、ice|均为本局永久强化，每项最多一次。类型用于展示，当前没有换装槽位互斥。关间从未获得项抽三选一。|
-|怪物|在 `monsters` 复用 bones 派生变种，参照 veteran|ID 在怪物和职业之间唯一。模型决定挂接的表现，boss 模型还启用大体型近战距离、二阶段与蓄力。|
+|怪物|在 `monsters` 复用 bones 派生变种，参照 veteran；首领参照 `forgeBoss`|ID 在怪物和职业之间唯一。模型决定挂接的表现，boss 模型必须带 `boss: BossConfig`：`phaseAt` 为转阶段生命比例，`slam.every/duration/radius/power` 按阶段 I/II 给周期、时长、半径与倍率，`slam.recovery` 为阶段 II 后摇倍率，`enrage` 为转阶段文字与特效；非 boss 模型不得携带。|
 |房间|在 `rooms` 末房之前增加 `{ id, name, spawns }`，用 `at(怪物ID, x, z)` 排布|横向 X、纵深 Z，各在 ±3.8 内。末房清场后通关。在 [landscapes.ts](../src/content/landscapes.ts) 的 layouts 添加同 ID 的主题、门位和道具配置。首房 intro 按英雄、敌人索引排列。|
 
 时间单位为模拟秒，`crit`、`haste` 和 `leech` 使用比例值，伤害倍率 `power` 取 1 表示 100% 攻击。治疗和护盾的 `range` 为 0。伤害类技能不带 `jumps` 时伤害覆盖身边敌人，正整数跳数开启逐次衰减的最近目标连锁。AI 优先足额治疗，之后按技能表顺序找可用技能。关闭自动技能仍会走位与普攻。
@@ -31,5 +31,7 @@
 技能进化在 `evolutions` 表声明：`skill` 指定技能，`requires` 必须恰好两个已存在强化，`power`、`decay` 覆盖连锁的初始倍率与每跳衰减。当前「天罚雷暴」= 雷鸣回响 + 寒霜刻印 → 连环雷伤害 170%、弹射不衰减。属性页 pack 面板会显示条件与激活状态。
 
 怪物变种示例：`content/dungeon.ts` 的 `thorn` 棘刺凝胶复用 `gel` 数值并加上 `content/landscapes.ts` 的 `costumes.thorn.spikes` 与紫粉配色；它不在默认进度表，可临时替换房间 spawns 或经 examples 的试装室验证。
+
+首领蓄力节奏全部来自 `content/dungeon.ts` 的 `forgeBoss`：阶段 I 每 3 次出手蓄力（2.32 秒、半径 1.65、倍率 1.65），生命降至 50% 进入阶段 II，改为每 2 次出手（1.82 秒、半径 2.18、倍率 1.95、后摇 ×0.62）。`combat.blastRadius(run, actor)`、`impact`、`enrage` 与 `step` 均读取该配置；校验拒绝缺失、阶段阈值越界、周期小于 2、元组长度错误或未知演出特效。
 
 主题/布局样例：`engine/scene/themes.ts` 的 `garden` 废弃庭院配色，`content/landscapes.ts` 的 `layouts.courtyard`（gate -0.32 与 intro 出生点）及 `dungeon.trialRooms` 的 courtyard 试装房间。它不在默认 4 房进度表，工坊场景下拉可选「废弃庭院」。
