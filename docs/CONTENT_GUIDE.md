@@ -30,7 +30,7 @@
 
 技能进化在 `evolutions` 表声明：`skill` 指定技能，`requires` 必须恰好两个已存在强化，`power`、`decay` 覆盖连锁的初始倍率与每跳衰减。当前「天罚雷暴」= 雷鸣回响 + 寒霜刻印 → 连环雷伤害 170%、弹射不衰减。属性页 pack 面板会显示条件与激活状态。
 
-怪物变种示例：`content/dungeon.ts` 的 `thorn` 棘刺凝胶复用 `gel` 数值并加上 `content/landscapes.ts` 的 `costumes.thorn.spikes` 与紫粉配色；它不在默认进度表，可临时替换房间 spawns 或经 examples 的试装室验证。
+怪物变种示例：`content/dungeon.ts` 的 `thorn` 棘刺凝胶复用 `gel` 数值并加上 `content/landscapes.ts` 的 `costumes.thorn.spikes` 与紫粉配色；它已编入各房位的变体模板。`frostguard` 冰晶守卫是 `frost` 房间的首领，与熔火锻王按种子轮流出现。
 
 首领蓄力节奏全部来自 `content/dungeon.ts` 的 `forgeBoss`：阶段 I 每 3 次出手蓄力（2.32 秒、半径 1.65、倍率 1.65），生命降至 50% 进入阶段 II，改为每 2 次出手（1.82 秒、半径 2.18、倍率 1.95、后摇 ×0.62）。`combat.blastRadius(run, actor)`、`impact`、`enrage` 与 `step` 均读取该配置；校验拒绝缺失、阶段阈值越界、周期小于 2、元组长度错误或未知演出特效。
 

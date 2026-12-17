@@ -152,7 +152,7 @@ async function route(){
   await click('same')
   const retry=await step(1)
   assert.equal(retry.seed,2);assert.equal(retry.room,0);assert.equal(retry.phase,'battle')
-  await visit('?capture&seed=1')
+  await visit('?capture&seed=3')
   await click('start')
   for(let i=0;i<3;i++){assert.equal((await reach(3600)).phase,'choice');await click('pick-0')}
   assert.equal((await reach(3600)).phase,'lost')
@@ -163,17 +163,17 @@ async function route(){
   assert.equal(fresh.classId,'knight')
   await click('start')
   assert.equal((await step(1)).phase,'battle')
-  console.log('固定种子 · 2 通关、1 战败、重开及三档视口通过 · 雷击帧 '+budget.calls+' 次绘制 / '+budget.triangles+' 三角面')
+  console.log('固定种子 · 2 通关、3 战败、重开及三档视口通过 · 雷击帧 '+budget.calls+' 次绘制 / '+budget.triangles+' 三角面')
 }
 async function classSelect(){
-  await visit('?capture&seed=1')
+  await visit('?capture&seed=2')
   assert.equal(await page.locator('.class-row').isVisible(), true)
   assert.equal(await page.locator('[data-action^="class-"]').count(), 2)
   assert.equal((await step(1)).classId, 'knight')
   await click('class-priest')
   const picked=await step(1)
   assert.equal(picked.classId, 'priest')
-  assert.equal(picked.seed, 1)
+  assert.equal(picked.seed, 2)
   assert.equal(picked.actors[0].name, '星辉祭司')
   assert.ok((await page.locator('[data-action="skill-0"]').getAttribute('aria-label')).includes('霜爆'))
   await inspect('13-priest')
@@ -328,8 +328,8 @@ async function eventUI(){
   console.log('随机泉水 · 事件阶段、购买回血与跳过通过')
 }
 async function endlessUI(){
-  // 种子 3 自动选首项可稳定完成多轮无尽循环。
-  await visit('?capture&seed=3')
+  // 种子 5 自动选首项可稳定完成多轮无尽循环。
+  await visit('?capture&seed=5')
   await click('settings')
   await page.locator('[data-action="endless"]').click()
   let r=await page.evaluate(()=>preview.read())
@@ -362,6 +362,11 @@ async function ruleUI(){
   await p.locator('[data-action="rule"]').waitFor()
   await p.locator('[data-action="rule"]').click()
   let st=await run(); assert.equal(st.rule,'hard')
+  // 房间计划按种子变化，首只怪物的数值不固定：切回标准规则读取实际值，再切回困难规则。
+  await p.locator('[data-action="rule"]').click()
+  const normalFirst=(await run()).actors[1]
+  await p.locator('[data-action="rule"]').click()
+  st=await run(); assert.equal(st.rule,'hard')
   assert.ok((await p.locator('[data-action="rule"]').innerText()).includes('困难'))
   await p.waitForTimeout(2550)
   await inspectOn(p,'23-hard-rule')
@@ -369,7 +374,7 @@ async function ruleUI(){
   await p.locator('[data-action="start"]').first().click()
   await p.waitForTimeout(140)
   st=await run(); assert.equal(st.rule,'hard')
-  assert.equal(st.actors[1].maxHp,Math.round(105*1.05)); assert.equal(st.actors[1].atk,Math.round(12*1.05))
+  assert.equal(st.actors[1].maxHp,Math.round(normalFirst.maxHp*1.05)); assert.equal(st.actors[1].atk,Math.round(normalFirst.atk*1.05))
   await p.reload(); await p.waitForSelector('body[data-ready] canvas')
   assert.equal((await run()).rule,'hard')
   await p.locator('[data-action="settings"]').click()

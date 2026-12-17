@@ -23,7 +23,7 @@ const gel: Unit = {
 }
 
 /** 棘刺凝胶：复用 gel 数值与 spikes 装束的变种。 */
-export const thorn: Unit = { ...gel, id: 'thorn', name: '棘刺凝胶', hp: 92, atk: 11, speed: 0.94 }
+export const thorn: Unit = { ...gel, id: 'thorn', name: '棘刺凝胶', hp: 86, atk: 11, speed: 0.94 }
 
 /** 熔火锻王：阶段 I 每 3 次出手蓄力，生命降至一半进入阶段 II，蓄力更快更广。 */
 export const forgeBoss: BossConfig = {
@@ -35,8 +35,8 @@ export const forgeBoss: BossConfig = {
 /** 冰晶守卫：在锻王蓄力之外新增一招寒霜锥形吐息，阶段 I 每 6 次、阶段 II 每 4 次出手触发。 */
 export const frostguardBoss: BossConfig = {
   phaseAt: 0.5,
-  slam: { every: [3, 2], duration: [2.2, 1.72], radius: [1.55, 2.05], power: [1.5, 1.85], recovery: 0.68 },
-  cone: { every: [6, 4], duration: [1.58, 1.28], range: [3.15, 3.75], arc: [Math.PI * 0.52, Math.PI * 0.66], power: [1.35, 1.6] },
+  slam: { every: [3, 2], duration: [2.2, 1.72], radius: [1.55, 2.05], power: [1.55, 1.85], recovery: 0.68 },
+  cone: { every: [6, 4], duration: [1.58, 1.28], range: [3.15, 3.75], arc: [Math.PI * 0.52, Math.PI * 0.66], power: [1.45, 1.7] },
   enrage: { label: '寒核觉醒', fx: 'frost', radius: 2.45, duration: 0.7 }
 }
 
@@ -52,7 +52,7 @@ export const monsters: Unit[] = [
     speed: 1.6, reach: 2.7, recovery: 1.0, swing: 1.08, fx: 'fire', boss: forgeBoss
   },
   {
-    id: 'frostguard', model: 'boss', name: '冰晶守卫', hp: 470, atk: 23, def: 3, crit: 0,
+    id: 'frostguard', model: 'boss', name: '冰晶守卫', hp: 548, atk: 25, def: 2, crit: 0,
     speed: 1.48, reach: 2.6, recovery: 1.02, swing: 1.04, fx: 'frost', boss: frostguardBoss
   }
 ]
@@ -148,21 +148,52 @@ export const evolutions: Evolution[] = [
 
 function at(monster: string, x: number, z: number) { return { monster, x, z } }
 
+/** 一局的房位数：前三间普通房加一间首领房。rooms 是模板目录，plan 决定本局各房位用哪个模板。 */
+export const SLOTS = 4
+
 /** 非默认进度表的试装房间：供工坊/测试验收废弃庭院主题与出生点。 */
 export const trialRooms: Room[] = [
-  { id: 'courtyard', name: '废弃庭院', spawns: [at('thorn', 1.8, 1.4), at('veteran', -1.45, -2.3), at('gel', 2.8, -0.9)] }
+  { id: 'courtyard', name: '废弃庭院', tier: 1, spawns: [at('thorn', 1.8, 1.4), at('veteran', -1.45, -2.3), at('gel', 2.8, -0.9)] }
 ]
 
 export const rooms: Room[] = [
-  { id: 'crypt', name: '幽烬地牢', spawns: [
+  { id: 'crypt', name: '幽烬地牢', tier: 1, spawns: [
     at('bones', 1.78, 2.05), at('gel', -2.95, 0.18), at('bones', -0.94, -2.65), at('gel', 2.18, -1.48)
   ] },
-  { id: 'bell', name: '沉钟回廊', spawns: [
+  { id: 'bell', name: '沉钟回廊', tier: 2, spawns: [
     at('veteran', 1.6, 1.6), at('gel', 2.75, -1.2), at('bones', -1.36, -2.9), at('bones', -3, 0.2)
   ] },
-  { id: 'oath', name: '守誓者厅', spawns: [
+  { id: 'oath', name: '守誓者厅', tier: 3, spawns: [
     at('veteran', 2.2, 1.92), at('gel', -2.98, 0.77), at('veteran', -1.55, -2.56),
     at('bones', 0.85, -2.86), at('gel', 3.26, -0.68)
   ] },
-  { id: 'forge', name: '熔火王座', spawns: [at('forge', 0.91, -1.55)] }
+  { id: 'forge', name: '熔火王座', tier: 4, spawns: [at('forge', 0.91, -1.55)] },
+  { id: 't1-garden', name: '苔痕庭院', tier: 1, spawns: [
+    at('bones', 1.78, 2.05), at('thorn', -2.95, 0.18), at('bones', -0.94, -2.65), at('gel', 2.18, -1.48)
+  ] },
+  { id: 't1-vault', name: '紫晶前厅', tier: 1, spawns: [
+    at('bones', 1.78, 2.05), at('gel', -2.95, 0.18), at('thorn', -0.94, -2.65), at('bones', 2.18, -1.48)
+  ] },
+  { id: 't2-garden', name: '荆棘庭院', tier: 2, spawns: [
+    at('veteran', 1.6, 1.6), at('thorn', 2.75, -1.2), at('bones', -1.36, -2.9), at('bones', -3, 0.2)
+  ] },
+  { id: 't2-vault', name: '紫晶回廊', tier: 2, spawns: [
+    at('veteran', 1.6, 1.6), at('bones', 2.75, -1.2), at('thorn', -1.36, -2.9), at('bones', -3, 0.2)
+  ] },
+  { id: 't3-crypt', name: '誓约回廊', tier: 3, spawns: [
+    at('veteran', 2.2, 1.92), at('thorn', -2.98, 0.77), at('veteran', -1.55, -2.56),
+    at('bones', 0.85, -2.86), at('gel', 3.26, -0.68)
+  ] },
+  { id: 't3-garden', name: '荆棘圣所', tier: 3, spawns: [
+    at('veteran', 2.2, 1.92), at('gel', -2.98, 0.77), at('veteran', -1.55, -2.56),
+    at('bones', 0.85, -2.86), at('thorn', 3.26, -0.68)
+  ] },
+  { id: 'frost', name: '冰晶王座', tier: 4, spawns: [at('frostguard', 0.91, -1.55)] }
 ]
+
+/** 可用的房间计划：前三房的主题互不重复，首领在熔火锻王与冰晶守卫之间。 */
+export const plans: number[][] = []
+const byTheme = [[0, 5, 4], [1, 7, 6], [8, 2, 9]]
+for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+  for (const boss of [3, 10]) plans.push([byTheme[0][order[0]], byTheme[1][order[1]], byTheme[2][order[2]], boss])
+}

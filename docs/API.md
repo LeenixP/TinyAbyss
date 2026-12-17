@@ -15,7 +15,8 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 
 | 调用 | 约定 |
 |---|---|
-| createRun(seed, classId?, outfit?, rule?, endless?) / start(run) | 种子转为 uint32，默认 knight（可选 priest）、default 外观、normal 规则、标准模式（endless=false）。未知职业/外观/规则抛错。ready 进入 battle。 |
+| createRun(seed, classId?, outfit?, rule?, endless?, plan?) / start(run) | 种子转为 uint32，默认 knight（可选 priest）、default 外观、normal 规则、标准模式（endless=false）、按种子选房间计划。未知职业/外观/规则或非法计划抛错。ready 进入 battle。 |
+| SLOTS / plans / planOf(seed) / CLASSIC_PLAN / validPlan(plan) / roomOf(run) | `SLOTS` 是一局的房位数（4）；`rooms` 是模板目录（11 个，每个带 `tier` 1–4）。`plans` 为 12 种合法计划（前三房主题互不重复，首领二选一），`planOf` 按种子确定性地选择，`CLASSIC_PLAN` 是旧存档的 `[0,1,2,3]`，`roomOf(run)` 取当前房间模板。`Run.plan` 随 v1 存档保存，旧档缺省为经典顺序。 |
 | ENDLESS_LIMITS / boons / boonCaps | 无尽轮次成长（softCap 10：前 10 轮每轮敌人生命 +10%/攻击 +8%；之后每轮 +25%/+12%，cycleCap 40 封顶于 9.5×/5.4×）与余烬增益表（每项层数上限 4/4/4/3）。 |
 | rules / ruleOf(id) / derivedStats(run, id) | 规则表与数值派生入口。`normal`：敌人 1×/1×、换房恢复 30；`hard`：敌人生命 ×1.05（四舍五入）、攻击 ×1.05（四舍五入）、换房恢复 25。`derivedStats` 按 `Run.rule` 给出英雄（叠加强化/词条）或敌人的最终生命/攻击/防御/暴击，开局与存档校验共用。 |
 | skillsFor(classId) | 返回职业四槽技能数组，顺序同 HUD 的 1–4 与自动施放顺序。未知职业抛错。 |

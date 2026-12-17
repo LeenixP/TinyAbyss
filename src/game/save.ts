@@ -1,7 +1,7 @@
 import { motions } from '../contracts/visual'
-import { affixes, boonCaps, classes, events, rewards, rooms } from '../content/dungeon'
+import { affixes, boonCaps, classes, events, rewards, rooms, SLOTS } from '../content/dungeon'
 import { outfits } from '../content/landscapes'
-import { cooldown, createRun, derivedStats, mod, ruleOf, setAffix, skillsFor, unit, upgrades } from './run'
+import { CLASSIC_PLAN, cooldown, createRun, derivedStats, mod, ruleOf, setAffix, skillsFor, unit, upgrades, validPlan } from './run'
 import type { Point, Run } from './types'
 
 function check(ok: unknown, field: string): asserts ok {
@@ -71,15 +71,17 @@ export function restore(json: string): Run {
   if (r.rule === undefined) r.rule = 'normal'
   if (r.endless === undefined) r.endless = false
   if (r.cycle === undefined) r.cycle = 0
+  if (r.plan === undefined) r.plan = [...CLASSIC_PLAN]
+  check(validPlan(r.plan), '房间计划')
   check(r.rule === 'normal' || r.rule === 'hard', '规则')
   check(typeof r.endless === 'boolean' && integer(r.cycle, 9999) && (r.endless || r.cycle === 0), '轮次')
   check(r.affix === null || (typeof r.affix === 'string' && affixes.some(a => a.id === r.affix)), '词条')
   check(typeof r.outfit === 'string' && Object.hasOwn(outfits, r.outfit), '外观')
   check(integer(r.seed, 0xffffffff) && integer(r.rng, 0xffffffff), '种子')
   check(typeof r.classId === 'string' && classes.some(c => c.id === r.classId), '职业')
-  check(integer(r.room, rooms.length - 1), '区域')
+  check(integer(r.room, SLOTS - 1), '区域')
   const bar = skillsFor(r.classId)
-  const initial = createRun(r.seed, r.classId, r.outfit, ruleOf(r.rule).id, r.endless)
+  const initial = createRun(r.seed, r.classId, r.outfit, ruleOf(r.rule).id, r.endless, r.plan)
   check(['ready', 'battle', 'choice', 'event', 'won', 'lost'].includes(r.phase), '阶段')
   check(r.event === null || (typeof r.event === 'string' && events.some(e => e.id === r.event)), '事件')
   if (r.phase !== 'event') check(r.event === null, '事件')
@@ -106,7 +108,7 @@ export function restore(json: string): Run {
   check(r.queued === -1 || integer(r.queued, bar.length - 1), '待施放技能')
   check(Array.isArray(r.cooldowns) && r.cooldowns.length === bar.length &&
     r.cooldowns.every((c, i) => scalar(c, cooldown(r, i))), '冷却')
-  check(Array.isArray(r.actors) && r.actors.length === rooms[r.room].spawns.length + 1, '单位数量')
+  check(Array.isArray(r.actors) && r.actors.length === rooms[r.plan[r.room]].spawns.length + 1, '单位数量')
   migrate(r)
   r.actors.forEach((a, id) => {
     const spec = unit(r, id)
@@ -131,10 +133,10 @@ export function restore(json: string): Run {
   const alive = r.actors[0].hp > 0
   const clear = r.actors.slice(1).every(a => a.hp === 0)
   check((r.clearedAt !== null) === (!alive || clear), '清场时刻')
-  const perCycle = rooms.reduce((n, room) => n + room.spawns.length, 0)
-  check(r.kills === r.cycle * perCycle + rooms.slice(0, r.room).reduce((n, room) => n + room.spawns.length, 0) +
+  const count = (i: number) => rooms[i].spawns.length
+  check(r.kills === r.cycle * r.plan.reduce((n, i) => n + count(i), 0) + r.plan.slice(0, r.room).reduce((n, i) => n + count(i), 0) +
     r.actors.slice(1).filter(a => a.hp === 0).length, '击杀')
-  const final = r.room === rooms.length - 1
+  const final = r.room === SLOTS - 1
   if (r.phase === 'ready') {
     initial.auto = r.auto
     check(r.room === 0 && r.time === 0 && r.cycle === 0, '开局')

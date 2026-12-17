@@ -7,7 +7,7 @@ import {
 } from '../src/session'
 import { outfits } from '../src/content/landscapes'
 import { screen } from '../src/ui/screens'
-import { createRun, start, step, choose, eventSkip, restore, save, type Run } from '../src/game'
+import { CLASSIC_PLAN, createRun, start, step, choose, eventSkip, restore, save, type Run } from '../src/game'
 
 function memoryStore(initial: Record<string,string> = {}) {
   const map = new Map(Object.entries(initial))
@@ -20,7 +20,7 @@ test('META-01 独立图鉴档案：独立版本键、首次击杀、合并写入
   assert.deepEqual(loadArchive(store), emptyArchive())
 
   // 种子 2 清空首房：复用既有击杀状态得到怪物 ID，按首次出现去重入库。
-  const run = createRun(2); start(run)
+  const run = createRun(2, 'knight', 'default', 'normal', false, CLASSIC_PLAN); start(run)
   let guard = 0
   while (run.room === 0 && (run.phase === 'battle' || run.phase === 'event') && guard++ < 50000) {
     step(run)
@@ -53,7 +53,7 @@ test('META-01 独立图鉴档案：独立版本键、首次击杀、合并写入
   assert.equal(loadArchive(store).best, 12)
 
   // 通关时能够记录全部房间的怪物（含首领）。
-  const full = createRun(2); start(full)
+  const full = createRun(2, 'knight', 'default', 'normal', false, CLASSIC_PLAN); start(full)
   guard = 0
   while (full.phase !== 'won' && full.phase !== 'lost' && full.time < 180 && guard++ < 200000) {
     step(full)

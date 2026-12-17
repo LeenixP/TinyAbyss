@@ -15,7 +15,7 @@ classes[0].skills![0]=frostburst.id
 classes[0].skills![1]=shard.id
 const sword:Upgrade={id:'ember',name:'余温',kind:'装备',icon:'sword',description:'攻击 +2，吸血 8%。',mods:{atk:2,leech:.08}}
 const guard:Unit={...monsters[0],id:'cryptguard',name:'执灯者',def:2,fx:'fire'}
-const shrine:Room={id:'shrine',name:'霜灯室',spawns:[{monster:guard.id,x:1.8,z:1},{monster:guard.id,x:0,z:-2.4},{monster:'thorn',x:-1.8,z:1.4}]}
+const shrine:Room={id:'shrine',name:'霜灯室',tier:1,spawns:[{monster:guard.id,x:1.8,z:1},{monster:guard.id,x:0,z:-2.4},{monster:'thorn',x:-1.8,z:1.4}]}
 const layout:Layout={...layouts.crypt,theme:'vault',gate:-.5,garden:[[-3,4],[4,1]],intro:undefined}
 assert(themes[layout.theme] && Math.abs(layout.gate)<=1)
 assert(costumes.thorn?.spikes===true,'棘刺凝胶须复用 spikes 装束')
@@ -24,7 +24,8 @@ skills[1]=shard
 evolutions[0].skill=shard.id
 rewards.push(sword)
 monsters.push(guard)
-rooms.unshift(shrine)
+rooms.push(shrine)
+const shrinePlan=[rooms.length-1,1,2,3]
 layouts[shrine.id]=layout
 const { validate, createRun, start, step, choose, useSkill, skillsFor }=await import('../src/game')
 validate()
@@ -39,7 +40,7 @@ mage.dispose()
 // 复用实装机制模板。寒霜刻印让连锁技能附带减速，后续剑击读取同一状态增伤。
 const found=new Set<string>()
 for(let seed=1;seed<=48&&found.size<2;seed++){
-  const run=createRun(seed)
+  const run=createRun(seed,'knight','default','normal',false,shrinePlan)
   assert.equal(run.actors[1].name,guard.name)
   start(run)
   const events=Array.from({length:26},()=>step(run)).flat()
@@ -61,7 +62,7 @@ assert.equal(found.size,2)
 // SKILL-01：霜爆只占 0 号槽，验证范围内外伤害和冷却。
 assert.equal(skillsFor('knight').length,4)
 {
-  const run=createRun(2);run.auto=false;start(run)
+  const run=createRun(2,'knight','default','normal',false,shrinePlan);run.auto=false;start(run)
   const hero=run.actors[0]
   const spots=[[1.2,0],[3.6,0],[0,3.6],[-3.4,0]]
   for(let i=1;i<run.actors.length;i++){run.actors[i].x=hero.x+spots[i-1][0];run.actors[i].z=hero.z+spots[i-1][1]}

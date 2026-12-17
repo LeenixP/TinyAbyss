@@ -1,4 +1,4 @@
-import {createRun,start,step,choose,rooms,upgrades,rules,eventSkip} from '../src/game'
+import {createRun,start,step,choose,SLOTS,upgrades,rules,eventSkip} from '../src/game'
 import type {RuleId} from '../src/game'
 import assert from 'node:assert/strict'
 
@@ -21,7 +21,7 @@ const strategies:Strategy[]=[
 ]
 for(const st of strategies){
   let wins=0,seconds=0
-  const losses=rooms.map(()=>0)
+  const losses=Array.from({length:SLOTS},()=>0)
   for(let seed=1;seed<=count;seed++){
     const run=createRun(seed,'knight','default',rule)
     start(run)

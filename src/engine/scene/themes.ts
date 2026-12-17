@@ -16,5 +16,10 @@ export const garden:Theme={...crypt,
   metal:0xb08a54,flag:0x8f6c38,leaf:0x579e5a,crystal:0x9be7a4,
   portal:0x7dffb1,flame:0xffa64d,fog:0x486657,sky:0x0c1b18
 }
-export const themes={crypt,vault,forge,garden}
+/** 冰晶王座：冷色石材与冰蓝火焰。 */
+export const frost:Theme={...crypt,
+  stone:0x4f6a86,paving:0x7f97ad,cornice:0x9db8cf,cliff:0x263a52,metal:0xb9d6ea,flag:0x1f4f8a,
+  leaf:0x5fa7b8,crystal:0x9be8ff,portal:0x8cfaff,flame:0x7fd8ff,fog:0x3a6f95,sky:0x081826
+}
+export const themes={crypt,vault,forge,garden,frost}
 export type ThemeId=keyof typeof themes

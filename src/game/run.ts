@@ -1,4 +1,4 @@
-import { affixes, boonCaps, boons, classes, events, monsters, rewards, rooms, skills } from '../content/dungeon'
+import { affixes, boonCaps, boons, classes, events, monsters, plans, rewards, rooms, skills, SLOTS } from '../content/dungeon'
 import { outfits } from '../content/landscapes'
 import type { Actor, Rule, RuleId, Run, Skill, Unit, Upgrade } from './types'
 
@@ -23,6 +23,26 @@ const skillById = new Map(skills.map(skill => [skill.id, skill]))
 const affixById = new Map(affixes.map(affix => [affix.id, affix]))
 const bars = new Map<string, Skill[]>()
 
+/** 旧存档使用的经典房间顺序。 */
+export const CLASSIC_PLAN = [0, 1, 2, 3]
+
+/** 按种子选房间计划：同种子恒定，不消耗 run.rng。 */
+export function planOf(seed: number): number[] {
+  let h = (seed >>> 0) ^ 0x9e3779b9
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0
+  return [...plans[((h ^ (h >>> 16)) >>> 0) % plans.length]]
+}
+
+/** 房间计划必须恰好四个房位，且每个下标指向的模板房位与槽位一致。 */
+export function validPlan(plan: unknown): plan is number[] {
+  return Array.isArray(plan) && plan.length === SLOTS && plan.every((i, slot) => Number.isInteger(i) && rooms[i]?.tier === slot + 1)
+}
+
+export function roomOf(run: Run) {
+  return rooms[run.plan[run.room]]
+}
+
 /** 按职业取四槽技能栏。栏位顺序决定 HUD 的 1–4 与自动施放顺序。 */
 export function skillsFor(classId: string): Skill[] {
   const cached = bars.get(classId)
@@ -43,7 +63,7 @@ export function random(run: Run) {
 }
 
 export function unit(run: Run, id: number): Unit {
-  return roster.get(id ? rooms[run.room].spawns[id - 1].monster : run.classId)!
+  return roster.get(id ? roomOf(run).spawns[id - 1].monster : run.classId)!
 }
 
 export function mod(run: Run, name: keyof Upgrade['mods']) {
@@ -164,11 +184,12 @@ function enter(run: Run) {
   const previous = run.actors[0]
   const rule = ruleOf(run.rule)
   const home = { x: -0.83, z: 2.07 }
-  run.actors = [home, ...rooms[run.room].spawns].map(({ x, z }, id): Actor => {
+  const room = roomOf(run)
+  run.actors = [home, ...room.spawns].map(({ x, z }, id): Actor => {
     const def = unit(run, id), stats = derivedStats(run, id)
     const maxHp = stats.maxHp
     const hp = id === 0 && previous ? Math.min(maxHp, previous.hp + rule.roomHeal + maxHp - previous.maxHp) : maxHp
-    const aim = id === 0 ? rooms[run.room].spawns[0] : home
+    const aim = id === 0 ? room.spawns[0] : home
     return {
       id, model: def.model, name: def.name, x, z, facing: Math.atan2(aim.x - x, aim.z - z),
       motion: 'idle', progress: 0, hp, maxHp, shield: 0, crit: stats.crit,
@@ -178,12 +199,13 @@ function enter(run: Run) {
   })
 }
 
-export function createRun(seed: number, classId = 'knight', outfit = 'default', rule: RuleId = 'normal', endless = false): Run {
+export function createRun(seed: number, classId = 'knight', outfit = 'default', rule: RuleId = 'normal', endless = false, plan: number[] = planOf(seed)): Run {
   if (!classes.some(c => c.id === classId)) throw new Error('职业不存在')
   if (!Object.hasOwn(outfits, outfit)) throw new Error('外观不存在')
+  if (!validPlan(plan)) throw new Error('房间计划不存在')
   ruleOf(rule)
   const run: Run = {
-    version: 1, classId, rule, endless: !!endless, cycle: 0, outfit, rewarded: false, seed: seed >>> 0, rng: seed >>> 0, phase: 'ready', room: 0, actors: [],
+    version: 1, classId, rule, endless: !!endless, cycle: 0, plan: [...plan], outfit, rewarded: false, seed: seed >>> 0, rng: seed >>> 0, phase: 'ready', room: 0, actors: [],
     bossPhase: 1, time: 0, roomTime: 0, gold: 0, kills: 0, auto: true, cooldowns: [], queued: -1,
     upgrades: [], affix: null, event: null, choices: [], clearedAt: null
   }
@@ -196,7 +218,7 @@ export function start(run: Run) {
 }
 
 function nextRoom(run: Run) {
-  if (run.room + 1 === rooms.length) {
+  if (run.room + 1 === SLOTS) {
     run.room = 0
     if (run.endless) run.cycle++
   } else run.room++

@@ -1,5 +1,5 @@
 import { effects, icons, models, motions } from '../contracts/visual'
-import { affixes, boonCaps, boons, classes, events, evolutions, monsters, rewards, rooms, skills } from './dungeon'
+import { affixes, boonCaps, boons, classes, events, evolutions, monsters, plans, rewards, rooms, skills, SLOTS } from './dungeon'
 
 const catalog = { classes, monsters, rewards, boons, rooms, skills, affixes, evolutions, events }
 const statKeys = ['atk', 'def', 'maxHp', 'crit', 'chain', 'leech', 'retaliate', 'haste', 'freeze', 'execute', 'ward']
@@ -34,6 +34,8 @@ export function validate(custom: Partial<typeof catalog> = {}) {
   identities(c.evolutions, '进化')
   identities(c.events, '事件')
   identities(c.rooms, '房间')
+  check(c.rooms.every(r => [1, 2, 3, 4].includes(r.tier)) && (c.rooms.length < SLOTS || [1, 2, 3, 4].every(t => c.rooms.some(r => r.tier === t))), '房间房位')
+  check(plans.length > 0 && plans.every(p => p.length === SLOTS && p.every((i, slot) => rooms[i]?.tier === slot + 1)), '房间计划')
   check(c.classes.some(u => u.id === 'knight') && c.classes.every(u => u.model === 'hero') &&
     c.monsters.every(u => u.model !== 'hero'), '职业与怪物')
   for (const u of units) {
@@ -85,7 +87,7 @@ export function validate(custom: Partial<typeof catalog> = {}) {
   }
   for (const ev of c.events) check(ev.description.trim() && whole(ev.cost) && whole(ev.heal) && ev.cost > 0 && ev.heal > 0, ev.id + ' 事件数值')
   // 最后一次三选一时需仍有三个未获得的强化。
-  check(c.rooms.length === 1 || c.rewards.length >= c.rooms.length + 1, '可选强化不足')
+  check(c.rewards.length >= Math.min(c.rooms.length, SLOTS), '可选强化不足')
   const checkUpgrade = (r: { id: string; icon: any; description: string; kind: string; mods: Record<string, number> }, label: string) => {
     check(icons.includes(r.icon) && r.description.trim() && ['装备', '遗物', '技艺'].includes(r.kind), r.id + ' ' + label + '外观')
     const fields = Object.entries(r.mods)
@@ -105,7 +107,7 @@ export function validate(custom: Partial<typeof catalog> = {}) {
   }
   // 只统计单局最多能同时获得的增益。
   const sum = (stat: 'crit' | 'haste') => c.rewards.map(r => r.mods[stat] ?? 0).sort((a, b) => b - a)
-    .slice(0, c.rooms.length - 1).reduce((total, value) => total + value, 0)
+    .slice(0, Math.min(c.rooms.length, SLOTS) * 2).reduce((total, value) => total + value, 0)
   check(sum('haste') < 1 && c.classes.every(u => u.crit + sum('crit') <= 1), '冷却或暴击叠加越界')
   for (const room of c.rooms) {
     check(room.spawns.length > 0, room.id + ' 空房间')

@@ -1,4 +1,4 @@
-import { classes, cooldown, rooms, skillsFor, type Run } from '../game'
+import { classes, cooldown, rooms, skillsFor, SLOTS, type Run } from '../game'
 import { outfits } from '../content/landscapes'
 import type { Session } from '../session'
 import { button, meter, glyph, icon } from './components'
@@ -85,8 +85,8 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
       }
       outfitRow.hidden=!ready||unlocked.length<2
       for(const id of unlocked) btn('outfit-'+id).setAttribute('aria-pressed',String(id===r.outfit))
-      set(el('.floor span'),rooms[r.room].name)
-      set(el('.floor small'),r.endless?'轮'+(r.cycle+1)+' '+(r.room+1)+'/'+rooms.length:r.room+1+' / '+rooms.length)
+      set(el('.floor span'),rooms[r.plan[r.room]].name)
+      set(el('.floor small'),r.endless?'轮'+(r.cycle+1)+' '+(r.room+1)+'/'+SLOTS:r.room+1+' / '+SLOTS)
       set(el('.coins b'),String(r.gold))
       set(el('.hero-info strong'),hero.name)
       set(el('.hero-info em'),hero.shield?'护盾 '+hero.shield:'')

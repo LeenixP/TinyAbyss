@@ -9,12 +9,12 @@ import { costumes, layouts, layoutNames } from '../src/content/landscapes'
 import { themes } from '../src/engine/scene/themes'
 import { trialRooms } from '../src/content/dungeon'
 import {
-  affixes, boonCaps, boons, canUse, createRun, choose, cooldown, DT, derivedStats, ENDLESS_LIMITS, evolutions, events, eventBuy, eventSkip, monsters, previewAffix, restore, rooms, rules, ruleOf, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
+  affixes, boonCaps, boons, canUse, CLASSIC_PLAN, planOf, plans, SLOTS, createRun, choose, cooldown, DT, derivedStats, ENDLESS_LIMITS, evolutions, events, eventBuy, eventSkip, monsters, previewAffix, restore, rooms, rules, ruleOf, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
   type GameEvent, type RuleId, type Run
 } from '../src/game/index'
 
-function play(seed: number, pick = 0) {
-  const r = createRun(seed)
+function play(seed: number, pick = 0, plan = CLASSIC_PLAN) {
+  const r = createRun(seed, 'knight', 'default', 'normal', false, plan)
   const offers: string[][] = []
   const events: GameEvent[] = []
   start(r)
@@ -45,8 +45,8 @@ test('相同种子及输入重现所有结算与特效，改变种子改变奖�
 test('通关、转阶段、击杀奖励与战败结算', () => {
   const { run, events, offers } = play(2)
   assert.equal(run.phase, 'won')
-  assert.equal(offers.length, rooms.length - 1)
-  assert.equal(run.kills, rooms.reduce((n, room) => n + room.spawns.length, 0))
+  assert.equal(offers.length, SLOTS - 1)
+  assert.equal(run.kills, run.plan.reduce((n, i) => n + rooms[i].spawns.length, 0))
   assert.ok(run.gold > 0)
   assert.equal(run.bossPhase, 2)
   assert.ok(events.some(e => e.type === 'fx' && e.fx === 'warning'))
@@ -134,7 +134,7 @@ test('职业技能栏按职业切换：默认骑士四槽不变，祭司四槽�
 })
 
 test('星辉祭司自动与手动都能跑完一轮，职业装束与栏位一致', () => {
-  const auto = createRun(1, 'priest')
+  const auto = createRun(1, 'priest', 'default', 'normal', false, CLASSIC_PLAN)
   start(auto)
   while ((auto.phase === 'battle' || auto.phase === 'event') && auto.time < 180) {
     step(auto)
@@ -143,7 +143,7 @@ test('星辉祭司自动与手动都能跑完一轮，职业装束与栏位一�
   }
   assert.equal(auto.phase, 'won')
 
-  const manual = createRun(1, 'priest')
+  const manual = createRun(1, 'priest', 'default', 'normal', false, CLASSIC_PLAN)
   manual.auto = false
   start(manual)
   let guard = 0
@@ -172,7 +172,7 @@ test('ITEM-01 吸血武器与冷却遗物：可被抽到、无重复领取、极
   }
 
   // 首个三选一可抽到两个新奖励；选走 hourglass 后不再重复出现在后续选项。
-  const run = createRun(43)
+  const run = createRun(43, 'knight', 'default', 'normal', false, CLASSIC_PLAN)
   start(run)
   while ((run.phase === 'battle' || run.phase === 'event') && run.time < 180) {
     step(run)
@@ -190,7 +190,7 @@ test('ITEM-01 吸血武器与冷却遗物：可被抽到、无重复领取、极
   }
 
   // 吸血治疗封顶在生命上限，不溢出。
-  const healRun = createRun(43)
+  const healRun = createRun(43, 'knight', 'default', 'normal', false, CLASSIC_PLAN)
   start(healRun); step(healRun)
   while ((healRun.phase === 'battle' || healRun.phase === 'event') && healRun.choices.length === 0) { step(healRun); if (healRun.phase === 'event') eventSkip(healRun) }
   assert.equal(choose(healRun, healRun.choices.indexOf('bloodedge')), true)
@@ -274,12 +274,12 @@ test('MOB-01 棘刺凝胶变种：配色、掉落、死亡与普通凝胶不变'
   assert.equal(costumes.gel, undefined)
   const gel = monsters.find(m => m.id === 'gel')!
   assert.equal(gel.hp, 80); assert.equal(gel.name, '碧凝胶')
-  assert.equal(thorn.hp, 92); assert.equal(thorn.atk, 11)
+  assert.equal(thorn.hp, 86); assert.equal(thorn.atk, 11)
 
   const old = rooms[0].spawns
   rooms[0].spawns = [{ monster: 'thorn', x: 1.2, z: 1.2 }]
   try {
-    const r = createRun(1); start(r)
+    const r = createRun(1, 'knight', 'default', 'normal', false, CLASSIC_PLAN); start(r)
     const ev: GameEvent[] = []
     let guard = 0
     while ((r.phase === 'battle' || r.phase === 'event') && r.time < 30 && guard++ < 5000) { ev.push(...step(r)); if (r.phase === 'event') eventSkip(r) }
@@ -293,7 +293,9 @@ test('MOB-01 棘刺凝胶变种：配色、掉落、死亡与普通凝胶不变'
 
 
 test('MAP-01 废弃庭院主题与布局：新增主题/布局不改默认进度表', () => {
-  assert.deepEqual(rooms.map(r => r.id), ['crypt', 'bell', 'oath', 'forge'])
+  assert.deepEqual(CLASSIC_PLAN.map(i => rooms[i].id), ['crypt', 'bell', 'oath', 'forge'])
+  assert.equal(plans.length, 12)
+  assert.ok(plans.every(p => p.length === SLOTS && new Set(p.slice(0, 3).map(i => layouts[rooms[i].id].theme)).size === 3 && rooms[p[3]].tier === 4))
   assert.ok(Object.hasOwn(themes, 'garden'))
   assert.equal(layoutNames.courtyard, '废弃庭院')
   const l = layouts.courtyard
@@ -313,12 +315,12 @@ test('BOSS-01 首领配置数据化：锻王半径、周期与转阶段阈值来
     enrage: { label: '熔心暴怒', fx: 'fire', radius: 2.65, duration: 0.72 }
   })
   for (const phase of [1, 2] as const) {
-    const probe = createRun(2); probe.room = 3; probe.bossPhase = phase
+    const probe = createRun(2, 'knight', 'default', 'normal', false, CLASSIC_PLAN); probe.room = 3; probe.bossPhase = phase
     assert.equal(blastRadius(probe, probe.actors[1]), phase === 1 ? 1.65 : 2.18)
   }
 
   // 种子 2 通关流程中：阶段 I 每 3 次出手蓄力（时长 2.32），阶段 II 每 2 次出手（时长 1.82）。
-  const run = createRun(2); start(run)
+  const run = createRun(2, 'knight', 'default', 'normal', false, CLASSIC_PLAN); start(run)
   const slams: { phase: number; turns: number; duration: number }[] = []
   let lastTurns = -1, guard = 0
   while (run.phase !== 'won' && run.phase !== 'lost' && run.time < 180 && guard++ < 200000) {
@@ -359,9 +361,10 @@ test('BOSS-02 冰晶守卫：锥形预警与结算边界内外各一例，前摇
   assert.equal(costumes.frostguard?.colors?.glow, 0x8cfaff)
   assert.deepEqual(frostguardBoss.cone, {
     every: [6, 4], duration: [1.58, 1.28], range: [3.15, 3.75],
-    arc: [Math.PI * 0.52, Math.PI * 0.66], power: [1.35, 1.6]
+    arc: [Math.PI * 0.52, Math.PI * 0.66], power: [1.45, 1.7]
   })
-  assert.ok(rooms.every(r => r.spawns.every(s => s.monster !== 'frostguard')))
+  assert.ok(CLASSIC_PLAN.every(i => rooms[i].spawns.every(s => s.monster !== 'frostguard')))
+  assert.ok(rooms.some(r => r.spawns.some(s => s.monster === 'frostguard')), '冰晶守卫已进入房间模板目录')
 
   // 锥形边界判定：半径与角度边界含端点，超出即不中。
   const origin = { x: 0, z: 0 }, aim = { x: 1, z: 0 }, half = Math.PI / 4
@@ -374,7 +377,7 @@ test('BOSS-02 冰晶守卫：锥形预警与结算边界内外各一例，前摇
   rooms[0].spawns = [{ monster: 'frostguard', x: 0, z: 0 }]
   try {
     const trial = (place: (hero: any, boss: any) => void) => {
-      const run = createRun(2); run.auto = false; start(run)
+      const run = createRun(2, 'knight', 'default', 'normal', false, CLASSIC_PLAN); run.auto = false; start(run)
       const hero = run.actors[0], boss = run.actors[1]
       boss.x = 0; boss.z = 0; hero.x = 1; hero.z = 0
       boss.turns = frostguardBoss.cone!.every[0] - 1
@@ -427,7 +430,7 @@ test('MODE-01 单档困难规则：规则 ID 与数值派生入口、默认档�
   assert.throws(() => ruleOf('nightmare' as RuleId), /规则不存在/)
   assert.throws(() => createRun(2, 'knight', 'default', 'nightmare' as RuleId), /规则不存在/)
 
-  const normal = createRun(2), hard = createRun(2, 'knight', 'default', 'hard')
+  const normal = createRun(2, 'knight', 'default', 'normal', false, CLASSIC_PLAN), hard = createRun(2, 'knight', 'default', 'hard', false, CLASSIC_PLAN)
   assert.equal(normal.rule, 'normal'); assert.equal(hard.rule, 'hard')
   for (let id = 1; id < normal.actors.length; id++) {
     const def = monsters.find(m => m.id === rooms[0].spawns[id - 1].monster)!
@@ -488,7 +491,7 @@ test('MODE-02 无尽模式：四房循环、独立轮次、强化池耗尽与数
   assert.equal(legacyRestored.rule, 'normal')
 
   // 轮次成长与数值上限：前 10 轮每轮递增，之后加速，到第 40 轮封顶后保持不变。
-  const probe = createRun(3, 'knight', 'default', 'normal', true)
+  const probe = createRun(3, 'knight', 'default', 'normal', true, CLASSIC_PLAN)
   const def = monsters.find(m => m.id === rooms[0].spawns[0].monster)!
   const base = derivedStats(probe, 1)
   probe.cycle = 1; const step1 = derivedStats(probe, 1)
@@ -507,7 +510,7 @@ test('MODE-02 无尽模式：四房循环、独立轮次、强化池耗尽与数
   assert.deepEqual(derivedStats(normalProbe, 1), derivedStats(createRun(3), 1))
 
   // 种子 3 自动选首项可连续 10 轮：每轮 4 房循环，轮次独立递增，选卡 1–3 张且永不空选项。
-  const run = createRun(3, 'knight', 'default', 'normal', true); start(run)
+  const run = createRun(3, 'knight', 'default', 'normal', true, CLASSIC_PLAN); start(run)
   let guard = 0, picks = 0, minChoices = 4, maxChoices = 0, saved = 0, firstChoiceJson = ''
   const cycles = new Set<number>()
   while (run.cycle < 10 && run.phase !== 'lost' && guard++ < 2000000) {
@@ -585,16 +588,16 @@ test('EVENT-01 随机泉水：持久事件阶段、有种子抽取、购买/跳�
 })
 
 test('ENDLESS-03 旧版无尽存档迁移：第 10 轮之后的旧曲线存档按比例换算到当前曲线', () => {
-  const perCycle = rooms.reduce((n, room) => n + room.spawns.length, 0)
+  const perCycle = (run: Run) => run.plan.reduce((n, i) => n + rooms[i].spawns.length, 0)
   const fresh = createRun(3, 'knight', 'default', 'normal', true)
-  fresh.room = rooms.length - 1; fresh.cycle = 11; fresh.phase = 'choice'; fresh.choices = ['blade']
+  fresh.room = SLOTS - 1; fresh.cycle = 11; fresh.phase = 'choice'; fresh.choices = ['blade']
   assert.equal(choose(fresh, 0), true)
   assert.equal(fresh.cycle, 12); assert.equal(fresh.room, 0); assert.equal(fresh.phase, 'battle')
-  fresh.kills = 12 * perCycle
+  fresh.kills = 12 * perCycle(fresh)
   const toLegacy = (run: Run) => {
     const legacy = JSON.parse(save(run))
     for (const a of legacy.actors.slice(1)) {
-      const def = monsters.find(m => m.id === rooms[legacy.room].spawns[a.id - 1].monster)!
+      const def = monsters.find(m => m.id === rooms[legacy.plan[legacy.room]].spawns[a.id - 1].monster)!
       const maxHp = Math.round(def.hp * 2), atk = Math.round(def.atk * 1.8)
       a.hp = Math.round(a.hp * maxHp / a.maxHp); a.maxHp = maxHp; a.atk = atk
     }
@@ -620,20 +623,20 @@ test('ENDLESS-03 旧版无尽存档迁移：第 10 轮之后的旧曲线存档�
   const forged = JSON.parse(save(fresh)); forged.actors[1].maxHp += 1
   assert.throws(() => restore(JSON.stringify(forged)), /无效存档/)
   const early = createRun(3, 'knight', 'default', 'normal', true)
-  early.room = rooms.length - 1; early.cycle = 8; early.phase = 'choice'; early.choices = ['blade']
+  early.room = SLOTS - 1; early.cycle = 8; early.phase = 'choice'; early.choices = ['blade']
   assert.equal(choose(early, 0), true)
   assert.equal(early.cycle, 9)
-  early.kills = 9 * perCycle
+  early.kills = 9 * perCycle(early)
   assert.deepEqual(restore(save(early)), early)
   const earlyForged = JSON.parse(save(early)); earlyForged.actors[1].maxHp += 1
   assert.throws(() => restore(JSON.stringify(earlyForged)), /无效存档/)
 })
 
 test('S2A-01 旧版祭司、困难档与无尽存档迁移：按旧公式保存的属性换算到当前公式', () => {
-  const perCycle = rooms.reduce((n, room) => n + room.spawns.length, 0)
+  const perCycle = (run: Run) => run.plan.reduce((n, i) => n + rooms[i].spawns.length, 0)
   const toLegacy = (run: Run, hpK: number, atkK: number) => {
     for (const a of run.actors.slice(1)) {
-      const def = monsters.find(m => m.id === rooms[run.room].spawns[a.id - 1].monster)!
+      const def = monsters.find(m => m.id === rooms[run.plan[run.room]].spawns[a.id - 1].monster)!
       const maxHp = Math.round(def.hp * hpK), atk = Math.round(def.atk * atkK)
       a.hp = Math.round(a.hp * maxHp / a.maxHp); a.maxHp = maxHp; a.atk = atk
     }
@@ -653,9 +656,9 @@ test('S2A-01 旧版祭司、困难档与无尽存档迁移：按旧公式保存�
 
   // 困难 + 无尽第 12 轮：旧规则倍率 × 旧封顶曲线。
   const both = createRun(2, 'knight', 'default', 'hard', true)
-  both.room = rooms.length - 1; both.cycle = 11; both.phase = 'choice'; both.choices = ['blade']
+  both.room = SLOTS - 1; both.cycle = 11; both.phase = 'choice'; both.choices = ['blade']
   assert.equal(choose(both, 0), true)
-  both.kills = 12 * perCycle
+  both.kills = 12 * perCycle(both)
   const bothNow = restore(save(both))
   toLegacy(both, 1.15 * 2, 1.1 * 1.8)
   assert.deepEqual(restore(save(both)), bothNow)
@@ -665,4 +668,30 @@ test('S2A-01 旧版祭司、困难档与无尽存档迁移：按旧公式保存�
   forged.actors[1].maxHp += 1
   assert.throws(() => restore(save(forged)), /无效存档/)
   assert.deepEqual(restore(save(hardNow)), hardNow)
+})
+
+test('PLAN-01 房间计划：按种子选择、十二种组合覆盖、存档往返、旧档缺省与非法计划拒绝', () => {
+  assert.equal(plans.length, 12)
+  assert.deepEqual(planOf(2), planOf(2))
+  assert.ok(planOf(2).every((i, slot) => rooms[i].tier === slot + 1))
+  const seen = new Set<number>()
+  for (let seed = 1; seed <= 600; seed++) seen.add(plans.findIndex(p => p.join() === planOf(seed).join()))
+  assert.equal(seen.size, 12, '种子覆盖全部 12 种计划')
+
+  // 冰晶守卫与棘刺凝胶已进入正常流程。
+  assert.ok(plans.some(p => rooms[p[3]].spawns[0].monster === 'frostguard'))
+  assert.ok(plans.some(p => rooms[p[0]].spawns.some(s => s.monster === 'thorn')))
+  const frost = createRun(5, 'knight', 'default', 'normal', false, [0, 1, 2, 10])
+  assert.equal(frost.plan[3], 10); assert.equal(rooms[frost.plan[3]].name, '冰晶王座')
+  assert.equal(rooms[frost.plan[3]].spawns[0].monster, 'frostguard')
+
+  // 计划随存档保存；旧档缺省为经典顺序；非法计划被拒绝。
+  const run = createRun(5); start(run)
+  assert.deepEqual(restore(save(run)), run)
+  const legacy = JSON.parse(save(run)); delete legacy.plan
+  assert.deepEqual(restore(JSON.stringify(legacy)).plan, CLASSIC_PLAN)
+  assert.throws(() => createRun(5, 'knight', 'default', 'normal', false, [0, 1, 2]), /房间计划不存在/)
+  assert.throws(() => createRun(5, 'knight', 'default', 'normal', false, [0, 0, 2, 3]), /房间计划不存在/)
+  const forged = JSON.parse(save(run)); forged.plan = [0, 1, 2, 0]
+  assert.throws(() => restore(JSON.stringify(forged)), /房间计划/)
 })

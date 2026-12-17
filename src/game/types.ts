@@ -52,8 +52,10 @@ export interface Run {
   seed: number
   rng: number
   phase: 'ready' | 'battle' | 'choice' | 'event' | 'won' | 'lost'
-  /** 房间索引从 0 开始，当前房间配置见 rooms[run.room] */
+  /** 房位索引从 0 开始，当前房间模板见 rooms[run.plan[run.room]] */
   room: number
+  /** 本局四个房位各自选用的房间模板下标；旧档缺省为经典顺序。 */
+  plan: number[]
   /** actors[0] 固定为英雄 */
   actors: Actor[]
   bossPhase: 1 | 2
@@ -196,5 +198,7 @@ export interface EventDef {
 export interface Room {
   id: string
   name: string
+  /** 房位：1–3 为普通房，4 为首领房。 */
+  tier: 1 | 2 | 3 | 4
   spawns: (Point & { monster: string })[]
 }

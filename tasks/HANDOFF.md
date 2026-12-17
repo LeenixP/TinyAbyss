@@ -1,3 +1,16 @@
+# 第二十一阶段交接（S3 房间与首领按局变化）
+
+- 工作区 TinyAbyss。上一检查点 f96f28a（旧档迁移）。独立审查见 [QUALITY_AUDIT](QUALITY_AUDIT.md)。
+- 本阶段完成 S3：
+  - `content/dungeon.ts`：`Room` 新增 `tier`；`rooms` 由 4 个模板扩为 11 个（前 4 个保持经典顺序），新增 `SLOTS` 与 12 种 `plans`；棘刺凝胶、冰晶守卫进入正常流程。
+  - `game/types.ts`、`game/run.ts`：新增 `Run.plan`、`planOf`、`validPlan`、`roomOf`、`CLASSIC_PLAN`；`createRun` 可选传入计划；模拟、存档校验、会话、渲染、界面全部按计划取房间。
+  - `content/landscapes.ts`、`engine/scene/themes.ts`：新增七个变体布局与冰晶王座主题；`engine/stage.ts` 为冰晶王座换冷色轮廓光。
+  - 冰晶守卫数值上调到与锻王相近；`main.ts` 的首领试装入口给英雄生命 ×4、攻击 ×2。
+  - 测试：`PLAN-01` 覆盖计划选择、12 种组合、旧档缺省与非法计划；近战遮挡基准按种子 2 的新首房重算；失败示例种子改为 3，祭司自动通关改为种子 2，无尽界面测试改为种子 5。
+- 结果：标准模式首项 217/300、偏攻击 179/300、偏生存 247/300；困难模式 30/300、10/300、17/300。
+- 验证：check、validate、27 项测试、test:offline、test:visual 全过；实拍确认紫晶前厅、荆棘庭院、誓约回廊与冰晶王座。
+- 下一步：S2 关间商店（固定货架、存档校验、敌人重调），随后 S4 音效（默认静音）。
+
 # 第二十阶段交接（S2a 强化再平衡、职业平衡与困难档重调）
 
 - 工作区 TinyAbyss。上一检查点 1a53a39（无尽存档迁移与浸泡复测）。独立审查见 [QUALITY_AUDIT](QUALITY_AUDIT.md)。

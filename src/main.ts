@@ -1,4 +1,4 @@
-import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, eventBuy, eventSkip, validate, monsters, rooms } from './game'
+import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, eventBuy, eventSkip, validate, monsters, rooms, CLASSIC_PLAN } from './game'
 import { outfits } from './content/landscapes'
 import { World } from './engine/world'
 import { fit, mount, style } from './ui/hud'
@@ -15,7 +15,12 @@ function game(){
   const s=loadSession(params)
   if(params.has('capture')&&params.has('trial')){
     const trial=monsters.find(m=>m.id===params.get('trial'))
-    if(trial){rooms[0].spawns=[{monster:trial.id,x:1.35,z:.65}];s.run=createRun(s.run.seed,s.run.classId)}
+    if(trial){
+      rooms[0].spawns=[{monster:trial.id,x:1.35,z:.65}]
+      s.run=createRun(s.run.seed,s.run.classId,'default','normal',false,CLASSIC_PLAN)
+      // 试装首领时英雄没有强化：生命 ×4、攻击 ×2，保证能看完全部招式。
+      if(trial.model==='boss'){const h=s.run.actors[0];h.maxHp*=4;h.hp=h.maxHp;h.atk*=2}
+    }
   }
   const world=new World(root)
   const hud=mount(root,action)

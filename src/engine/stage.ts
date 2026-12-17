@@ -44,9 +44,9 @@ export class Stage {
     this.room=makeRoom(layout,seed)
     this.scene.background=this.room.sky
     this.scene.add(this.room.root)
-    const hot=layout.theme==='forge'
-    this.rim.color.setHex(hot?0xff6032:0x94d9ff)
-    this.sky.color.setHex(hot?0xd1b9ff:0xc4d7ff)
+    const hot=layout.theme==='forge',cold=layout.theme==='frost'
+    this.rim.color.setHex(hot?0xff6032:cold?0x8cfaff:0x94d9ff)
+    this.sky.color.setHex(hot?0xd1b9ff:cold?0xd4ecff:0xc4d7ff)
   }
   project(x:number,y:number,z:number){
     const v=this.projection.set(x,y,z).project(this.camera)

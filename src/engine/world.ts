@@ -92,7 +92,7 @@ export class World {
     this.current = run.actors
     this.outfit = run.outfit
     this.shake = 0
-    const room = rooms[run.room]
+    const room = rooms[run.plan[run.room]]
     this.stage.setRoom(layouts[room.id], run.seed + run.room)
     this.views = run.actors.map(a => {
       const view = buildUnit(a, this.layer, a.id ? room.spawns[a.id - 1].monster : run.classId, run, a.id === 0 ? outfits[run.outfit] : undefined)
@@ -183,7 +183,7 @@ export class World {
       const ease = Math.max(0, 1 - view.shoveAge / SHOVE)
       unit.root.position.set(a.x + view.shoveX * ease * ease, 0, a.z + view.shoveZ * ease * ease)
       unit.root.rotation.y = a.facing
-      const pose = layouts[rooms[run.room].id].intro?.[a.id]
+      const pose = layouts[rooms[run.plan[run.room]].id].intro?.[a.id]
       if (pose && run.roomTime < .27) {
         const [x, z, yaw] = pose
         const intro = 1 - run.roomTime / .27

@@ -1,11 +1,11 @@
-import { affixes, events, evolutions, monsters, previewAffix, rooms, ruleOf, skillsFor, upgrades, type Run } from '../game'
+import { affixes, events, evolutions, monsters, previewAffix, rooms, ruleOf, skillsFor, SLOTS, upgrades, type Run } from '../game'
 import { ACHIEVEMENTS, FIRST_WIN_OUTFIT, type Session } from '../session'
 import { outfits } from '../content/landscapes'
 import { glyph, icon, panel, button, item, divider } from './components'
 
 const time=(seconds:number)=>Math.floor(seconds/60)+' 分 '+Math.floor(seconds%60)+' 秒'
 function stats(run:Run){
-  return `<div class="stats"><div><small>抵达</small>${run.room+1} / ${rooms.length}</div><div><small>击败</small>${run.kills}</div><div><small>金币</small>${run.gold}</div><div><small>用时</small>${time(run.time)}</div></div>`
+  return `<div class="stats"><div><small>抵达</small>${run.room+1} / ${SLOTS}</div><div><small>击败</small>${run.kills}</div><div><small>金币</small>${run.gold}</div><div><small>用时</small>${time(run.time)}</div></div>`
 }
 const storageInfo={
   local:'自动保存到当前浏览器。移动文件前请导出存档。',
@@ -71,10 +71,10 @@ export function screen(s:Session){
       `,false,'event')
   }
   if(r.phase==='choice'){
-    const last=r.room===rooms.length-1
-    const nextLabel=r.endless&&last?`第 ${r.cycle+2} 轮　${glyph('layers')} ${rooms[0].name}`:`下一层　${glyph('layers')} ${rooms[(r.room+1)%rooms.length].name}`
+    const last=r.room===SLOTS-1
+    const nextLabel=r.endless&&last?`第 ${r.cycle+2} 轮　${glyph('layers')} ${rooms[r.plan[0]].name}`:`下一层　${glyph('layers')} ${rooms[r.plan[(r.room+1)%SLOTS]].name}`
     return panel('选择一项强化',`
-    <p class="sub">${rooms[r.room].name} 已清空${r.endless?`　·　第 ${r.cycle+1} 轮`:''}　·　进入下一层恢复 ${rule.roomHeal} 生命</p>
+    <p class="sub">${rooms[r.plan[r.room]].name} 已清空${r.endless?`　·　第 ${r.cycle+1} 轮`:''}　·　进入下一层恢复 ${rule.roomHeal} 生命</p>
     <div class="deck">${r.choices.map((key,i)=>item(upgrades[key],i)).join('')}</div>
     <div class="next">${nextLabel}</div>`,false,'choice')
   }
@@ -82,7 +82,7 @@ export function screen(s:Session){
     const won=r.phase==='won'
     return panel(won?'深渊已破晓':'火种熄灭',`
       ${icon(won?'crest':'skull','end-art')}
-      <p>${won?'熔火锻王倒下了。你带着余烬走出了地牢。':'止步于'+rooms[r.room].name+(r.endless?'（第 '+(r.cycle+1)+' 轮）':'')+'，换一种搭配再次挑战。'}</p>
+      <p>${won?(rooms[r.plan[r.room]].spawns[0].monster==='frostguard'?'冰晶守卫':'熔火锻王')+'倒下了。你带着余烬走出了地牢。':'止步于'+rooms[r.plan[r.room]].name+(r.endless?'（第 '+(r.cycle+1)+' 轮）':'')+'，换一种搭配再次挑战。'}</p>
       ${won?`<p class="muted">首胜成就已达成${r.rule==='hard'?' · 淬火成就已达成':''} · 新外观「${outfits[FIRST_WIN_OUTFIT].name}」可在开局装备。</p>`:''}
       ${!won&&r.endless?`<p class="muted">无尽最远纪录：第 ${s.archive.best} 轮。</p>`:''}
       ${stats(r)}

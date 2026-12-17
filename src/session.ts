@@ -93,8 +93,8 @@ export function saveArchive(archive:Archive,store:Store|null=defaultStore()):boo
 /** 复用本局击杀状态：已清房间的全部怪物 + 当前房间倒下的怪物。 */
 export function defeatedMonsters(run:Run):string[] {
   const out:string[]=[]
-  for(let i=0;i<run.room;i++)out.push(...rooms[i].spawns.map(s=>s.monster))
-  const spawns=rooms[run.room].spawns
+  for(let i=0;i<run.room;i++)out.push(...rooms[run.plan[i]].spawns.map(s=>s.monster))
+  const spawns=rooms[run.plan[run.room]].spawns
   for(const a of run.actors)if(a.id>0&&a.hp===0&&spawns[a.id-1])out.push(spawns[a.id-1].monster)
   return out
 }
