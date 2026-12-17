@@ -3,7 +3,7 @@ import { Stage } from '../engine/stage'
 import { Effects } from '../engine/effects'
 import { createActor, type ActorOptions } from '../engine/actors'
 import { groundShade } from '../engine/scene/atmosphere'
-import { layouts } from '../content/landscapes'
+import { layouts, layoutNames } from '../content/landscapes'
 import { rooms } from '../game'
 import { fit } from './hud'
 
@@ -21,7 +21,7 @@ export function studio(root:HTMLElement){
   const stage=new Stage(root),fx=new Effects(stage.scene)
   const panel=document.createElement('div')
   panel.className='studio'
-  panel.innerHTML=`<header><b>素材工坊</b>${select('模型',models)}${select('装束',Object.keys(presets))}${select('场景',rooms.map(r=>r.id),rooms.map(r=>r.name))}<button id="exit">退出</button></header>
+  panel.innerHTML=`<header><b>素材工坊</b>${select('模型',models)}${select('装束',Object.keys(presets))}${select('场景',Object.keys(layouts),Object.keys(layouts).map(id=>layoutNames[id]??id))}<button id="exit">退出</button></header>
     <footer><div>动作 ${select('动作',motions)}　特效 ${select('特效',effects)}
     <button id="emit">播放</button> <button id="hold">定格</button></div>
     <div>转向 <input type="range" min="-180" max="180" value="-4" aria-label="转向">　

@@ -3,7 +3,9 @@ import test from 'node:test'
 import { IMPACT } from '../src/contracts/visual'
 import { screen } from '../src/ui/screens'
 import { classes, rewards, thorn } from '../src/content/dungeon'
-import { costumes } from '../src/content/landscapes'
+import { costumes, layouts, layoutNames } from '../src/content/landscapes'
+import { themes } from '../src/engine/scene/themes'
+import { trialRooms } from '../src/content/dungeon'
 import {
   affixes, canUse, createRun, choose, cooldown, DT, evolutions, monsters, previewAffix, restore, rooms, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
   type GameEvent, type Run
@@ -280,4 +282,17 @@ test('MOB-01 棘刺凝胶变种：配色、掉落、死亡与普通凝胶不变'
     assert.ok(ev.some(e => e.type === 'fx' && e.fx === 'loot'))
     assert.equal(r.actors[1].hp, 0); assert.equal(r.actors[1].motion, 'death')
   } finally { rooms[0].spawns = old }
+})
+
+
+test('MAP-01 废弃庭院主题与布局：新增主题/布局不改默认进度表', () => {
+  assert.deepEqual(rooms.map(r => r.id), ['crypt', 'bell', 'oath', 'forge'])
+  assert.ok(Object.hasOwn(themes, 'garden'))
+  assert.equal(layoutNames.courtyard, '废弃庭院')
+  const l = layouts.courtyard
+  assert.equal(l.theme, 'garden'); assert.ok(Math.abs(l.gate) <= 1)
+  const tr = trialRooms.find(r => r.id === 'courtyard')!
+  assert.ok(tr && tr.spawns.length > 0)
+  assert.equal(l.intro!.length, tr.spawns.length + 1)
+  assert.ok(tr.spawns.every(s => monsters.some(m => m.id === s.monster)))
 })

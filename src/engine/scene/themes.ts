@@ -11,5 +11,10 @@ export const forge:Theme={...crypt,
   leaf:0xac5327,crystal:0xffb52b,portal:0xff6025,flame:0xff641c,fog:0xae3623,sky:0x200f20
 }
 export const vault:Theme={...crypt,stone:0x514f71,paving:0x807d99,flag:0x582a92,leaf:0x418784,crystal:0xc586ff,portal:0xad77ff,fog:0x44388a,sky:0x100f26}
-export const themes={crypt,vault,forge}
+export const garden:Theme={...crypt,
+  stone:0x666b58,paving:0x8a896c,cornice:0x9c9c7a,cliff:0x343b2f,
+  metal:0xb08a54,flag:0x8f6c38,leaf:0x579e5a,crystal:0x9be7a4,
+  portal:0x7dffb1,flame:0xffa64d,fog:0x486657,sky:0x0c1b18
+}
+export const themes={crypt,vault,forge,garden}
 export type ThemeId=keyof typeof themes

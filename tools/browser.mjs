@@ -276,6 +276,11 @@ async function workshop(){
   await page.getByLabel('转向').fill('65')
   await page.getByLabel('进度').fill('450')
   await inspect('12-studio')
+  const sceneSelect=page.getByLabel('场景')
+  assert.ok((await sceneSelect.locator('option').allTextContents()).includes('废弃庭院'))
+  await sceneSelect.selectOption('courtyard')
+  await inspect('15-courtyard')
+  await sceneSelect.selectOption('oath')
   const select=page.getByLabel('特效')
   for(const id of await select.locator('option').allTextContents()){
     await select.selectOption(id)

@@ -115,6 +115,11 @@ export const evolutions: Evolution[] = [
 
 function at(monster: string, x: number, z: number) { return { monster, x, z } }
 
+/** 非默认进度表的试装房间：供工坊/测试验收废弃庭院主题与出生点。 */
+export const trialRooms: Room[] = [
+  { id: 'courtyard', name: '废弃庭院', spawns: [at('thorn', 1.8, 1.4), at('veteran', -1.45, -2.3), at('gel', 2.8, -0.9)] }
+]
+
 export const rooms: Room[] = [
   { id: 'crypt', name: '幽烬地牢', spawns: [
     at('bones', 1.78, 2.05), at('gel', -2.95, 0.18), at('bones', -0.94, -2.65), at('gel', 2.18, -1.48)

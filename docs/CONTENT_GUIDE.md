@@ -31,3 +31,5 @@
 技能进化在 `evolutions` 表声明：`skill` 指定技能，`requires` 必须恰好两个已存在强化，`power`、`decay` 覆盖连锁的初始倍率与每跳衰减。当前「天罚雷暴」= 雷鸣回响 + 寒霜刻印 → 连环雷伤害 170%、弹射不衰减。属性页 pack 面板会显示条件与激活状态。
 
 怪物变种示例：`content/dungeon.ts` 的 `thorn` 棘刺凝胶复用 `gel` 数值并加上 `content/landscapes.ts` 的 `costumes.thorn.spikes` 与紫粉配色；它不在默认进度表，可临时替换房间 spawns 或经 examples 的试装室验证。
+
+主题/布局样例：`engine/scene/themes.ts` 的 `garden` 废弃庭院配色，`content/landscapes.ts` 的 `layouts.courtyard`（gate -0.32 与 intro 出生点）及 `dungeon.trialRooms` 的 courtyard 试装房间。它不在默认 4 房进度表，工坊场景下拉可选「废弃庭院」。

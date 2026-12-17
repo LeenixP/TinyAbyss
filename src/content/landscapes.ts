@@ -21,5 +21,8 @@ export const layouts:Record<string,Layout>={
     intro:[[-.65,2.46,1.14],[2.22,1.65,-.62],[-3.43,.98,.84],[-.89,-2.24,.28],[2.38,-1.62,-.12]]},
   bell:{theme:'crypt',gate:-.64,barrels:[[4.08,-3.9],[3.18,-3.93]],cache:[-3.8,-1.3],garden:[[3.9,-1.1],[-4.2,3.4],[3.2,4.67]]},
   oath:{theme:'vault',gate:.83,barrels:[[-4.12,-1.54]],cache:[-3.49,-3.53],garden:[[-4.12,2.03],[3.79,-3.8],[4.6,1.7]]},
-  forge:{theme:'forge',gate:0,barrels:[],garden:[[-4.27,-3.46],[4.07,-3.61],[4.59,.03],[-4.2,1.58]]}
+  forge:{theme:'forge',gate:0,barrels:[],garden:[[-4.27,-3.46],[4.07,-3.61],[4.59,.03],[-4.2,1.58]]},
+  courtyard:{theme:'garden',gate:-.32,barrels:[[3.92,3.18],[-3.52,-3.05]],cache:[3.31,-3.57],garden:[[4.15,.42],[-4.18,1.12],[.85,-3.92]],
+    intro:[[-.83,2.07,.6],[2.3,1.3,-.55],[-1.6,-1.2,.42],[2.4,-2,-.18]]}
 }
+export const layoutNames:Record<string,string>={crypt:'幽烬地牢',bell:'沉钟回廊',oath:'守誓者厅',forge:'熔火王座',courtyard:'废弃庭院'}
