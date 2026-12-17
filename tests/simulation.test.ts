@@ -628,3 +628,41 @@ test('ENDLESS-03 旧版无尽存档迁移：第 10 轮之后的旧曲线存档�
   const earlyForged = JSON.parse(save(early)); earlyForged.actors[1].maxHp += 1
   assert.throws(() => restore(JSON.stringify(earlyForged)), /无效存档/)
 })
+
+test('S2A-01 旧版祭司、困难档与无尽存档迁移：按旧公式保存的属性换算到当前公式', () => {
+  const perCycle = rooms.reduce((n, room) => n + room.spawns.length, 0)
+  const toLegacy = (run: Run, hpK: number, atkK: number) => {
+    for (const a of run.actors.slice(1)) {
+      const def = monsters.find(m => m.id === rooms[run.room].spawns[a.id - 1].monster)!
+      const maxHp = Math.round(def.hp * hpK), atk = Math.round(def.atk * atkK)
+      a.hp = Math.round(a.hp * maxHp / a.maxHp); a.maxHp = maxHp; a.atk = atk
+    }
+  }
+
+  // 祭司：旧版基础生命 125，迁移后与当前开局完全一致。
+  const priest = createRun(3, 'priest'); start(priest)
+  priest.actors[0].maxHp -= 3; priest.actors[0].hp -= 3
+  const priestNow = createRun(3, 'priest'); start(priestNow)
+  assert.deepEqual(restore(save(priest)), priestNow)
+
+  // 困难规则：旧版敌人 +15%/+10%。
+  const hard = createRun(2, 'knight', 'default', 'hard'); start(hard)
+  toLegacy(hard, 1.15, 1.1)
+  const hardNow = createRun(2, 'knight', 'default', 'hard'); start(hardNow)
+  assert.deepEqual(restore(save(hard)), hardNow)
+
+  // 困难 + 无尽第 12 轮：旧规则倍率 × 旧封顶曲线。
+  const both = createRun(2, 'knight', 'default', 'hard', true)
+  both.room = rooms.length - 1; both.cycle = 11; both.phase = 'choice'; both.choices = ['blade']
+  assert.equal(choose(both, 0), true)
+  both.kills = 12 * perCycle
+  const bothNow = restore(save(both))
+  toLegacy(both, 1.15 * 2, 1.1 * 1.8)
+  assert.deepEqual(restore(save(both)), bothNow)
+
+  // 数值既不符合旧公式也不符合当前公式的存档仍然被拒绝；当前存档往返不变。
+  const forged = createRun(2, 'knight', 'default', 'hard'); start(forged)
+  forged.actors[1].maxHp += 1
+  assert.throws(() => restore(save(forged)), /无效存档/)
+  assert.deepEqual(restore(save(hardNow)), hardNow)
+})
