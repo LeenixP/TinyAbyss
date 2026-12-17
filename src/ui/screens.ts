@@ -15,6 +15,10 @@ const storageInfo={
 const pair=(a:string,b:string)=>`<div class="pair">${a}${b}</div>`
 export function screen(s:Session){
   const r=s.run,h=r.actors[0],bar=skillsFor(r.classId)
+  if(s.conflict)return panel('存档冲突',`
+    <p>另一个窗口已保存了更新的进度，本窗口已停止自动保存，避免覆盖。</p>
+    <p class="muted">可以先导出本窗口的进度副本，再重新载入最新存档。</p>
+    ${pair(button('export','导出当前副本'),button('reload','重新载入','','gold'))}`,false)
   switch(s.panel){
     case 'settings':return panel('冒险设置',`
       ${button('quality','低占用模式 <em>'+(s.low?'已开启 · 24 帧':'已关闭 · 48 帧')+'</em>','','setting')}

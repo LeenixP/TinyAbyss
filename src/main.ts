@@ -58,6 +58,7 @@ function game(){
       case 'close':s.panel=null;s.pending=undefined;break
       case 'quality':s.low=!s.low;resize();break
       case 'export':download(r);break
+      case 'reload':location.reload();break
       case 'import':file.value='';file.click();break
       case 'accept':
         if(!s.pending)return
