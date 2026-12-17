@@ -1,7 +1,7 @@
 import { effects, icons, models, motions } from '../contracts/visual'
-import { classes, monsters, rewards, rooms, skills } from './dungeon'
+import { affixes, classes, monsters, rewards, rooms, skills } from './dungeon'
 
-const catalog = { classes, monsters, rewards, rooms, skills }
+const catalog = { classes, monsters, rewards, rooms, skills, affixes }
 const statKeys = ['atk', 'def', 'maxHp', 'crit', 'chain', 'leech', 'retaliate', 'haste', 'freeze', 'execute']
 const whole = (v: number) => Number.isInteger(v) && v >= 0
 const positive = (v: number) => Number.isFinite(v) && v > 0
@@ -27,6 +27,7 @@ export function validate(custom: Partial<typeof catalog> = {}) {
   identities(units, '单位')
   identities(c.skills, '技能')
   identities(c.rewards, '强化')
+  identities(c.affixes, '词条')
   identities(c.rooms, '房间')
   check(c.classes.some(u => u.id === 'knight') && c.classes.every(u => u.model === 'hero') &&
     c.monsters.every(u => u.model !== 'hero'), '职业与怪物')
@@ -52,6 +53,12 @@ export function validate(custom: Partial<typeof catalog> = {}) {
   for (const u of c.classes) {
     check(Array.isArray(u.skills) && u.skills.length === 4 && new Set(u.skills).size === 4 &&
       u.skills.every(id => skillIds.has(id)), u.id + ' 职业四槽技能')
+  }
+  for (const a of c.affixes) {
+    check(icons.includes(a.icon) && a.description.trim(), a.id + ' 词条外观')
+    const fields = Object.entries(a.mods)
+    check(fields.length && fields.every(([key, v]) => statKeys.includes(key) && positive(v) &&
+      (!['maxHp', 'def', 'atk', 'chain'].includes(key) || whole(v))), a.id + ' 词条属性')
   }
   // 最后一次三选一时需仍有三个未获得的强化。
   check(c.rooms.length === 1 || c.rewards.length >= c.rooms.length + 1, '可选强化不足')

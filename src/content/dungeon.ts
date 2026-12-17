@@ -1,4 +1,4 @@
-import type { Room, Skill, Unit, Upgrade } from '../game/types'
+import type { Affix, Room, Skill, Unit, Upgrade } from '../game/types'
 
 export const knight: Unit = {
   id: 'knight', model: 'hero', name: '余烬骑士', hp: 135, atk: 14, def: 3, crit: 0.12,
@@ -90,6 +90,15 @@ export const rewards: Upgrade[] = [
   { id: 'blood', name: '汲血石', kind: '遗物', icon: 'heart', description: '剑击和雷电伤害的 14% 转化为生命。', mods: { leech: 0.14 } },
   { id: 'spark', name: '赤焰之心', kind: '技艺', icon: 'flame', description: '暴击率 +28 个百分点，暴击造成双倍伤害。', mods: { crit: 0.28 } },
   { id: 'prism', name: '回流晶石', kind: '遗物', icon: 'gem', description: '所有技能冷却时间缩短 25%。', mods: { haste: 0.25 } }
+]
+
+/** 单一武器槽可选词条。同一时间只装一条；换词条是替换，不叠加。 */
+export const affixes: Affix[] = [
+  { id: 'edge', name: '锋刃铭文', description: '武器攻击 +2。', icon: 'sword', mods: { atk: 2 } },
+  { id: 'keen', name: '锐眼铭文', description: '暴击率 +8 个百分点。', icon: 'ring', mods: { crit: 0.08 } },
+  { id: 'ward', name: '守御铭文', description: '防御 +1，生命上限 +10。', icon: 'shield', mods: { def: 1, maxHp: 10 } },
+  { id: 'siphon', name: '汲能铭文', description: '造成的伤害 5% 转化为生命。', icon: 'heart', mods: { leech: 0.05 } },
+  { id: 'tempo', name: '疾驰铭文', description: '所有技能冷却时间缩短 10%。', icon: 'gem', mods: { haste: 0.1 } }
 ]
 
 function at(monster: string, x: number, z: number) { return { monster, x, z } }

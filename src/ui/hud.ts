@@ -104,7 +104,7 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
       set(btn('speed'),s.speed+'×')
       btn('start').hidden=!ready&&!(battle&&s.paused)
       set(el('.embark span'),ready?'开始冒险':'继续冒险')
-      const key=[r.phase,s.panel,s.low,r.seed,r.room,r.classId].join(':')
+      const key=[r.phase,s.panel,s.low,r.seed,r.room,r.classId,r.affix].join(':')
       if(force||old!==key){
         old=key
         overlay.innerHTML=screen(s)

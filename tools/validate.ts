@@ -1,4 +1,4 @@
-import { validate, rooms, monsters, classes, skills, upgrades } from '../src/game'
+import { validate, rooms, monsters, classes, skills, upgrades, affixes } from '../src/game'
 import { themes } from '../src/engine/scene/themes'
 import { layouts, costumes } from '../src/content/landscapes'
 import { createActor } from '../src/engine/actors'
@@ -36,4 +36,4 @@ for(const {model,id} of units) {
   }
   rig.dispose()
 }
-console.log(`内容与模型采样通过 · ${rooms.length} 房间 / ${skills.length} 技能 / ${Object.keys(upgrades).length} 强化 / ${models.length} 模型 / ${motions.length} 动作 / ${effects.length} 特效声明`)
+console.log(`内容与模型采样通过 · ${rooms.length} 房间 / ${skills.length} 技能 / ${Object.keys(upgrades).length} 强化 / ${affixes.length} 词条 / ${models.length} 模型 / ${motions.length} 动作 / ${effects.length} 特效声明`)

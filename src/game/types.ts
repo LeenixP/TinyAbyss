@@ -48,6 +48,8 @@ export interface Run {
   /** 待释放技能的索引，-1 为空 */
   queued: number
   upgrades: string[]
+  /** 单一武器槽的当前词条 ID，null 为无词条。换词条只替换、不叠加。 */
+  affix: string | null
   choices: string[]
   clearedAt: number | null
 }
@@ -101,6 +103,15 @@ export interface Upgrade {
   icon: IconId
   kind: '装备' | '遗物' | '技艺'
   mods: Partial<Record<'atk' | 'def' | 'maxHp' | 'crit' | 'chain' | 'leech' | 'retaliate' | 'haste' | 'freeze' | 'execute', number>>
+}
+
+export type Mods = Upgrade['mods']
+export interface Affix {
+  id: string
+  name: string
+  description: string
+  icon: IconId
+  mods: Mods
 }
 
 export interface Room {

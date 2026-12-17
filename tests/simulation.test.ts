@@ -3,7 +3,7 @@ import test from 'node:test'
 import { IMPACT } from '../src/contracts/visual'
 import { classes, rewards } from '../src/content/dungeon'
 import {
-  canUse, createRun, choose, cooldown, DT, restore, rooms, save, skills, skillsFor, start, step, useSkill, validate,
+  affixes, canUse, createRun, choose, cooldown, DT, previewAffix, restore, rooms, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
   type GameEvent, type Run
 } from '../src/game/index'
 
@@ -191,4 +191,41 @@ test('ITEM-01 吸血武器与冷却遗物：可被抽到、无重复领取、极
     assert.ok(healRun.actors[0].hp <= healRun.actors[0].maxHp)
     if (healRun.choices.length) choose(healRun, 0)
   }
+})
+
+
+test('AFFIX-01 武器词条：预览与实战一致、替换不叠加、卸下可逆、存档校验', () => {
+  assert.ok(affixes.length >= 3)
+  const run = createRun(2)
+  const base = statsOf(run)
+  const pv = previewAffix(run, 'keen')
+  assert.deepEqual(pv.before, base)
+  assert.ok(Math.abs(pv.after.crit - (base.crit + 0.08)) < 1e-9)
+  assert.ok(Math.abs(pv.delta.crit - 0.08) < 1e-9)
+  assert.equal(setAffix(run, 'keen'), true)
+  assert.deepEqual(statsOf(run), pv.after)
+  assert.equal(run.actors[0].crit, pv.after.crit)
+
+  // 换成 edge 会撤掉 keen，只留新词条，不叠加。
+  const pv2 = previewAffix(run, 'edge')
+  assert.equal(pv2.after.atk, base.atk + 2)
+  assert.equal(pv2.after.crit, base.crit)
+  assert.equal(setAffix(run, 'edge'), true)
+  assert.equal(run.actors[0].atk, pv2.after.atk)
+  assert.equal(run.actors[0].crit, base.crit)
+  assert.equal(setAffix(run, 'edge'), false)
+
+  // 卸下后回到原数值；未知词条拒绝。
+  assert.equal(setAffix(run, null), true)
+  assert.deepEqual(statsOf(run), base)
+  assert.equal(run.actors[0].atk, base.atk)
+  assert.equal(setAffix(run, 'missing'), false)
+
+  // 存档带槽位往返一致；坏词条拒绝；旧 v1 没有该字段时兼容为 null。
+  assert.equal(setAffix(run, 'ward'), true)
+  assert.deepEqual(restore(save(run)), run)
+  const bad = JSON.parse(save(run)); bad.affix = 'missing'
+  assert.throws(() => restore(JSON.stringify(bad)), /无效存档/)
+  const legacy = JSON.parse(save(createRun(2))); delete legacy.affix
+  assert.equal(restore(JSON.stringify(legacy)).affix, null)
 })

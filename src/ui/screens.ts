@@ -1,4 +1,4 @@
-import { rooms, skillsFor, upgrades, type Run } from '../game'
+import { affixes, previewAffix, rooms, skillsFor, upgrades, type Run } from '../game'
 import type { Session } from '../session'
 import { glyph, icon, panel, button, item, divider } from './components'
 
@@ -31,6 +31,9 @@ export function screen(s:Session){
       <div class="stats"><div><small>攻击</small>${h.atk}</div><div><small>防御</small>${h.def}</div><div><small>暴击</small>${Math.round(h.crit*100)}%</div><div><small>护盾</small>${h.shield}</div></div>
       <h3>随身装备与强化</h3><div class="item">${icon('sword','item-icon')}<div><strong>${r.classId==='priest'?'星杖与圣徽':'骑士剑与圆盾'}</strong><p>初始装备 · ${r.classId==='priest'?'星辉法术与祷言':'近身普攻与格挡'}</p></div></div>
       ${r.upgrades.map(key=>item(upgrades[key])).join('')||'<p class="muted">每次清场后可以选择一项强化。</p>'}
+      <h3>武器词条</h3>
+      <p class="muted">当前：${r.affix ? affixes.find(a=>a.id===r.affix)?.name : '未装备'} · 单槽替换，不叠加。</p>
+      <div class="affix-list">${affixes.map(a=>{const d=previewAffix(r,a.id).delta;const dt=[d.atk?`攻击 ${d.atk>0?'+':''}${d.atk}`:'',d.def?`防御 ${d.def>0?'+':''}${d.def}`:'',d.crit?`暴击 ${d.crit>0?'+':''}${Math.round(d.crit*100)}%`:'',d.maxHp?`生命 ${d.maxHp>0?'+':''}${d.maxHp}`:'',d.leech?`吸血 ${d.leech>0?'+':''}${Math.round(d.leech*100)}%`:'',d.haste?`冷却 -${Math.round(d.haste*100)}%`:''].filter(Boolean).join(' · ');return button('affix-'+a.id, `<strong>${a.name}</strong><small>${dt}</small>`, a.description, 'affix-chip'+(r.affix===a.id?' active':''))}).join('')}</div>
       ${divider}<p class="muted">击败 ${r.kills} 名敌人　·　${time(r.time)}</p>`)
     case 'restart':return panel('重新开始',`<p>放弃当前进度，使用新的随机种子开始冒险？</p>${pair(button('settings','取消'),button('fresh','开始新旅程','','gold'))}`)
     case 'import':return panel('导入冒险',`<p>用以下存档替换当前进度？</p>${stats(s.pending!)}${pair(button('settings','取消'),button('accept','确认导入','','gold'))}`)

@@ -1,6 +1,6 @@
 export type * from './types'
-export { createRun, DT, start, canUse, useSkill, choose, upgrades, cooldown, skillsFor } from './run'
+export { createRun, DT, start, canUse, useSkill, choose, upgrades, cooldown, skillsFor, statsOf, previewAffix, setAffix } from './run'
 export { step } from './step'
 export { save, restore } from './save'
 export { validate } from '../content/validate'
-export { classes, rooms, skills, monsters } from '../content/dungeon'
+export { classes, rooms, skills, monsters, affixes } from '../content/dungeon'

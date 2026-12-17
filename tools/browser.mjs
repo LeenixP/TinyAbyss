@@ -182,6 +182,24 @@ async function classSelect(){
   assert.equal((await step(1)).classId, 'knight')
   console.log('职业选择 · 星辉祭司栏位与装束切换、自动通关通过')
 }
+async function affixUI(){
+  await visit('?capture&seed=2')
+  await click('pack')
+  await page.locator('.affix-chip').first().waitFor()
+  assert.equal(await page.locator('.affix-chip').count(), 5)
+  await click('affix-edge')
+  let st=await step(1)
+  assert.equal(st.affix, 'edge'); assert.equal(st.actors[0].atk, 16)
+  await inspect('14-affix')
+  await click('affix-keen')
+  st=await step(1)
+  assert.equal(st.affix, 'keen'); assert.equal(st.actors[0].atk, 14)
+  assert.ok(Math.abs(st.actors[0].crit - 0.2) < 1e-9)
+  await click('affix-edge')
+  st=await step(1); assert.equal(st.affix, 'edge'); assert.equal(st.actors[0].crit, 0.12)
+  await page.keyboard.press('Escape')
+  console.log('武器词条 · 预览与实战一致、单槽替换不叠加通过')
+}
 async function workshop(){
   await visit('?studio')
   await page.locator('#hold').click()
@@ -205,6 +223,7 @@ try{
   await viewAudit()
   await route()
   await classSelect()
+  await affixUI()
   await workshop()
   console.log('Chrome '+browser.version()+' · file:// 断网 · 工坊全特效无异常'+(visual?' · 已写入 screenshots/':''))
 } catch(error){

@@ -1,10 +1,11 @@
-import { classes, monsters, rewards, rooms, skills } from '../content/dungeon'
+import { affixes, classes, monsters, rewards, rooms, skills } from '../content/dungeon'
 import type { Actor, Run, Skill, Unit, Upgrade } from './types'
 
 export const DT = 1 / 60
 export const upgrades: Record<string, Upgrade> = Object.fromEntries(rewards.map(item => [item.id, item]))
 const roster = new Map([...classes, ...monsters].map(unit => [unit.id, unit]))
 const skillById = new Map(skills.map(skill => [skill.id, skill]))
+const affixById = new Map(affixes.map(affix => [affix.id, affix]))
 const bars = new Map<string, Skill[]>()
 
 /** 按职业取四槽技能栏。栏位顺序决定 HUD 的 1–4 与自动施放顺序。 */
@@ -31,7 +32,45 @@ export function unit(run: Run, id: number): Unit {
 }
 
 export function mod(run: Run, name: keyof Upgrade['mods']) {
-  return run.upgrades.reduce((sum, key) => sum + (upgrades[key].mods[name] ?? 0), 0)
+  let sum = run.upgrades.reduce((total, key) => total + (upgrades[key].mods[name] ?? 0), 0)
+  if (run.affix) sum += affixById.get(run.affix)?.mods[name] ?? 0
+  return sum
+}
+
+export interface DerivedStats { atk: number; def: number; crit: number; maxHp: number; haste: number; leech: number }
+
+/** 纯计算的派生数值：传入候选词条不修改 run，用于界面预览。 */
+export function statsOf(run: Run, affixId: string | null = run.affix): DerivedStats {
+  const def = unit(run, 0)
+  const extra = (name: keyof Upgrade['mods']) => run.upgrades.reduce((total, key) => total + (upgrades[key].mods[name] ?? 0), 0) +
+    (affixId ? affixById.get(affixId)?.mods[name] ?? 0 : 0)
+  return { atk: def.atk + extra('atk'), def: def.def + extra('def'), crit: def.crit + extra('crit'),
+    maxHp: def.hp + extra('maxHp'), haste: extra('haste'), leech: extra('leech') }
+}
+
+export function previewAffix(run: Run, affixId: string | null) {
+  const before = statsOf(run, run.affix), after = statsOf(run, affixId)
+  const delta: DerivedStats = { atk: after.atk - before.atk, def: after.def - before.def, crit: after.crit - before.crit,
+    maxHp: after.maxHp - before.maxHp, haste: after.haste - before.haste, leech: after.leech - before.leech }
+  return { before, after, delta }
+}
+
+/** 替换单一武器槽的词条（null 卸下）。旧词条不会残留；返回是否发生变化。 */
+export function setAffix(run: Run, affixId: string | null): boolean {
+  if (affixId !== null && !affixById.has(affixId)) return false
+  if (run.affix === affixId) return false
+  const next = statsOf(run, affixId)
+  run.affix = affixId
+  const hero = run.actors[0]
+  if (hero) {
+    hero.atk = next.atk; hero.def = next.def; hero.crit = next.crit
+    if (hero.hp > 0) {
+      const gain = Math.max(0, next.maxHp - hero.maxHp)
+      hero.maxHp = next.maxHp
+      hero.hp = Math.min(hero.maxHp, hero.hp + gain)
+    } else hero.maxHp = next.maxHp
+  }
+  return true
 }
 
 export function cooldown(run: Run, index: number) {
@@ -82,7 +121,7 @@ export function createRun(seed: number, classId = 'knight'): Run {
   const run: Run = {
     version: 1, classId, seed: seed >>> 0, rng: seed >>> 0, phase: 'ready', room: 0, actors: [],
     bossPhase: 1, time: 0, roomTime: 0, gold: 0, kills: 0, auto: true, cooldowns: [], queued: -1,
-    upgrades: [], choices: [], clearedAt: null
+    upgrades: [], affix: null, choices: [], clearedAt: null
   }
   enter(run)
   return run

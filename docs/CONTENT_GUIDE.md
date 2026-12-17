@@ -23,3 +23,7 @@
 职业用 `Unit.skills` 声明四槽技能 ID（`skillsFor(classId)` 取栏）；新增技能可先用 `frostburst` 的近身范围伤害模板替换一个槽位试装。
 
 新增行为在 [模拟测试](../tests/simulation.test.ts) 补固定种子正反例。用 `npm run validate` 检查外观引用、几何和动作，用 `npm run examples` 运行 [试装样例](../examples/recipes.ts)。调平衡时复核通关与战败样本，避免靠删断言解决变化。最后在浏览器检查图标、提示文字、动作命中点和遮挡。
+
+## 武器词条
+
+`affixes` 定义单一武器槽的可选词条（icon、description、mods）。`setAffix(run, id)` 一次只装一条，再装会替换旧词条；`previewAffix(run, id).delta` 与 `statsOf(run)` 给出预览与实战一致的差值；`affix` 字段在旧 v1 存档缺省为 null。词条通过 `screens.ts` 的 pack 面板按钮（data-action `affix-<id>`）切换。

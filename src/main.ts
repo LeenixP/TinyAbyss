@@ -1,4 +1,4 @@
-import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, validate } from './game'
+import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, validate } from './game'
 import { World } from './engine/world'
 import { fit, mount, style } from './ui/hud'
 import { studio } from './ui/studio'
@@ -34,7 +34,9 @@ function game(){
   }
   function action(id:string){
     const r=s.run, slot=Number(id.split('-')[1])
-    if(id.startsWith('class-')){
+    if(id.startsWith('affix-')){
+      if(!setAffix(s.run,id.slice(6)))return
+    }else if(id.startsWith('class-')){
       const classId=id.slice(6)
       if(r.phase!=='ready'||classId===r.classId)return
       s.run=createRun(r.seed,classId);s.run.auto=r.auto

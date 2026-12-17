@@ -1,6 +1,6 @@
 import { motions } from '../contracts/visual'
-import { classes, rooms } from '../content/dungeon'
-import { cooldown, createRun, mod, skillsFor, unit, upgrades } from './run'
+import { affixes, classes, rooms } from '../content/dungeon'
+import { cooldown, createRun, mod, setAffix, skillsFor, unit, upgrades } from './run'
 import type { Point, Run } from './types'
 
 function check(ok: unknown, field: string): asserts ok {
@@ -23,6 +23,8 @@ export function restore(json: string): Run {
   let r: Run
   try { r = JSON.parse(json) } catch { throw new Error('存档不是有效的 JSON') }
   check(r && r.version === 1, '版本')
+  if (r.affix === undefined) r.affix = null
+  check(r.affix === null || (typeof r.affix === 'string' && affixes.some(a => a.id === r.affix)), '词条')
   check(integer(r.seed, 0xffffffff) && integer(r.rng, 0xffffffff), '种子')
   check(typeof r.classId === 'string' && classes.some(c => c.id === r.classId), '职业')
   check(integer(r.room, rooms.length - 1), '区域')
@@ -66,6 +68,7 @@ export function restore(json: string): Run {
   if (r.phase === 'ready') {
     initial.auto = r.auto
     check(r.room === 0 && r.time === 0, '开局')
+    if (r.affix) setAffix(initial, r.affix)
     return initial
   }
   if (r.phase === 'choice') check(!final && clear && alive, '选择')
