@@ -1,3 +1,14 @@
+# 第二十三阶段交接（S4 合成音效，默认静音）
+
+- 工作区 TinyAbyss。上一检查点 1e7ed80（S2）。独立审查见 [QUALITY_AUDIT](QUALITY_AUDIT.md)。
+- 本阶段完成 S4：
+  - `engine/sound.ts`：只用 WebAudio 振荡器与噪声合成的 17 种音效与地牢环境音；默认静音，启用后才创建 `AudioContext`，出错时静默降级。
+  - `session.ts`：会话新增 `sound` 设置（默认 false），随本机保存；`main.ts` 把模拟事件翻译成音效，页面隐藏时挂起。
+  - `ui/hud.ts`、`ui/screens.ts`、`ui/components.ts`、`ui/theme.css`：顶栏喇叭按钮与设置里的开关；顶栏间距收紧，避免第三个工具按钮把内容挤出 480 像素。
+  - 测试：新增声音开关的浏览器测试（默认静音、持久化、设置开关）；单元测试的会话对象补 `sound` 字段。
+- 验证：check、28 项测试、test:offline、test:visual（17 组）全过；实拍确认顶栏与开局界面。
+- 下一步：S6 收口——复测性能与浸泡、复核无尽推进、重拍留档截图、定稿 `QUALITY_REVIEW.md`。
+
 # 第二十二阶段交接（S2 关间商店）
 
 - 工作区 TinyAbyss。上一检查点 b454c92（S3）。独立审查见 [QUALITY_AUDIT](QUALITY_AUDIT.md)。

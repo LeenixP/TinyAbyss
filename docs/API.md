@@ -55,6 +55,11 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 - `ACHIEVEMENTS` 成就表（id、name、description、outfit）与 `settleEndless(archive, run)`：无尽模式随时记录到达过的最高轮次 `best`，进入第 5 / 10 / 20 轮分别发放 `endless-5`（外观 `voidviolet`）、`endless-10`（外观 `verdant`）、`endless-20`；幂等，标准模式不记录。
 - `Run.outfit`（默认 `default`，对应 `content/landscapes.ts` 的 `outfits`）与 `Run.rewarded` 随 v1 存档保存；旧档缺省为 `default` / `false`，未知外观与非法标记会被存档校验拒绝。
 
+## 会话设置与音效
+
+- 会话设置 `sound`（默认 `false`）与 `low`、`speed` 一起保存在 `tiny-abyss.v1` 外层；旧存档缺省为静音。
+- 音效由 `engine/sound.ts` 的 `Sound` 本地合成：只在用户点击开启后创建 `AudioContext`，按模拟事件播放，不参与结算；页面隐藏时挂起。
+
 ## 无尽模式字段
 
 - `Run.endless: boolean` 与 `Run.cycle: number` 随 v1 存档保存，旧档缺省 `false` / `0`；标准模式要求 `cycle === 0`，无尽模式不会出现 `won`。

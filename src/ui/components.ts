@@ -12,7 +12,9 @@ const glyphs={
   sword:'M4 20l5-5 M4 12l8 8 M8 13L18 3h3v3L11 16 M14 10l6-6',
   fast:'M3 6l6 6-6 6m9-12 6 6-6 6',
   arrow:'M5 12h14m-6-6 6 6-6 6',
-  spark:'M12 1Q11 11 2 12q9 1 10 11 1-10 10-11Q13 11 12 1Z'
+  spark:'M12 1Q11 11 2 12q9 1 10 11 1-10 10-11Q13 11 12 1Z',
+  sound:'M4 9v6h4l5 4V5L8 9z M16 9a4 4 0 0 1 0 6 M18.5 6.5a8 8 0 0 1 0 11',
+  mute:'M4 9v6h4l5 4V5L8 9z M16 9l5 6 M21 9l-5 6'
 }
 export const glyph=(id:keyof typeof glyphs)=>`<svg class="glyph" viewBox="0 0 24 24" fill="${['pause','play','spark'].includes(id)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[id]}"/></svg>`
 export const icon=(id:ArtId,cls='')=>`<span class="art ${cls}">${art(id)}</span>`

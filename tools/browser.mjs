@@ -419,6 +419,30 @@ async function shopPanel(){
   assert.equal(r.phase,'battle'); assert.equal(r.room,1); assert.equal(r.shop,null)
   console.log('关间商店 · 货架、购买、限购与离开通过')
 }
+async function soundUI(){
+  const ctx=await browser.newContext({offline:true,viewport:{width:480,height:540}})
+  const p=await ctx.newPage(); p.setDefaultTimeout(8000)
+  const errs=[]; p.on('pageerror',e=>errs.push(e.message))
+  await p.goto(url); await p.waitForSelector('body[data-ready] canvas')
+  // 默认静音；顶栏按钮开启后写入本机设置，刷新后保持；再点一次回到静音。
+  const btn=p.locator('[data-action="sound"]')
+  assert.equal(await btn.getAttribute('aria-pressed'),'false')
+  await btn.click()
+  assert.equal(await btn.getAttribute('aria-pressed'),'true')
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('tiny-abyss.v1')).sound),true)
+  await p.locator('[data-action="start"]').first().click()
+  await p.waitForTimeout(700)
+  await p.reload(); await p.waitForSelector('body[data-ready] canvas')
+  assert.equal(await p.locator('[data-action="sound"]').getAttribute('aria-pressed'),'true')
+  await p.locator('[data-action="settings"]').click()
+  assert.ok((await p.locator('[data-action="voice"]').innerText()).includes('已开启'))
+  await p.locator('[data-action="voice"]').click()
+  assert.equal(await p.locator('[data-action="sound"]').getAttribute('aria-pressed'),'false')
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('tiny-abyss.v1')).sound),false)
+  assert.deepEqual(errs,[])
+  await ctx.close()
+  console.log('声音 · 默认静音、顶栏与设置开关、持久化通过')
+}
 async function ruleUI(){
   const ctx=await browser.newContext({offline:true,viewport:{width:480,height:540}})
   const p=await ctx.newPage(); p.setDefaultTimeout(8000)
@@ -545,6 +569,7 @@ try{
   await outfitUI()
   await eventUI()
   await shopPanel()
+  await soundUI()
   await frostguardUI()
   await workshop()
   console.log('Chrome '+browser.version()+' · file:// 断网 · 工坊全特效无异常'+(visual?' · 已写入 screenshots/':''))

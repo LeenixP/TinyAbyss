@@ -105,7 +105,7 @@ test('META-02 首胜成就与外观解锁：同局只发一次，读档/重复�
   assert.deepEqual(archive.outfits, [FIRST_WIN_OUTFIT])
 
   // 重复读取胜利界面/存档不重复发奖。
-  const session = { run: won, paused: true, low: false, speed: 1 as const, panel: null, storage: 'local' as const, revision: 0, conflict: false, archive, imported: false }
+  const session = { run: won, paused: true, low: false, speed: 1 as const, panel: null, storage: 'local' as const, revision: 0, conflict: false, archive, imported: false, sound: false }
   const html = screen(session)
   assert.ok(html.includes('首胜成就已达成') && html.includes(outfits[FIRST_WIN_OUTFIT].name))
   assert.ok(screen(session).includes('首胜成就已达成'))
@@ -184,7 +184,7 @@ test('META-03 成就、最远轮次与外观解锁：困难通关、无尽轮次
   assert.equal(loadArchive(store).best, 25)
 
   // 档案页列出成就、外观与最远轮次。
-  const session = { run: endless, paused: true, low: false, speed: 1 as const, panel: 'codex' as const, storage: 'local' as const, revision: 0, conflict: false, archive, imported: false }
+  const session = { run: endless, paused: true, low: false, speed: 1 as const, panel: 'codex' as const, storage: 'local' as const, revision: 0, conflict: false, archive, imported: false, sound: false }
   const html = screen(session)
   assert.ok(html.includes('无尽最远') && html.includes('第 20 轮') && html.includes('尽头回望') && html.includes(outfits.voidviolet.name))
 })

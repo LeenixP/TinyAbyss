@@ -29,7 +29,7 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
     <div class="brand">${icon('crest')}Tiny Abyss</div>
     <div class="floor">${glyph('layers')}<span></span><small></small></div>
     <div class="coins">${icon('coin')}<b></b></div>
-    ${button('pack',glyph('bag'),'装备与属性','tool')}${button('settings',glyph('gear'),'设置与存档','tool')}
+    ${button('pack',glyph('bag'),'装备与属性','tool')}${button('sound',glyph('mute'),'声音','tool')}${button('settings',glyph('gear'),'设置与存档','tool')}
   </header>
   ${button('pack',icon('portrait','portrait')+'<div><strong></strong><em></em>'+meter('hp')+'</div>','查看英雄属性','hero-info')}
   <div class="boss-info">${icon('skull')}<strong></strong><em></em>${meter('boss-hp')}</div>
@@ -120,11 +120,18 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
         btn('pause').title=title;btn('pause').setAttribute('aria-label',title)
         btn('pause').dataset.status=String(paused)
       }
+      const sound=btn('sound')
+      if(sound.dataset.on!==String(s.sound)){
+        sound.dataset.on=String(s.sound)
+        sound.innerHTML=glyph(s.sound?'sound':'mute')
+        sound.title=s.sound?'声音已开启，点击静音':'已静音，点击开启声音'
+        sound.setAttribute('aria-label',sound.title);sound.setAttribute('aria-pressed',String(s.sound))
+      }
       btn('auto').setAttribute('aria-pressed',String(r.auto))
       set(btn('speed'),s.speed+'×')
       btn('start').hidden=!ready&&!(battle&&s.paused)
       set(el('.embark span'),ready?'开始冒险':'继续冒险')
-      const key=[r.phase,s.panel,s.low,r.seed,r.room,r.classId,r.rule,r.endless,r.cycle,r.outfit,r.affix,s.conflict,r.phase==='shop'&&r.shop?r.gold+':'+r.shop.map(o=>+o.sold).join(''):''].join(':')
+      const key=[r.phase,s.panel,s.low,r.seed,r.room,r.classId,r.rule,r.endless,r.cycle,r.outfit,r.affix,s.sound,s.conflict,r.phase==='shop'&&r.shop?r.gold+':'+r.shop.map(o=>+o.sold).join(''):''].join(':')
       if(force||old!==key){
         old=key
         overlay.innerHTML=screen(s)

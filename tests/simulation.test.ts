@@ -277,9 +277,9 @@ test('GROW-01 两次指定强化进化雷击：取得顺序无关、条件生效
   assert.ok(one.hp.slice(1).reduce((a, b) => a + b, 0) < echo.hp.slice(1).reduce((a, b) => a + b, 0))
 
   const run = createRun(2); start(run); run.upgrades = ['ice', 'echo']
-  const html = screen({ run, paused: true, low: false, speed: 1, panel: 'pack', storage: 'local', revision: 0, conflict: false, archive: emptyArchive(), imported: false })
+  const html = screen({ run, paused: true, low: false, speed: 1, panel: 'pack', storage: 'local', revision: 0, conflict: false, archive: emptyArchive(), imported: false, sound: false })
   assert.ok(html.includes('天罚雷暴') && html.includes('已激活'))
-  const inactive = screen({ run: { ...run, upgrades: ['ice'] }, paused: true, low: false, speed: 1, panel: 'pack', storage: 'local', revision: 0, conflict: false, archive: emptyArchive(), imported: false })
+  const inactive = screen({ run: { ...run, upgrades: ['ice'] }, paused: true, low: false, speed: 1, panel: 'pack', storage: 'local', revision: 0, conflict: false, archive: emptyArchive(), imported: false, sound: false })
   assert.ok(inactive.includes('天罚雷暴') && inactive.includes('未激活'))
 })
 

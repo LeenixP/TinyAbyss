@@ -1,9 +1,10 @@
-import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, eventBuy, eventSkip, shopBuy, shopLeave, validate, monsters, rooms, CLASSIC_PLAN } from './game'
+import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, eventBuy, eventSkip, shopBuy, shopLeave, validate, monsters, rooms, CLASSIC_PLAN, type GameEvent } from './game'
 import { outfits } from './content/landscapes'
 import { World } from './engine/world'
 import { fit, mount, style } from './ui/hud'
 import { studio } from './ui/studio'
 import { loadSession, download, persist, freshSeed } from './session'
+import { Sound, type Cue } from './engine/sound'
 
 const root=document.getElementById('game')!
 const params=new URLSearchParams(location.search)
@@ -24,6 +25,18 @@ function game(){
   }
   const world=new World(root)
   const hud=mount(root,action)
+  const sound=new Sound()
+  sound.setEnabled(s.sound)
+  /** 把模拟事件翻译成音效；只读事件，不参与结算。 */
+  function voices(events:GameEvent[]){
+    for(const e of events){
+      if(e.type==='text'){if(e.kind==='crit')sound.play('crit');else if(e.kind==='damage')sound.play(e.actor===0?'hurt':'hit');else if(e.kind==='heal')sound.play('heal')}
+      else if(e.fx==='shock')sound.play('slam')
+      else if(e.fx==='loot')sound.play('coin')
+      else if(e.fx==='spawn'||e.fx==='grow')sound.play('grow')
+      else sound.play(e.fx as Cue)
+    }
+  }
   const file=document.createElement('input')
   file.type='file';file.accept='.json,application/json'
   file.onchange=async()=>{
@@ -44,6 +57,9 @@ function game(){
   }
   function action(id:string){
     const r=s.run, slot=Number(id.split('-')[1])
+    sound.play('click')
+    if(id.startsWith('pick-'))sound.play('pick')
+    if(id.startsWith('shop-buy-'))sound.play('coin')
     if(id.startsWith('affix-')){
       if(!setAffix(s.run,id.slice(6)))return
     }else if(id.startsWith('class-')){
@@ -76,6 +92,7 @@ function game(){
         if(r.phase==='ready')start(r)
         else if(r.phase==='battle')s.paused=!s.paused
         break
+      case 'sound':case 'voice':s.sound=!s.sound;sound.setEnabled(s.sound);hud.toast(s.sound?'声音已开启':'已静音');break
       case 'auto':r.auto=!r.auto;hud.toast(r.auto?'自动施放技能':'手动技能 · 移动与普攻仍为自动');break
       case 'rule':{
         if(r.phase!=='ready')return
@@ -133,7 +150,10 @@ function game(){
     if(!tickable())return
     if(r.phase==='ready')world.update(r,frames*DT,[])
     else if(r.phase==='battle'){
-      for(let i=0;i<frames&&r.phase==='battle';i++)world.update(r,DT,step(r))
+      const events:GameEvent[]=[]
+      for(let i=0;i<frames&&r.phase==='battle';i++){events.push(...step(r));world.update(r,DT,events.splice(0))}
+      voices(events)
+      if((r.phase as string)==='lost')sound.play('lose')
     }else return
     if(r.phase!==previousPhase||Math.abs(r.time-lastSave)>1.6){
       persist(s);lastSave=r.time
@@ -175,6 +195,7 @@ function game(){
   window.addEventListener('resize',resize)
   window.addEventListener('pagehide',()=>persist(s))
   document.addEventListener('visibilitychange',()=>{
+    sound.setHidden(document.hidden)
     previous=performance.now()
     if(document.hidden)persist(s)
   })

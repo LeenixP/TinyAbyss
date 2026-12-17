@@ -25,6 +25,7 @@ export function screen(s:Session){
       ${r.phase==='ready'?button('rule','冒险规则 <em>'+rule.name+' · '+(rule.id==='normal'?'标准数值':'敌人更强')+'</em>','切换冒险规则','setting'):''}
       ${r.phase==='ready'?button('endless','冒险模式 <em>'+(r.endless?'无尽 · 四房循环':'标准 · 四房通关')+'</em>','切换冒险模式','setting'):''}
       ${button('quality','低占用模式 <em>'+(s.low?'已开启 · 24 帧':'已关闭 · 48 帧')+'</em>','','setting')}
+      ${button('voice','音效 <em>'+(s.sound?'已开启 · 本地合成':'已静音')+'</em>','','setting')}
       ${button('codex','冒险档案与图鉴 <em>'+s.archive.kills.length+' / '+monsters.length+'</em>','','setting')}
       ${button('help','操作指南'+glyph('arrow'),'','setting')}
       <p class="muted">${storageInfo[s.storage]}</p>
