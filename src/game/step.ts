@@ -1,0 +1,140 @@
+import { IMPACT } from '../contracts/visual'
+import { rooms, skills } from '../content/dungeon'
+import { blastRadius, distance, enrage, fx, impact, point, reach } from './combat'
+import { canUse, cooldown, DT, reward, unit } from './run'
+import type { Actor, GameEvent, Run } from './types'
+
+function skillIndex(run: Run, enemy: Actor) {
+  const hero = run.actors[0]
+  if (run.queued >= 0) {
+    if (canUse(run, run.queued)) return run.queued
+    run.queued = -1
+  }
+  if (!run.auto) return -1
+  // 足额治疗优先，随后依次检查范围和护盾余量。技能栏顺序决定同级优先级。
+  let other = -1
+  for (const [i, s] of skills.entries()) {
+    if (!canUse(run, i)) continue
+    if (s.effect.type === 'heal') {
+      if (hero.maxHp - hero.hp >= s.effect.amount) return i
+      continue
+    }
+    if (s.effect.type === 'guard' && hero.shield > 0) continue
+    if (s.range !== 0 && distance(hero, enemy) > reach(s.range, enemy)) continue
+    if (other === -1) other = i
+  }
+  return other
+}
+
+function act(run: Run, a: Actor, target: Actor, out: GameEvent[], dt: number) {
+  const spec = unit(run, a.id)
+  const index = a.id === 0 ? skillIndex(run, target) : -1
+  const skill = skills[index]
+  const range = reach(skill?.range ?? spec.reach, target)
+  const d = distance(a, target)
+  a.facing = Math.atan2(target.x - a.x, target.z - a.z)
+  if (d > range && skill?.range !== 0) {
+    const step = Math.min(spec.speed * dt, d - range + 0.001)
+    a.x += (target.x - a.x) / d * step
+    a.z += (target.z - a.z) / d * step
+    a.motion = a.id === 0 ? 'run' : 'walk'
+    return
+  }
+  if (!skill && a.cooldown > 0) {
+    a.motion = 'idle'
+    return
+  }
+  a.turns++
+  a.progress = 0
+  a.aim = point(target)
+  a.target = target.id
+  a.motion = skill?.motion ?? 'attack'
+  a.duration = skill?.duration ?? spec.swing
+  a.action = skill?.id ?? 'basic'
+  if (skill) {
+    run.queued = -1
+    run.cooldowns[index] = cooldown(run, index)
+    if (skill.range === 0) a.target = a.id
+  } else if (a.model === 'boss' && (a.turns % (run.bossPhase === 2 ? 2 : 3) === 1)) {
+    // 蓄力锁定地面，预警与撞击共用半径和时钟。
+    a.action = 'slam'
+    a.duration = run.bossPhase === 2 ? 1.82 : 2.32
+    fx(out, 'warning', a, a.aim, blastRadius(run), a.duration * IMPACT)
+  }
+}
+
+function tick(run: Run, a: Actor, out: GameEvent[]) {
+  if (a.hp === 0) {
+    a.progress = Math.min(1, a.progress + DT / a.duration)
+    return
+  }
+  if (run.clearedAt !== null) {
+    a.motion = a.id === 0 ? 'victory' : 'idle'
+    a.progress = Math.min(1, run.roomTime - run.clearedAt)
+    return
+  }
+  // 锤击前摇不受减速与转阶段影响，保证预警持续时间准确。
+  const dt = a.chill && a.action !== 'slam' ? DT * 0.65 : DT
+  a.chill = Math.max(0, a.chill - DT)
+  a.cooldown = Math.max(0, a.cooldown - dt)
+  if (a.action || a.motion === 'hit') {
+    const before = a.progress
+    a.progress = Math.min(1, a.progress + dt / a.duration)
+    if (a.action && before < IMPACT && a.progress >= IMPACT) impact(run, out, a)
+    if (a.progress < 1 || !a.hp) return
+    if (a.action === 'basic' || a.action === 'slam') {
+      a.cooldown = unit(run, a.id).recovery * (a.model === 'boss' && run.bossPhase === 2 ? 0.62 : 1)
+    }
+    a.action = ''
+    a.progress = 0
+  }
+  if (a.model === 'boss' && a.hp <= a.maxHp * 0.5 && run.bossPhase === 1) enrage(run, out, a)
+  const target = a.id ? run.actors[0] : run.actors.slice(1).filter(b => b.hp)
+    .sort((b, c) => distance(a, b) - distance(a, c))[0]
+  if (target?.hp) act(run, a, target, out, dt)
+}
+
+/** 怪群软分离。推力只作用在怪物之间，玩家不被挤离已锁定位置。 */
+function separate(actors: Actor[]) {
+  const clamp = (v: number) => Math.max(-3.8, Math.min(3.8, v))
+  for (let i = 1; i < actors.length; i++) {
+    const a = actors[i]
+    if (!a.hp) continue
+    for (let j = i + 1; j < actors.length; j++) {
+      const b = actors[j]
+      if (!b.hp) continue
+      const d = distance(a, b)
+      if (d >= 1.55) continue
+      const k = (1.55 - d) * 0.25
+      const dx = d ? (a.x - b.x) / d * k : k
+      const dz = d ? (a.z - b.z) / d * k : 0
+      a.x = clamp(a.x + dx)
+      a.z = clamp(a.z + dz)
+      b.x = clamp(b.x - dx)
+      b.z = clamp(b.z - dz)
+    }
+  }
+}
+
+/** 一次只推进 1 个固定帧。局外阶段保持静止，不产生事件。 */
+export function step(run: Run): GameEvent[] {
+  const out: GameEvent[] = []
+  if (run.phase !== 'battle') return out
+  run.time += DT
+  run.roomTime += DT
+  run.cooldowns = run.cooldowns.map(c => Math.max(0, c - DT))
+  for (const a of run.actors) tick(run, a, out)
+  separate(run.actors)
+  const hero = run.actors[0]
+  if (run.clearedAt === null && (!hero.hp || run.actors.slice(1).every(a => !a.hp))) {
+    run.queued = -1
+    run.clearedAt = run.roomTime
+    for (const a of run.actors) a.action = ''
+  }
+  if (run.clearedAt !== null && run.roomTime - run.clearedAt >= 1.28) {
+    if (!hero.hp) run.phase = 'lost'
+    else if (run.room + 1 === rooms.length) run.phase = 'won'
+    else reward(run)
+  }
+  return out
+}

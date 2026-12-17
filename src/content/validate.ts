@@ -1,0 +1,70 @@
+import { effects, icons, models, motions } from '../contracts/visual'
+import { classes, monsters, rewards, rooms, skills } from './dungeon'
+
+const catalog = { classes, monsters, rewards, rooms, skills }
+const statKeys = ['atk', 'def', 'maxHp', 'crit', 'chain', 'leech', 'retaliate', 'haste', 'freeze', 'execute']
+const whole = (v: number) => Number.isInteger(v) && v >= 0
+const positive = (v: number) => Number.isFinite(v) && v > 0
+
+function check(test: unknown, where: string) {
+  if (!test) throw new Error('内容校验失败 · ' + where)
+}
+
+function identities(list: { id: string; name: string }[], kind: string) {
+  const seen = new Set<string>()
+  check(list.length > 0, '缺少' + kind)
+  for (const item of list) {
+    check(/^[a-z][a-z0-9_-]*$/.test(item.id) && item.name.trim(), kind + ' ID 或名称 ' + item.id)
+    check(!seen.has(item.id), kind + ' ID 重复 ' + item.id)
+    seen.add(item.id)
+  }
+}
+
+/** 替换单个分类可在不修改全局注册表的情况下校验草稿。 */
+export function validate(custom: Partial<typeof catalog> = {}) {
+  const c = { ...catalog, ...custom }
+  const units = [...c.classes, ...c.monsters]
+  identities(units, '单位')
+  identities(c.skills, '技能')
+  identities(c.rewards, '强化')
+  identities(c.rooms, '房间')
+  check(c.classes.some(u => u.id === 'knight') && c.classes.every(u => u.model === 'hero') &&
+    c.monsters.every(u => u.model !== 'hero'), '职业与怪物')
+  for (const u of units) {
+    check(models.includes(u.model) && effects.includes(u.fx), u.id + ' 模型或特效')
+    check(whole(u.hp) && u.hp > 0 && whole(u.atk) && u.atk > 0 && whole(u.def) &&
+      [u.reach, u.speed, u.recovery].every(positive) && u.crit >= 0 && u.crit <= 1 &&
+      u.swing >= 0.001 && u.swing <= 60, u.id + ' 单位数值')
+  }
+  for (const s of c.skills) {
+    check(!['basic', 'slam'].includes(s.id), s.id + ' 保留动作')
+    check(icons.includes(s.icon) && effects.includes(s.fx) && motions.includes(s.motion) &&
+      ['attack', 'block', 'cast'].includes(s.motion), s.id + ' 图标、特效或动作')
+    check(s.description.trim() && positive(s.cooldown) && s.duration >= 0.001 && s.duration <= 60, s.id + ' 冷却或持续时间')
+    const e = s.effect
+    if (e.type === 'damage') {
+      check(positive(s.range) && positive(e.power) && (e.jumps === undefined || whole(e.jumps)), s.id + ' 伤害')
+    } else {
+      check(['guard', 'heal'].includes(e.type) && s.range === 0 && whole(e.amount) && e.amount > 0, s.id + ' 自身效果')
+    }
+  }
+  // 最后一次三选一时需仍有三个未获得的强化。
+  check(c.rooms.length === 1 || c.rewards.length >= c.rooms.length + 1, '可选强化不足')
+  for (const r of c.rewards) {
+    check(icons.includes(r.icon) && r.description.trim() && ['装备', '遗物', '技艺'].includes(r.kind), r.id + ' 强化外观')
+    const fields = Object.entries(r.mods)
+    check(fields.length && fields.every(([key, v]) => statKeys.includes(key) && positive(v) &&
+      (!['maxHp', 'def', 'atk', 'chain'].includes(key) || whole(v))), r.id + ' 强化属性')
+  }
+  // 只统计单局最多能同时获得的增益。
+  const sum = (stat: 'crit' | 'haste') => c.rewards.map(r => r.mods[stat] ?? 0).sort((a, b) => b - a)
+    .slice(0, c.rooms.length - 1).reduce((total, value) => total + value, 0)
+  check(sum('haste') < 1 && c.classes.every(u => u.crit + sum('crit') <= 1), '冷却或暴击叠加越界')
+  for (const room of c.rooms) {
+    check(room.spawns.length > 0, room.id + ' 空房间')
+    for (const spawn of room.spawns) {
+      check(c.monsters.some(u => u.id === spawn.monster), room.id + ' 怪物 ' + spawn.monster)
+      check(Math.abs(spawn.x) <= 3.8 && Math.abs(spawn.z) <= 3.8, room.id + ' 出生点')
+    }
+  }
+}

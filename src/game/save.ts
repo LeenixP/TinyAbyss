@@ -1,0 +1,73 @@
+import { motions } from '../contracts/visual'
+import { rooms, skills } from '../content/dungeon'
+import { cooldown, createRun, mod, unit, upgrades } from './run'
+import type { Point, Run } from './types'
+
+function check(ok: unknown, field: string): asserts ok {
+  if (!ok) throw new Error('无效存档 · ' + field)
+}
+
+function scalar(v: unknown, max = 1e8, min = 0): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && min <= v && v <= max
+}
+function integer(v: unknown, max = 1e8) { return scalar(v, max) && Number.isInteger(v) }
+function point(p: Point) { return p && scalar(p.x, 4.5, -4.5) && scalar(p.z, 4.5, -4.5) }
+
+/** 保存所有计时、随机流和动作前摇，避免重载时重复结算或免费刷新技能。 */
+export function save(run: Run): string {
+  return JSON.stringify(run)
+}
+
+export function restore(json: string): Run {
+  check(typeof json === 'string' && json.length <= 256 * 1024, '大小')
+  let r: Run
+  try { r = JSON.parse(json) } catch { throw new Error('存档不是有效的 JSON') }
+  check(r && r.version === 1, '版本')
+  check(integer(r.seed, 0xffffffff) && integer(r.rng, 0xffffffff), '种子')
+  check(typeof r.classId === 'string' && integer(r.room, rooms.length - 1), '区域')
+  const initial = createRun(r.seed, r.classId)
+  check(['ready', 'battle', 'choice', 'won', 'lost'].includes(r.phase), '阶段')
+  check([1, 2].includes(r.bossPhase) && typeof r.auto === 'boolean', '模式')
+  check(scalar(r.time) && scalar(r.roomTime, r.time) && (r.clearedAt === null || scalar(r.clearedAt, r.roomTime)), '计时')
+  check(integer(r.gold) && integer(r.kills), '战果')
+  check(Array.isArray(r.upgrades) && r.upgrades.length === r.room &&
+    Array.isArray(r.choices) && r.choices.length === (r.phase === 'choice' ? 3 : 0), '奖励数量')
+  const ids = [...r.upgrades, ...r.choices]
+  check(new Set(ids).size === ids.length && ids.every(id => typeof id === 'string' && Object.hasOwn(upgrades, id)), '奖励')
+  check(r.queued === -1 || integer(r.queued, skills.length - 1), '待施放技能')
+  check(Array.isArray(r.cooldowns) && r.cooldowns.length === skills.length &&
+    r.cooldowns.every((c, i) => scalar(c, cooldown(r, i))), '冷却')
+  check(Array.isArray(r.actors) && r.actors.length === rooms[r.room].spawns.length + 1, '单位数量')
+  r.actors.forEach((a, id) => {
+    const spec = unit(r, id)
+    check(a && a.id === id && a.name === spec.name && a.model === spec.model, '单位身份')
+    check(point(a) && point(a.aim) && scalar(a.facing, Math.PI, -Math.PI), '坐标')
+    check(a.maxHp === spec.hp + (id ? 0 : mod(r, 'maxHp')) && integer(a.hp, a.maxHp) && integer(a.shield), '生命')
+    check(a.atk === spec.atk + (id ? 0 : mod(r, 'atk')) && a.def === spec.def + (id ? 0 : mod(r, 'def')) &&
+      a.crit === spec.crit + (id ? 0 : mod(r, 'crit')), '属性')
+    check(motions.includes(a.motion) && (a.motion === 'death') === (a.hp === 0), '动作')
+    check(integer(a.turns) && integer(a.target, r.actors.length - 1) && scalar(a.chill) && scalar(a.cooldown), '行动')
+    check(scalar(a.duration, 60, 0.001) && scalar(a.progress, 1), '动作计时')
+    if (a.action) {
+      const skill = skills.find(s => s.id === a.action)
+      const melee = a.action === 'basic' || (a.model === 'boss' && a.action === 'slam')
+      check(a.hp && (melee || (skill && id === 0)) && a.motion === (melee ? 'attack' : skill?.motion), '技能')
+      check(id ? a.target === 0 : (a.target === 0) === (skill?.range === 0), '技能目标')
+    } else check(a.action === '', '动作标记')
+  })
+  const alive = r.actors[0].hp > 0
+  const clear = r.actors.slice(1).every(a => a.hp === 0)
+  check((r.clearedAt !== null) === (!alive || clear), '清场时刻')
+  check(r.kills === rooms.slice(0, r.room).reduce((n, room) => n + room.spawns.length, 0) +
+    r.actors.slice(1).filter(a => a.hp === 0).length, '击杀')
+  const final = r.room === rooms.length - 1
+  if (r.phase === 'ready') {
+    initial.auto = r.auto
+    check(r.room === 0 && r.time === 0, '开局')
+    return initial
+  }
+  if (r.phase === 'choice') check(!final && clear && alive, '选择')
+  if (r.phase === 'won') check(final && clear && alive, '胜利')
+  if (r.phase === 'lost') check(!alive, '战败')
+  return r
+}

@@ -1,0 +1,117 @@
+import * as T from 'three'
+import { Stage } from './stage'
+import { createActor, type ActorOptions } from './actors'
+import { Effects, seal } from './effects'
+import { layouts } from './scene/room'
+import { groundShade, disposeTree } from './scene/atmosphere'
+import { IMPACT } from '../contracts/visual'
+import { blastRadius } from '../game/combat'
+import type { Run, GameEvent, Actor } from '../game/types'
+
+function buildUnit(actor:Actor,parent:HTMLElement){
+  const options:ActorOptions=actor.name==='守誓剑士'?{helmet:'horned',shield:true,colors:{glow:0x78f6ff}}:{}
+  options.scale={hero:1.2,skeleton:1.11,boss:1.18,slime:1.08}[actor.model]
+  const unit=createActor(actor.model,options)
+  const size=actor.model==='boss'?3.95:actor.model==='slime'?2:1.86
+  const foot=new T.Group()
+  foot.add(groundShade(0,0,size,size*.91,.9))
+  const circle=actor.id===0?seal(1,0xffdf80):undefined
+  if(circle){circle.position.y=.035;foot.add(circle)}
+  const bar=document.createElement('div')
+  bar.className='vital '+actor.model
+  bar.innerHTML='<i></i>'
+  parent.append(bar)
+  return {unit,bar,foot,circle}
+}
+
+export class World {
+  readonly stage:Stage
+  readonly fx:Effects
+  private views:ReturnType<typeof buildUnit>[]=[]
+  private labels:{el:HTMLElement;age:number;top:number}[]=[]
+  private layer=document.createElement('div')
+  private current?:Actor[]
+  private time=0
+  low=false
+  constructor(parent:HTMLElement){
+    this.stage=new Stage(parent)
+    this.fx=new Effects(this.stage.scene)
+    this.layer.className='labels'
+    parent.append(this.layer)
+  }
+  private reset(run:Run){
+    this.fx.clear()
+    this.labels=[];this.layer.replaceChildren()
+    for(const {unit,foot} of this.views) { unit.dispose();disposeTree(foot) }
+    this.current=run.actors
+    this.stage.setRoom(layouts[run.room],run.seed+run.room)
+    this.views=run.actors.map(a=>{
+      const view=buildUnit(a,this.layer)
+      this.stage.scene.add(view.unit.root,view.foot)
+      if(a.action==='slam' && a.progress<IMPACT){
+        this.fx.emit({type:'fx',fx:'warning',from:a,to:a.aim,duration:a.duration*IMPACT,radius:blastRadius(run)})
+        this.fx.advance(a.duration*a.progress)
+      }
+      return view
+    })
+    if(run.roomTime===0&&run.phase==='battle') {
+      const h=run.actors[0]
+      this.fx.emit({type:'fx',fx:'spawn',from:h,to:h,radius:1.48,duration:.79})
+    }
+  }
+  update(run:Run,dt:number,events:GameEvent[]){
+    if(run.actors!==this.current)this.reset(run)
+    this.time+=dt
+    this.fx.advance(dt)
+    for(let i=this.labels.length-1;i>=0;i--){
+      const label=this.labels[i]
+      label.age+=dt
+      if(label.age>.91){label.el.remove();this.labels.splice(i,1)}
+    }
+    for(const e of events){
+      if(e.type==='fx')this.fx.emit(e,this.low)
+      else {
+        const pos=this.stage.project(e.at.x,this.views[e.actor].unit.height+.24,e.at.z)
+        const el=document.createElement('b')
+        el.className='float '+e.kind
+        el.textContent=e.text
+        const offset=this.labels.filter(l=>Math.abs(l.top-pos.y)<18&&l.age<.28).length
+        el.style.left=pos.x+(offset%3-1)*13+'px'
+        this.layer.append(el)
+        this.labels.push({el,age:0,top:pos.y-9-(offset%3)*13})
+      }
+    }
+  }
+  draw(run:Run){
+    if(run.actors!==this.current)this.reset(run)
+    for(const a of run.actors){
+      const {unit,bar,foot,circle}=this.views[a.id],dead=a.hp===0
+      unit.root.visible=foot.visible=!dead||a.progress<1
+      unit.root.position.set(a.x,0,a.z)
+      unit.root.rotation.y=a.facing
+      if(run.phase==='ready'){
+        const [x,z,yaw]=[[-.65,2.46,1.14],[2.22,1.65,-.62],[-3.43,.98,.84],[-.89,-2.24,.28],[2.38,-1.62,-.12]][a.id]??[a.x,a.z,a.facing]
+        unit.root.position.set(x,0,z);unit.root.rotation.y=yaw
+      }
+      unit.pose(a.motion,a.progress,this.time+a.id*.73)
+      foot.position.copy(unit.root.position)
+      if(circle){
+        circle.visible=run.phase==='ready'||a.shield>0
+        circle.rotation.y=this.time*.47
+      }
+      bar.hidden=dead||a.model==='boss'
+      if(!bar.hidden){
+        const p=this.stage.project(unit.root.position.x,unit.height+.31,unit.root.position.z)
+        bar.style.transform='translate('+Math.round(p.x)+'px,'+Math.round(p.y)+'px) translate(-50%,-50%)'
+        bar.style.setProperty('--hp',a.hp/a.maxHp*100+'%')
+        bar.classList.toggle('frozen',a.chill>0)
+      }
+    }
+    for(const {el,age,top} of this.labels){
+      el.style.top=top-Math.sqrt(age)*33+'px'
+      el.style.opacity=String(Math.min(1,(.91-age)*3))
+      el.style.transform='translateX(-50%) scale('+(1+.27*Math.sin(Math.min(1,age*4)*Math.PI))+')'
+    }
+    this.stage.draw(this.time)
+  }
+}

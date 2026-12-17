@@ -1,0 +1,77 @@
+import type { Room, Skill, Unit, Upgrade } from '../game/types'
+
+export const knight: Unit = {
+  id: 'knight', model: 'hero', name: '余烬骑士', hp: 135, atk: 14, def: 3, crit: 0.12,
+  speed: 2.6, reach: 1.68, recovery: 0.31, swing: 0.63, fx: 'slash'
+}
+
+const bones: Unit = {
+  id: 'bones', model: 'skeleton', name: '朽骨剑士', hp: 105, atk: 13, def: 1, crit: 0,
+  speed: 1.03, reach: 1.6, recovery: 1, swing: 0.87, fx: 'slash'
+}
+
+export const classes: Unit[] = [knight]
+
+export const monsters: Unit[] = [
+  bones,
+  { ...bones, id: 'veteran', name: '守誓剑士', hp: 152, atk: 16, def: 2 },
+  {
+    id: 'gel', model: 'slime', name: '碧凝胶', hp: 80, atk: 11, def: 0, crit: 0,
+    speed: 0.86, reach: 1.45, recovery: 1.45, swing: 0.9, fx: 'shock'
+  },
+  {
+    id: 'forge', model: 'boss', name: '熔火锻王', hp: 545, atk: 26, def: 2, crit: 0,
+    speed: 1.6, reach: 2.7, recovery: 1.0, swing: 1.08, fx: 'fire'
+  }
+]
+
+export const skills: Skill[] = [
+  {
+    id: 'cleave', name: '烬风斩', icon: 'slash', description: '挥剑横扫，近身群敌受到 165% 攻击伤害。',
+    cooldown: 3.4, motion: 'attack', duration: 0.68, range: 2.06, fx: 'slash',
+    effect: { type: 'damage', power: 1.65 }
+  },
+  {
+    id: 'arc', name: '连环雷', icon: 'bolt', description: '雷击造成 140% 攻击伤害，弹射 2 次，每跳衰减 20%。',
+    cooldown: 5.6, motion: 'cast', duration: 0.61, range: 6.4, fx: 'bolt',
+    effect: { type: 'damage', power: 1.4, jumps: 2 }
+  },
+  {
+    id: 'bastion', name: '钢铁壁垒', icon: 'guard', description: '获得 24 点护盾，最多累积 48 点，换房消散。',
+    cooldown: 8, motion: 'block', duration: 0.52, range: 0, fx: 'guard',
+    effect: { type: 'guard', amount: 24 }
+  },
+  {
+    id: 'mend', name: '治愈术', icon: 'heal', description: '回复 28 点生命。自动模式下损失足够生命时施放。',
+    cooldown: 9.5, motion: 'cast', duration: 0.58, range: 0, fx: 'heal',
+    effect: { type: 'heal', amount: 28 }
+  }
+]
+
+export const rewards: Upgrade[] = [
+  { id: 'blade', name: '烬铁长剑', kind: '装备', icon: 'sword', description: '攻击 +4，斩击和雷电同步提升。', mods: { atk: 4 } },
+  { id: 'plate', name: '磐石重盾', kind: '装备', icon: 'shield', description: '防御 +2，生命上限与当前生命 +20。', mods: { def: 2, maxHp: 20 } },
+  { id: 'ruby', name: '焚心戒', kind: '遗物', icon: 'ring', description: '对生命低于 40% 的敌人造成额外 60% 伤害。', mods: { execute: 0.6 } },
+  { id: 'amber', name: '琥珀吊坠', kind: '遗物', icon: 'amulet', description: '护盾吸收伤害时，向攻击者反弹等量伤害。', mods: { retaliate: 1 } },
+  { id: 'echo', name: '雷鸣回响', kind: '技艺', icon: 'bolt', description: '雷电额外弹射 2 次。没有新目标时，追加一次半伤雷击。', mods: { chain: 2 } },
+  { id: 'ice', name: '寒霜刻印', kind: '技艺', icon: 'frost', description: '雷电使行动减缓 35%，持续 4 秒。对寒霜目标的剑伤 +60%。', mods: { freeze: 4 } },
+  { id: 'blood', name: '汲血石', kind: '遗物', icon: 'heart', description: '剑击和雷电伤害的 14% 转化为生命。', mods: { leech: 0.14 } },
+  { id: 'spark', name: '赤焰之心', kind: '技艺', icon: 'flame', description: '暴击率 +28 个百分点，暴击造成双倍伤害。', mods: { crit: 0.28 } },
+  { id: 'prism', name: '回流晶石', kind: '遗物', icon: 'gem', description: '所有技能冷却时间缩短 25%。', mods: { haste: 0.25 } }
+]
+
+function at(monster: string, x: number, z: number) { return { monster, x, z } }
+
+export const rooms: Room[] = [
+  { id: 'crypt', name: '幽烬地牢', spawns: [
+    at('bones', 1.78, 2.05), at('gel', -2.95, 0.18), at('bones', -0.94, -2.65), at('gel', 2.18, -1.48)
+  ] },
+  { id: 'bell', name: '沉钟回廊', spawns: [
+    at('veteran', 1.6, 1.6), at('gel', 2.75, -1.2), at('bones', -1.36, -2.9), at('bones', -3, 0.2)
+  ] },
+  { id: 'oath', name: '守誓者厅', spawns: [
+    at('veteran', 2.2, 1.92), at('gel', -2.98, 0.77), at('veteran', -1.55, -2.56),
+    at('bones', 0.85, -2.86), at('gel', 3.26, -0.68)
+  ] },
+  { id: 'forge', name: '熔火王座', spawns: [at('forge', 0.91, -1.55)] }
+]
