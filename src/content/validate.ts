@@ -1,7 +1,7 @@
 import { effects, icons, models, motions } from '../contracts/visual'
-import { affixes, classes, evolutions, monsters, rewards, rooms, skills } from './dungeon'
+import { affixes, classes, events, evolutions, monsters, rewards, rooms, skills } from './dungeon'
 
-const catalog = { classes, monsters, rewards, rooms, skills, affixes, evolutions }
+const catalog = { classes, monsters, rewards, rooms, skills, affixes, evolutions, events }
 const statKeys = ['atk', 'def', 'maxHp', 'crit', 'chain', 'leech', 'retaliate', 'haste', 'freeze', 'execute']
 const whole = (v: number) => Number.isInteger(v) && v >= 0
 const positive = (v: number) => Number.isFinite(v) && v > 0
@@ -29,6 +29,7 @@ export function validate(custom: Partial<typeof catalog> = {}) {
   identities(c.rewards, '强化')
   identities(c.affixes, '词条')
   identities(c.evolutions, '进化')
+  identities(c.events, '事件')
   identities(c.rooms, '房间')
   check(c.classes.some(u => u.id === 'knight') && c.classes.every(u => u.model === 'hero') &&
     c.monsters.every(u => u.model !== 'hero'), '职业与怪物')
@@ -61,6 +62,7 @@ export function validate(custom: Partial<typeof catalog> = {}) {
     check(fields.length && fields.every(([key, v]) => statKeys.includes(key) && positive(v) &&
       (!['maxHp', 'def', 'atk', 'chain'].includes(key) || whole(v))), a.id + ' 词条属性')
   }
+  for (const ev of c.events) check(ev.description.trim() && whole(ev.cost) && whole(ev.heal) && ev.cost > 0 && ev.heal > 0, ev.id + ' 事件数值')
   // 最后一次三选一时需仍有三个未获得的强化。
   check(c.rooms.length === 1 || c.rewards.length >= c.rooms.length + 1, '可选强化不足')
   for (const r of c.rewards) {

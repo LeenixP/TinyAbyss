@@ -31,7 +31,7 @@ export interface Run {
   classId: string
   seed: number
   rng: number
-  phase: 'ready' | 'battle' | 'choice' | 'won' | 'lost'
+  phase: 'ready' | 'battle' | 'choice' | 'event' | 'won' | 'lost'
   /** 房间索引从 0 开始，当前房间配置见 rooms[run.room] */
   room: number
   /** actors[0] 固定为英雄 */
@@ -50,6 +50,8 @@ export interface Run {
   upgrades: string[]
   /** 单一武器槽的当前词条 ID，null 为无词条。换词条只替换、不叠加。 */
   affix: string | null
+  /** 当前待决的泉水事件 ID；非 event 阶段为 null。 */
+  event: string | null
   choices: string[]
   clearedAt: number | null
 }
@@ -122,6 +124,14 @@ export interface Evolution {
   description: string
   power: number
   decay: number
+}
+
+export interface EventDef {
+  id: string
+  name: string
+  description: string
+  cost: number
+  heal: number
 }
 
 export interface Room {

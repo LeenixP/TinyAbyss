@@ -1,5 +1,5 @@
 import { motions } from '../contracts/visual'
-import { affixes, classes, rooms } from '../content/dungeon'
+import { affixes, classes, events, rooms } from '../content/dungeon'
 import { cooldown, createRun, mod, setAffix, skillsFor, unit, upgrades } from './run'
 import type { Point, Run } from './types'
 
@@ -24,13 +24,16 @@ export function restore(json: string): Run {
   try { r = JSON.parse(json) } catch { throw new Error('存档不是有效的 JSON') }
   check(r && r.version === 1, '版本')
   if (r.affix === undefined) r.affix = null
+  if (r.event === undefined) r.event = null
   check(r.affix === null || (typeof r.affix === 'string' && affixes.some(a => a.id === r.affix)), '词条')
   check(integer(r.seed, 0xffffffff) && integer(r.rng, 0xffffffff), '种子')
   check(typeof r.classId === 'string' && classes.some(c => c.id === r.classId), '职业')
   check(integer(r.room, rooms.length - 1), '区域')
   const bar = skillsFor(r.classId)
   const initial = createRun(r.seed, r.classId)
-  check(['ready', 'battle', 'choice', 'won', 'lost'].includes(r.phase), '阶段')
+  check(['ready', 'battle', 'choice', 'event', 'won', 'lost'].includes(r.phase), '阶段')
+  check(r.event === null || (typeof r.event === 'string' && events.some(e => e.id === r.event)), '事件')
+  if (r.phase !== 'event') check(r.event === null, '事件')
   check([1, 2].includes(r.bossPhase) && typeof r.auto === 'boolean', '模式')
   check(scalar(r.time) && scalar(r.roomTime, r.time) && (r.clearedAt === null || scalar(r.clearedAt, r.roomTime)), '计时')
   check(integer(r.gold) && integer(r.kills), '战果')
@@ -71,7 +74,8 @@ export function restore(json: string): Run {
     if (r.affix) setAffix(initial, r.affix)
     return initial
   }
-  if (r.phase === 'choice') check(!final && clear && alive, '选择')
+  if (r.phase === 'choice') check(!final && clear && alive && r.event === null, '选择')
+  if (r.phase === 'event') check(!final && clear && alive && r.event !== null, '事件')
   if (r.phase === 'won') check(final && clear && alive, '胜利')
   if (r.phase === 'lost') check(!alive, '战败')
   return r

@@ -1,4 +1,4 @@
-import { affixes, evolutions, previewAffix, rooms, skillsFor, upgrades, type Run } from '../game'
+import { affixes, events, evolutions, previewAffix, rooms, skillsFor, upgrades, type Run } from '../game'
 import type { Session } from '../session'
 import { glyph, icon, panel, button, item, divider } from './components'
 
@@ -42,6 +42,15 @@ export function screen(s:Session){
       ${divider}<p class="muted">击败 ${r.kills} 名敌人　·　${time(r.time)}</p>`)
     case 'restart':return panel('重新开始',`<p>放弃当前进度，使用新的随机种子开始冒险？</p>${pair(button('settings','取消'),button('fresh','开始新旅程','','gold'))}`)
     case 'import':return panel('导入冒险',`<p>用以下存档替换当前进度？</p>${stats(s.pending!)}${pair(button('settings','取消'),button('accept','确认导入','','gold'))}`)
+  }
+  if(r.phase==='event'){
+    const ev=events.find(e=>e.id===r.event)
+    if(ev)return panel(ev.name,`
+      <p>${ev.description}</p>
+      <div class="stats"><div><small>金币</small>${r.gold}</div><div><small>生命</small>${r.actors[0].hp} / ${r.actors[0].maxHp}</div></div>
+      <p class="muted">${r.gold>=ev.cost?'支付 '+ev.cost+' 金币，回复 '+ev.heal+' 点生命。':'金币不足，只能跳过。'}</p>
+      ${pair(button('event-buy',(r.gold>=ev.cost?'花费 ':'')+ev.cost+' 金币 · 回血','','gold'),button('event-skip','跳过'))}
+      `,false,'event')
   }
   if(r.phase==='choice')return panel('选择一项强化',`
     <p class="sub">${rooms[r.room].name} 已清空　·　进入下一层恢复 30 生命</p>

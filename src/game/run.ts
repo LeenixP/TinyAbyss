@@ -1,4 +1,4 @@
-import { affixes, classes, monsters, rewards, rooms, skills } from '../content/dungeon'
+import { affixes, classes, events, monsters, rewards, rooms, skills } from '../content/dungeon'
 import type { Actor, Run, Skill, Unit, Upgrade } from './types'
 
 export const DT = 1 / 60
@@ -73,6 +73,33 @@ export function setAffix(run: Run, affixId: string | null): boolean {
   return true
 }
 
+/** 有种子且不消耗 run.rng 的泉水抽签：同种子同房间恒定。 */
+export function eventRoll(run: Run): boolean {
+  let h = (run.seed ^ Math.imul(run.room + 1, 0x9e3779b1)) >>> 0
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0
+  return ((h ^ (h >>> 16)) >>> 0) % 100 < 30
+}
+
+export function eventBuy(run: Run): boolean {
+  if (run.phase !== 'event' || !run.event) return false
+  const def = events.find(e => e.id === run.event)!
+  if (run.gold < def.cost) return false
+  run.gold -= def.cost
+  const hero = run.actors[0]
+  hero.hp = Math.min(hero.maxHp, hero.hp + def.heal)
+  run.event = null
+  reward(run)
+  return true
+}
+
+export function eventSkip(run: Run): boolean {
+  if (run.phase !== 'event' || !run.event) return false
+  run.event = null
+  reward(run)
+  return true
+}
+
 export function cooldown(run: Run, index: number) {
   return skillsFor(run.classId)[index].cooldown * (1 - mod(run, 'haste'))
 }
@@ -100,6 +127,7 @@ function enter(run: Run) {
   run.queued = -1
   run.cooldowns = skillsFor(run.classId).map(() => 0)
   run.choices = []
+  run.event = null
   const previous = run.actors[0]
   const home = { x: -0.83, z: 2.07 }
   run.actors = [home, ...rooms[run.room].spawns].map(({ x, z }, id): Actor => {
@@ -121,7 +149,7 @@ export function createRun(seed: number, classId = 'knight'): Run {
   const run: Run = {
     version: 1, classId, seed: seed >>> 0, rng: seed >>> 0, phase: 'ready', room: 0, actors: [],
     bossPhase: 1, time: 0, roomTime: 0, gold: 0, kills: 0, auto: true, cooldowns: [], queued: -1,
-    upgrades: [], affix: null, choices: [], clearedAt: null
+    upgrades: [], affix: null, event: null, choices: [], clearedAt: null
   }
   enter(run)
   return run

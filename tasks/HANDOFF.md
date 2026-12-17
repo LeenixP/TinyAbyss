@@ -1,9 +1,10 @@
-# 第十阶段交接（MAP-01 废弃庭院完成）
+# 第十一阶段交接（EVENT-01 随机泉水完成）
 
-- 工作区 TinyAbyss。上一检查点 ae47628（MOB-01）。
-- 本阶段完成 MAP-01：
-  - `engine/scene/themes.ts` 新增 `garden` 主题（青苔石/黄铜/草绿，sky 0x0c1b18）；`content/landscapes.ts` 新增 `layouts.courtyard` + `layoutNames`（gate -0.32、barrels/cache/garden、intro 与 3 个试装出生点对应）。
-  - `content/dungeon.ts` 新增 `trialRooms`（courtyard，thorn/veteran/gel 各一）不进默认 `rooms`；studio 场景下拉改用 Object.keys(layouts)+layoutNames，可选择「废弃庭院」验收。新截图 screenshots/15-courtyard.png。
-  - tools/validate 额外检查非默认 layout 的主题/门/景物/出生点；测试断言 default rooms 仍 4 房顺序不变。
-- 本轮验证：check、validate、16 项模拟测试、test:visual 全过（含 courtyard 截图）。
-- 下一步：探索扩展 EVENT-01 → BOSS-01 → BOSS-02，然后长期目标 META/MODE。
+- 工作区 TinyAbyss。上一检查点 b9cf643（MAP-01）。
+- 本阶段完成 EVENT-01：
+  - `content/dungeon.ts` 新增 `events`（幽泉：15 金币回 40 生命）；`content/validate.ts` 校验事件表；`game/types.ts` 新增 `EventDef` 与 `Run.event`，`phase` 增加 `event`。
+  - `game/run.ts` 新增 `eventRoll`（种子×房间哈希，30% 触发，不消耗 `run.rng`）、`eventBuy`、`eventSkip`；`step.ts` 非末房清场后按抽签进入持久 `event` 阶段。`save.ts` 接受 event 阶段并拒绝非法或非事件阶段残留的事件 ID，旧档缺省 `event: null`。
+  - `main.ts`、`ui/screens.ts` 新增幽泉面板、购买回血与跳过；购买后金币不足不可购买，治疗封顶生命上限，读档不重抽。`game/index.ts`、`docs/API.md`、`docs/CONTENT_GUIDE.md`、README 同步。
+  - 新截图 `screenshots/16-event.png`；`tools/browser.mjs` 新增 `eventUI` 验收并让既有流程在事件阶段点击跳过。
+- 本轮验证：check、validate、17 项模拟测试、test:visual（含 eventUI 与 16-event 截图）全过。
+- 下一步：BOSS-01 首领数据化 → BOSS-02 冰晶守卫 → META-01/META-02 → MODE-01/MODE-02。

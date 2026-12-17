@@ -1,4 +1,4 @@
-import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, validate } from './game'
+import { start, choose, step, DT, useSkill, createRun, restore, skillsFor, setAffix, eventBuy, eventSkip, validate } from './game'
 import { World } from './engine/world'
 import { fit, mount, style } from './ui/hud'
 import { studio } from './ui/studio'
@@ -54,6 +54,12 @@ function game(){
         break
       case 'auto':r.auto=!r.auto;hud.toast(r.auto?'自动施放技能':'手动技能 · 移动与普攻仍为自动');break
       case 'speed':s.speed=s.speed===1?2:s.speed===2?3:1;break
+      case 'event-buy':
+        if(!eventBuy(r)){hud.toast('金币不足，无法购买');return}
+        break
+      case 'event-skip':
+        if(!eventSkip(r))return
+        break
       case 'pack':case 'settings':case 'restart':case 'help':s.panel=id;break
       case 'close':s.panel=null;s.pending=undefined;break
       case 'quality':s.low=!s.low;resize();break
@@ -73,7 +79,7 @@ function game(){
         if(id==='same')start(s.run)
         break
     }
-    if(s.run!==r||id.startsWith('pick-'))acc=0
+    if(s.run!==r||id.startsWith('pick-')||id.startsWith('event-'))acc=0
     previous=performance.now()
     persist(s)
     hud.sync(s)

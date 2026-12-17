@@ -7,7 +7,7 @@ import { costumes, layouts, layoutNames } from '../src/content/landscapes'
 import { themes } from '../src/engine/scene/themes'
 import { trialRooms } from '../src/content/dungeon'
 import {
-  affixes, canUse, createRun, choose, cooldown, DT, evolutions, monsters, previewAffix, restore, rooms, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
+  affixes, canUse, createRun, choose, cooldown, DT, evolutions, events, eventBuy, eventSkip, monsters, previewAffix, restore, rooms, save, setAffix, skills, skillsFor, start, statsOf, step, useSkill, validate,
   type GameEvent, type Run
 } from '../src/game/index'
 
@@ -16,8 +16,9 @@ function play(seed: number, pick = 0) {
   const offers: string[][] = []
   const events: GameEvent[] = []
   start(r)
-  while (r.phase === 'battle' && r.time < 120) {
+  while ((r.phase === 'battle' || r.phase === 'event') && r.time < 120) {
     events.push(...step(r))
+    if (r.phase === 'event') { assert.equal(r.event, 'spring'); assert.equal(eventSkip(r), true) }
     if (r.choices.length) {
       assert.deepEqual(restore(save(r)), r)
       assert.equal(new Set(r.choices).size, 3)
@@ -133,8 +134,9 @@ test('职业技能栏按职业切换：默认骑士四槽不变，祭司四槽�
 test('星辉祭司自动与手动都能跑完一轮，职业装束与栏位一致', () => {
   const auto = createRun(1, 'priest')
   start(auto)
-  while (auto.phase === 'battle' && auto.time < 180) {
+  while ((auto.phase === 'battle' || auto.phase === 'event') && auto.time < 180) {
     step(auto)
+    if (auto.phase === 'event') eventSkip(auto)
     if (auto.choices.length) choose(auto, 0)
   }
   assert.equal(auto.phase, 'won')
@@ -143,9 +145,10 @@ test('星辉祭司自动与手动都能跑完一轮，职业装束与栏位一�
   manual.auto = false
   start(manual)
   let guard = 0
-  while (manual.phase === 'battle' && manual.time < 300 && guard++ < 200000) {
+  while ((manual.phase === 'battle' || manual.phase === 'event') && manual.time < 300 && guard++ < 200000) {
     for (let i = 0; i < 4; i++) if (canUse(manual, i)) useSkill(manual, i)
     step(manual)
+    if (manual.phase === 'event') eventSkip(manual)
     if (manual.choices.length) choose(manual, 0)
   }
   assert.equal(manual.phase, 'won')
@@ -169,8 +172,9 @@ test('ITEM-01 吸血武器与冷却遗物：可被抽到、无重复领取、极
   // 首个三选一可抽到两个新奖励；选走 hourglass 后不再重复出现在后续选项。
   const run = createRun(43)
   start(run)
-  while (run.phase === 'battle' && run.time < 180) {
+  while ((run.phase === 'battle' || run.phase === 'event') && run.time < 180) {
     step(run)
+    if (run.phase === 'event') eventSkip(run)
     if (run.choices.length) {
       if (run.room === 0) {
         assert.ok(run.choices.includes('hourglass') && run.choices.includes('bloodedge'))
@@ -186,12 +190,13 @@ test('ITEM-01 吸血武器与冷却遗物：可被抽到、无重复领取、极
   // 吸血治疗封顶在生命上限，不溢出。
   const healRun = createRun(43)
   start(healRun); step(healRun)
-  while (healRun.phase === 'battle' && healRun.choices.length === 0) step(healRun)
+  while ((healRun.phase === 'battle' || healRun.phase === 'event') && healRun.choices.length === 0) { step(healRun); if (healRun.phase === 'event') eventSkip(healRun) }
   assert.equal(choose(healRun, healRun.choices.indexOf('bloodedge')), true)
   const hero = healRun.actors[0]
   hero.hp = hero.maxHp - 1
-  for (let i = 0; i < 3600 && healRun.phase === 'battle'; i++) {
+  for (let i = 0; i < 3600 && (healRun.phase === 'battle' || healRun.phase === 'event'); i++) {
     step(healRun)
+    if (healRun.phase === 'event') eventSkip(healRun)
     assert.ok(healRun.actors[0].hp <= healRun.actors[0].maxHp)
     if (healRun.choices.length) choose(healRun, 0)
   }
@@ -275,7 +280,7 @@ test('MOB-01 棘刺凝胶变种：配色、掉落、死亡与普通凝胶不变'
     const r = createRun(1); start(r)
     const ev: GameEvent[] = []
     let guard = 0
-    while (r.phase === 'battle' && r.time < 30 && guard++ < 5000) ev.push(...step(r))
+    while ((r.phase === 'battle' || r.phase === 'event') && r.time < 30 && guard++ < 5000) { ev.push(...step(r)); if (r.phase === 'event') eventSkip(r) }
     assert.equal(r.phase, 'choice')
     assert.equal(r.kills, 1); assert.ok(r.gold > 0)
     assert.ok(ev.some(e => e.type === 'fx' && e.fx === 'kill'))
@@ -295,4 +300,44 @@ test('MAP-01 废弃庭院主题与布局：新增主题/布局不改默认进度
   assert.ok(tr && tr.spawns.length > 0)
   assert.equal(l.intro!.length, tr.spawns.length + 1)
   assert.ok(tr.spawns.every(s => monsters.some(m => m.id === s.monster)))
+})
+
+
+test('EVENT-01 随机泉水：持久事件阶段、有种子抽取、购买/跳过与读档不重抽', () => {
+  const toEvent = (seed: number) => {
+    const r = createRun(seed); start(r)
+    let guard = 0
+    while (r.phase !== 'event' && r.phase !== 'won' && r.phase !== 'lost' && r.time < 180 && guard++ < 100000) {
+      step(r); if (r.choices.length) choose(r, 0)
+    }
+    return r
+  }
+  const run = toEvent(1)
+  assert.equal(run.phase, 'event'); assert.equal(run.event, 'spring')
+  assert.equal(events[0].id, 'spring'); assert.equal(events[0].cost, 15); assert.equal(events[0].heal, 40)
+
+  const saved = save(run), loaded = restore(saved)
+  assert.deepEqual(loaded, run); assert.deepEqual(step(loaded), [])
+  assert.equal(eventBuy(loaded), true) // enough gold; leaves event for choice
+  assert.equal(loaded.phase, 'choice'); assert.equal(loaded.event, null)
+
+  const poor = restore(saved); poor.gold = 0
+  assert.equal(eventBuy(poor), false); assert.equal(poor.phase, 'event')
+  assert.equal(eventSkip(poor), true); assert.equal(poor.phase, 'choice'); assert.equal(poor.event, null); assert.equal(poor.choices.length, 3)
+
+  const rich = restore(saved); rich.gold = 50; rich.actors[0].hp = 10
+  assert.equal(eventBuy(rich), true); assert.equal(rich.gold, 35); assert.equal(rich.actors[0].hp, 50); assert.equal(rich.phase, 'choice')
+  const cap = restore(saved); cap.gold = 50; cap.actors[0].hp = cap.actors[0].maxHp - 5
+  eventBuy(cap); assert.equal(cap.actors[0].hp, cap.actors[0].maxHp)
+
+  const a = restore(saved), b = restore(saved); assert.equal(eventSkip(a), true); assert.equal(eventSkip(b), true)
+  assert.deepEqual(a.choices, b.choices)
+  assert.deepEqual(toEvent(1), run)
+
+  const bad = JSON.parse(saved); bad.event = 'nope'; assert.throws(() => restore(JSON.stringify(bad)), /无效存档/)
+  const bad2 = JSON.parse(saved); bad2.event = null; assert.throws(() => restore(JSON.stringify(bad2)), /无效存档/)
+  const bad3 = JSON.parse(saved); bad3.phase = 'battle'; assert.throws(() => restore(JSON.stringify(bad3)), /无效存档/)
+  let n = 0
+  for (let seed = 1; seed <= 120; seed++) if (toEvent(seed).phase === 'event') n++
+  assert.ok(n > 0 && n < 120)
 })

@@ -21,6 +21,8 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 | step(run) | 前进 DT，返回有顺序的 GameEvent[]，非战斗阶段返回空数组。先处理本帧事件再绘制。 |
 | canUse / useSkill(run, index) | 检测或预定，返回布尔值。索引从 0 开始，可先移动到作用距离。cooldown(run, index) 返回总冷却。 |
 | choose(run, index) | 只在 choice 有效。读 choices 中的 ID，叠加一次再换房。won / lost 需建立新局。 |
+| eventRoll(run) / eventBuy(run) / eventSkip(run) | 关间事件：`eventRoll` 按种子与房间返回是否触发（纯函数）；`event` 阶段中 `eventBuy` 扣金币回血、金币不足返回 false，`eventSkip` 直接离开，两者成功后都进入 choice。 |
+| events | 事件定义表（`EventDef`：id、name、description、cost、heal）。 |
 | save(run) / restore(json) | JSON 字符串和 Run 互转。恢复失败抛异常。导入上限 256 KiB。 |
 | validate(custom?) | 覆盖单类表试验配置，非法时抛异常。不会在运行中动态注册。 |
 | statsOf(run, affixId?) / previewAffix(run, id) | 纯计算派生数值与词条替换前后差值，不改 run。`setAffix(run, id\|null)` 换单槽词条并同步英雄数值，返回是否变化。 |

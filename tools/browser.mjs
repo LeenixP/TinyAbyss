@@ -22,6 +22,11 @@ const visit=async query=>{
   assert(await page.evaluate(()=>!!document.querySelector('canvas').getContext('webgl2')))
 }
 const step=n=>page.evaluate(n=>{preview.advance(n);return preview.read()},n)
+async function reach(frames){
+  let x=await step(frames)
+  while(x.phase==='event'){ await click('event-skip'); x=await page.evaluate(()=>preview.read()) }
+  return x
+}
 async function inspect(name){
   await page.mouse.move(1,1)
   await page.waitForTimeout(220)
@@ -126,7 +131,7 @@ async function route(){
   await step(50)
   await inspect('04-slash')
   for(let i=0;i<3;i++){
-    const pick=await step(3600)
+    const pick=await reach(3600)
     assert.equal(pick.phase,'choice')
     assert.equal(pick.choices.length,3)
     if(!i)await inspect('05-choice')
@@ -139,7 +144,7 @@ async function route(){
   await inspect('08-warning')
   await step(38)
   await inspect('09-impact')
-  const won=await step(3600)
+  const won=await reach(3600)
   assert.equal(won.phase,'won')
   assert.equal(won.bossPhase,2)
   await inspect('10-victory')
@@ -148,8 +153,8 @@ async function route(){
   assert.equal(retry.seed,2);assert.equal(retry.room,0);assert.equal(retry.phase,'battle')
   await visit('?capture&seed=6')
   await click('start')
-  for(let i=0;i<3;i++){assert.equal((await step(3600)).phase,'choice');await click('pick-0')}
-  assert.equal((await step(3600)).phase,'lost')
+  for(let i=0;i<3;i++){assert.equal((await reach(3600)).phase,'choice');await click('pick-0')}
+  assert.equal((await reach(3600)).phase,'lost')
   await inspect('11-defeat')
   await click('fresh')
   const fresh=await step(1)
@@ -173,8 +178,8 @@ async function classSelect(){
   await inspect('13-priest')
   await click('start')
   assert.equal((await step(1)).phase, 'battle')
-  for(let i=0;i<3;i++){ const x=await step(3600); assert.equal(x.phase, 'choice'); await click('pick-0') }
-  assert.equal((await step(3600)).phase, 'won')
+  for(let i=0;i<3;i++){ const x=await reach(3600); assert.equal(x.phase, 'choice'); await click('pick-0') }
+  assert.equal((await reach(3600)).phase, 'won')
   await click('fresh')
   const fresh=await step(1)
   assert.equal(fresh.phase, 'ready'); assert.equal(fresh.classId, 'priest')
@@ -214,7 +219,7 @@ async function keyboardUI(){
   assert.ok(await page.evaluate(()=>document.activeElement?.classList.contains('hero-info')))
 
   await click('start')
-  assert.equal((await step(3600)).phase, 'choice')
+  assert.equal((await reach(3600)).phase, 'choice')
   assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-action')), 'pick-0')
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-action')), 'pick-1')
@@ -267,6 +272,25 @@ async function storageBlocked(){
   await ctx.close()
   console.log('存储被禁 · 页面可玩、提示手动导出通过')
 }
+async function eventUI(){
+  await visit('?capture&seed=1')
+  await click('start')
+  assert.equal((await reach(3600)).phase,'choice')
+  await click('pick-0')
+  const before=await step(3600)
+  assert.equal(before.phase,'event'); assert.equal(before.event,'spring')
+  await inspect('16-event')
+  await click('event-buy')
+  let after=await page.evaluate(()=>preview.read())
+  assert.equal(after.phase,'choice'); assert.equal(after.gold, before.gold-15)
+  assert.equal(after.actors[0].hp, Math.min(after.actors[0].maxHp, before.actors[0].hp+40))
+  await visit('?capture&seed=1'); await click('start'); await reach(3600); await click('pick-0')
+  assert.equal((await step(3600)).phase,'event')
+  await click('event-skip')
+  after=await page.evaluate(()=>preview.read())
+  assert.equal(after.phase,'choice'); assert.equal(after.event,null); assert.equal(after.choices.length,3)
+  console.log('随机泉水 · 事件阶段、购买回血与跳过通过')
+}
 async function workshop(){
   await visit('?studio')
   await page.locator('#hold').click()
@@ -299,6 +323,7 @@ try{
   await keyboardUI()
   await conflictUI()
   await storageBlocked()
+  await eventUI()
   await workshop()
   console.log('Chrome '+browser.version()+' · file:// 断网 · 工坊全特效无异常'+(visual?' · 已写入 screenshots/':''))
 } catch(error){

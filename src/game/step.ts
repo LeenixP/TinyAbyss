@@ -1,7 +1,7 @@
 import { IMPACT } from '../contracts/visual'
-import { rooms } from '../content/dungeon'
+import { events, rooms } from '../content/dungeon'
 import { blastRadius, distance, enrage, fx, impact, point, reach } from './combat'
-import { canUse, cooldown, DT, reward, skillsFor, unit } from './run'
+import { canUse, cooldown, DT, eventRoll, reward, skillsFor, unit } from './run'
 import type { Actor, GameEvent, Run } from './types'
 
 function skillIndex(run: Run, enemy: Actor) {
@@ -138,6 +138,7 @@ export function step(run: Run): GameEvent[] {
   if (run.clearedAt !== null && run.roomTime - run.clearedAt >= 1.28) {
     if (!hero.hp) run.phase = 'lost'
     else if (run.room + 1 === rooms.length) run.phase = 'won'
+    else if (eventRoll(run)) { run.phase = 'event'; run.event = events[0].id }
     else reward(run)
   }
   return out
