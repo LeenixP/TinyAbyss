@@ -1,3 +1,14 @@
+# 第十八阶段交接（S1 界面与战斗反馈打磨）
+
+- 工作区 TinyAbyss。上一检查点 5585673（MODE-02）。独立审查见 [QUALITY_AUDIT](QUALITY_AUDIT.md)。
+- 本阶段完成 S1（不改动模拟结果）：
+  - `ui/hud.ts`、`ui/theme.css`、`ui/screens.ts`：职业选择改为分段开关加一行说明，外观选择移到左上；技能栏冷却数字与键位角标缩小；背包词条区单行紧凑。
+  - `engine/world.ts`：满血单位隐藏漂浮血条；英雄被遮挡时透出剪影（模板缓冲）；首领重击击退英雄并震动场景，暴击推开小怪，受击闪白；进入下一层播放 `grow` 成长演出；脚下法阵随强化变色变大，进化后加内环。血条锚定模拟坐标，震动施加在场景根节点，因此近战遮挡基准保持一致。
+  - `engine/stage.ts` 开启模板缓冲；`contracts/visual.ts` 与 `engine/effects.ts` 新增 `grow` 特效（14 项），雷击加粗并带落点电环。
+  - `docs/API.md` 修正无尽 `won` 笔误；`docs/ART_GUIDE.md` 补充表现层击退、成长与血条规则。
+- 验证：check、validate、23 项测试、test:offline、test:visual 全过；种子 2 仍 58.4 秒通关、46 生命。基准图已随核验过的视觉变化更新。
+- 待确认：声音默认状态、局内结构（商店与随机房间/首领）。确认后进入 S2–S5。
+
 # 第十七阶段交接（MODE-02 无尽模式完成，BACKLOG 全部收口）
 
 - 工作区 TinyAbyss。上一检查点 0e60825（MODE-01）。

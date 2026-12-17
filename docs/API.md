@@ -54,6 +54,6 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 
 ## 无尽模式字段
 
-- `Run.endless: boolean` 与 `Run.cycle: number` 随 v1 存档保存，旧档缺省 `false` / `0`；标准模式要求 `cycle === 0` 且不会出现 `won`。
+- `Run.endless: boolean` 与 `Run.cycle: number` 随 v1 存档保存，旧档缺省 `false` / `0`；标准模式要求 `cycle === 0`，无尽模式不会出现 `won`。
 - 无尽模式的 `choices` 允许 1–3 张（choice 阶段不得为空）；`upgrades` 中常规强化每项至多 1 次、余烬增益不超过 `boonCaps`，且已领取总数不超过 `4 * cycle + room`。
 - 敌人 `maxHp/atk` 由 `derivedStats` 按 `rule` 倍率 × 轮次成长（`ENDLESS_LIMITS` 封顶）后取整；击杀校验按 `cycle * 每轮怪物总数` 累计。

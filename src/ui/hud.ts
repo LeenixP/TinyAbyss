@@ -34,7 +34,8 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
   ${button('pack',icon('portrait','portrait')+'<div><strong></strong><em></em>'+meter('hp')+'</div>','查看英雄属性','hero-info')}
   <div class="boss-info">${icon('skull')}<strong></strong><em></em>${meter('boss-hp')}</div>
   <div class="outfit-row" role="group" hidden aria-label="选择外观"></div>
-  <div class="class-row" role="group" hidden aria-label="选择职业">${classes.map(c=>button('class-'+c.id,`<strong>${c.name}</strong><small>${c.blurb ?? ''}</small>`,'选择'+c.name,'class-pick')).join('')}</div>
+  <p class="class-blurb" hidden></p>
+  <div class="class-row" role="group" hidden aria-label="选择职业">${classes.map(c=>button('class-'+c.id,`<strong>${c.name}</strong>`,'选择'+c.name,'class-pick')).join('')}</div>
   <footer>
     <div class="skills">${skillsFor(classes[0].id).map((s,i)=>button('skill-'+i,`${icon(s.icon)}<i></i><kbd>${i+1}</kbd><b></b>`,s.name+' · '+s.description,'skill')).join('')}</div>
     <div class="tools">
@@ -71,6 +72,9 @@ export function mount(root:HTMLElement,action:(id:string)=>void){
       const ready=r.phase==='ready',battle=r.phase==='battle'
       hud.dataset.phase=r.phase
       el('.class-row').hidden=!ready
+      const blurb=el('.class-blurb')
+      blurb.hidden=!ready
+      set(blurb,classes.find(c=>c.id===r.classId)?.blurb??'')
       for(const c of classes) btn('class-'+c.id).setAttribute('aria-pressed',String(c.id===r.classId))
       const unlocked=['default',...s.archive.outfits.filter(id=>id!=='default'&&Object.hasOwn(outfits,id))]
       const ok=unlocked.join(',')

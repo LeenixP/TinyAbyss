@@ -4,7 +4,7 @@ import { makeRoom } from './scene/room'
 
 export const WIDTH=480, HEIGHT=540
 export class Stage {
-  readonly renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'})
+  readonly renderer=new T.WebGLRenderer({antialias:true,alpha:false,stencil:true,powerPreference:'low-power'})
   readonly scene=new T.Scene()
   readonly camera=new T.OrthographicCamera(-7.97,7.97,8.96625,-8.96625,.1,70)
   private room?:ReturnType<typeof makeRoom>

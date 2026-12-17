@@ -9,7 +9,7 @@ const tau=Math.PI*2
 const dir=(a:Point,b:Point)=>Math.atan2(b.x-a.x,b.z-a.z)
 const palette:Record<FxId,number>={
   bolt:0x62caff,slash:0xffaa39,heal:0x63ff9b,guard:0x68d2ff,fire:0xff591b,frost:0x8cfaff,
-  shock:0xff9e47,sigil:0x92efff,spawn:0xffde80,kill:0xffc369,loot:0xffd049,shot:0xadebff,warning:0xff3612
+  shock:0xff9e47,sigil:0x92efff,spawn:0xffde80,grow:0xffe08a,kill:0xffc369,loot:0xffd049,shot:0xadebff,warning:0xff3612
 }
 
 function ink(geo:T.BufferGeometry,color:number,alpha=1,add=true){
@@ -98,9 +98,12 @@ function createEffect(cue:Cue,low:boolean) {
       points.push(b)
       const path=new T.CurvePath<T.Vector3>()
       for(let i=1;i<points.length;i++)path.add(new T.LineCurve3(points[i-1],points[i]))
-      for(const [w,color,alpha] of [[.106,0x276aff,.38],[.048,c,.92],[.019,0xffffff,1]])root.add(ink(new T.TubeGeometry(path,n*3,w,4),color,alpha))
+      for(const [w,color,alpha] of [[.15,0x276aff,.36],[.066,c,.95],[.026,0xffffff,1]])root.add(ink(new T.TubeGeometry(path,n*3,w,4),color,alpha))
       if(!low)for(const v of points)glow(v.x,v.y,v.z,.93,.48)
-      sparks(7);glow(0,.85,0,2.36)
+      sparks(7);glow(0,.85,0,2.36);glow(0,.3,0,1.5)
+      // 落点加一圈扩散电环，让 1× 窗口里也能看清雷击位置。
+      const strike=ring(.66,.075,c,.9);root.add(strike)
+      updates.push(p=>strike.scale.setScalar(.35+p*1.1))
       updates.push(p=>root.scale.y=1+.068*Math.sin(23*p))
       break
     }
@@ -173,6 +176,17 @@ function createEffect(cue:Cue,low:boolean) {
     case 'shock': {
       root.add(ring(r,.082,c,.93),ring(r*.91,.036,c,.62))
       updates.push(p=>root.scale.setScalar(Math.sqrt(p)))
+      break
+    }
+    case 'grow': {
+      // 成长演出：法阵上三道光环依次升起并收拢。
+      root.add(seal(r,c));glow(0,.5,0,2.4)
+      for(let i=0;i<3;i++){
+        const band=ring(r*(.92-.16*i),.055,c,.92)
+        root.add(band)
+        updates.push(p=>{band.position.y=.12+p*1.7+i*.3;band.scale.setScalar(1-p*.42)})
+      }
+      sparks(16,1.1)
       break
     }
     case 'kill':glow(0,.55,0,2.1);sparks(15);break

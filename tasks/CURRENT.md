@@ -1,5 +1,7 @@
 # 当前任务
 
-「MODE-02 无尽模式」已完成（见 HANDOFF）。BACKLOG 所列任务（SAVE/VIEW/PERF/SKILL/ITEM/MOB/MAP/UI/BAL/BUG/CLASS/AFFIX/EVENT/GROW/BOSS/META/MODE）已全部收口，完整游戏目标达成。
+第三阶段「独立质量审查与品质提升」。审查结论见 [QUALITY_AUDIT](QUALITY_AUDIT.md)，上一阶段交接见 [HANDOFF](HANDOFF.md)。
 
-后续可选方向：独立商店、音频、更多首领/职业/事件内容与长期挑战模式。
+- S1 界面与战斗反馈打磨：已完成并建立检查点。
+- S2 商店与强化再平衡、S3 房间与首领按局变化：等待项目所有者确认方向（声音默认状态、局内结构）。
+- S4 音效、S5 成就解锁、S6 稳定性复测与 `QUALITY_REVIEW.md`：计划中。

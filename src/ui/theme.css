@@ -50,8 +50,8 @@ footer:after{bottom:auto;top:2px}
 .skill{position:relative;height:48px;width:48px;padding:0;border:1.4px solid #c7a877;box-shadow:0 0 0 2px #081115,0 3px 5px #000b;border-radius:9px}
 .skill .art{width:100%;height:100%;border-radius:8px;overflow:hidden}
 .skill i{position:absolute;inset:auto 0 0;height:var(--cd);background:#090e18b8;border-radius:0 0 7px 7px}
-.skill b{position:absolute;font:bold 17px Georgia;text-shadow:0 1px 3px #000,0 0 4px #000}
-kbd{position:absolute;bottom:-4px;right:-3px;color:#eee2c8;font:12px/15px Georgia;border:1px solid #968269;background:#122027;width:16px;height:17px;border-radius:4px}
+.skill b{position:absolute;font:bold 15px Georgia;text-shadow:0 1px 3px #000,0 0 4px #000}
+kbd{position:absolute;top:-5px;right:-4px;color:#d9cdb4;font:10px/13px Georgia;border:1px solid #7d6f5c;background:#122027;width:14px;height:14px;border-radius:4px;opacity:.9}
 .queued{outline:2px solid #ffe6a5;box-shadow:0 0 14px #ffba4e}
 .tools{gap:8px;border-left:1px solid var(--line);padding-left:15px}
 .control{height:37px;min-width:37px;padding:0 9px;background:#101b20;border-color:#7e7561;box-shadow:inset 0 1px #fff1,0 2px 3px #0005;font-weight:600}
@@ -113,14 +113,17 @@ small{display:block;font:12px/1.5 "Microsoft YaHei",sans-serif;color:#cfbc99}
 .studio footer input{vertical-align:middle;accent-color:var(--brass)}
 .studio footer span{display:inline-block;width:32px}
 
-.outfit-row{position:absolute;left:50%;bottom:188px;transform:translateX(-50%);display:flex;gap:8px}
-.outfit-pick{height:28px;padding:2px 12px;font-size:11px;border-radius:15px;background:#14232a;border-color:#6f7059;box-shadow:0 2px 5px #0006}
+.outfit-row{position:absolute;left:12px;top:104px;display:flex;gap:6px}
+.outfit-pick{height:26px;padding:2px 11px;font-size:11px;border-radius:14px;background:#14232a;border-color:#6f7059;box-shadow:0 2px 5px #0006}
 .outfit-pick[aria-pressed=true]{border-color:var(--mint);background:#193a36;color:var(--mint)}
-.class-row{position:absolute;left:50%;bottom:136px;transform:translateX(-50%);display:flex;gap:8px}
-.class-pick{height:46px;min-width:152px;padding:3px 9px;flex-direction:column;gap:0;background:#14232a;border-color:#6f7059;box-shadow:0 2px 5px #0006}
-.class-pick strong{font-size:13px;letter-spacing:1px;color:#ffe0aa}
-.class-pick small{font-size:10px;color:var(--muted)}
-.class-pick[aria-pressed=true]{border-color:var(--mint);background:#193a36;color:var(--mint)}
+.class-blurb{position:absolute;left:50%;bottom:173px;transform:translateX(-50%);margin:0;font-size:11px;letter-spacing:1px;color:#eadfc6;text-shadow:0 1px 2px #000,0 0 8px #000;white-space:nowrap;pointer-events:none}
+.class-row{position:absolute;left:50%;bottom:136px;transform:translateX(-50%);display:flex}
+.class-pick{height:30px;min-width:112px;padding:0 14px;background:#14232a;border-color:#6f7059;box-shadow:0 2px 5px #0006}
+.class-pick+.class-pick{margin-left:-1px}
+.class-pick:first-child{border-radius:15px 0 0 15px}
+.class-pick:last-child{border-radius:0 15px 15px 0}
+.class-pick strong{font-size:13px;letter-spacing:2px;color:#ffe0aa}
+.class-pick[aria-pressed=true]{position:relative;border-color:var(--mint);background:#193a36;color:var(--mint)}
 
 .codex-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 2px}
 .codex-list .item{padding:6px 7px;margin:0;gap:8px}
@@ -129,7 +132,7 @@ small{display:block;font:12px/1.5 "Microsoft YaHei",sans-serif;color:#cfbc99}
 .codex-list .item small{font-size:10px;color:var(--muted)}
 .codex-entry.locked{opacity:.55;filter:grayscale(.8)}
 .affix-list{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0 8px}
-.affix-chip{flex-direction:column;gap:0;padding:3px 4px;line-height:1.25;min-height:34px}
-.affix-chip strong{font-size:12px;color:#ffe0aa}
-.affix-chip small{display:block;font-size:10px;color:var(--mint)}
+.affix-chip{justify-content:space-between;gap:6px;padding:4px 8px;line-height:1.25;min-height:28px}
+.affix-chip strong{font-size:12px;color:#ffe0aa;white-space:nowrap}
+.affix-chip small{font-size:10px;color:var(--mint);white-space:nowrap}
 .affix-chip.active{border-color:var(--mint);background:#173331}
