@@ -14,7 +14,7 @@ export function ruleOf(id: RuleId): Rule {
 }
 /**
  * 无尽模式敌人轮次成长与上限：前 10 轮每轮生命 +10%、攻击 +8%；之后加速，第 40 轮封顶（9.5× / 5.4×）。
- * 封顶值按满配英雄的实测极限设定（敌人约 6× 生命、4× 攻击才会被击败），保证无尽模式最终一定会结束。
+ * 封顶值按满配英雄的实测极限设定：100 种子自然推进全部在第 33 轮内结束，满配约在第 31 轮被击败。
  */
 export const ENDLESS_LIMITS = { softCap: 10, cycleCap: 40, enemyHpStep: 0.1, enemyAtkStep: 0.08, lateHpStep: 0.25, lateAtkStep: 0.12, enemyHpMax: 9.5, enemyAtkMax: 5.4 }
 export const upgrades: Record<string, Upgrade> = Object.fromEntries([...rewards, ...boons].map(item => [item.id, item]))

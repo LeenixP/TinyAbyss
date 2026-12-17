@@ -1,7 +1,7 @@
 import { motions } from '../contracts/visual'
 import { affixes, boonCaps, classes, events, rewards, rooms } from '../content/dungeon'
 import { outfits } from '../content/landscapes'
-import { cooldown, createRun, derivedStats, ruleOf, setAffix, skillsFor, unit, upgrades } from './run'
+import { cooldown, createRun, derivedStats, ENDLESS_LIMITS, ruleOf, setAffix, skillsFor, unit, upgrades } from './run'
 import type { Point, Run } from './types'
 
 function check(ok: unknown, field: string): asserts ok {
@@ -13,6 +13,27 @@ function scalar(v: unknown, max = 1e8, min = 0): v is number {
 }
 function integer(v: unknown, max = 1e8) { return scalar(v, max) && Number.isInteger(v) }
 function point(p: Point) { return p && scalar(p.x, 4.5, -4.5) && scalar(p.z, 4.5, -4.5) }
+
+/**
+ * 旧版无尽成长在第 10 轮封顶（2.0×/1.8×），第 10 轮之后的旧档按旧曲线保存敌人属性。
+ * 这里按比例换算到当前曲线；数值不符合旧曲线的存档不动，交给后续校验拒绝。
+ */
+function migrateEndless(r: Run) {
+  try {
+    const rule = ruleOf(r.rule), enemies = r.actors.slice(1)
+    const legacy = enemies.map(a => {
+      const def = unit(r, a.id)
+      return { maxHp: Math.round(def.hp * rule.enemyHp * 2), atk: Math.round(def.atk * rule.enemyAtk * 1.8) }
+    })
+    if (!enemies.every((a, i) => a && a.maxHp === legacy[i].maxHp && a.atk === legacy[i].atk)) return
+    enemies.forEach((a, i) => {
+      const next = derivedStats(r, a.id)
+      a.hp = a.hp > 0 ? Math.min(next.maxHp, Math.round(a.hp * next.maxHp / a.maxHp)) : 0
+      a.maxHp = next.maxHp
+      a.atk = next.atk
+    })
+  } catch { /* 结构异常的存档交给后续校验给出明确错误 */ }
+}
 
 /** 保存所有计时、随机流和动作前摇，避免重载时重复结算或免费刷新技能。 */
 export function save(run: Run): string {
@@ -67,6 +88,7 @@ export function restore(json: string): Run {
   check(Array.isArray(r.cooldowns) && r.cooldowns.length === bar.length &&
     r.cooldowns.every((c, i) => scalar(c, cooldown(r, i))), '冷却')
   check(Array.isArray(r.actors) && r.actors.length === rooms[r.room].spawns.length + 1, '单位数量')
+  if (r.endless && r.cycle > ENDLESS_LIMITS.softCap) migrateEndless(r)
   r.actors.forEach((a, id) => {
     const spec = unit(r, id)
     check(a && a.id === id && a.name === spec.name && a.model === spec.model, '单位身份')

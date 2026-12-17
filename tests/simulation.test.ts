@@ -583,3 +583,48 @@ test('EVENT-01 随机泉水：持久事件阶段、有种子抽取、购买/跳�
   for (let seed = 1; seed <= 120; seed++) if (toEvent(seed).phase === 'event') n++
   assert.ok(n > 0 && n < 120)
 })
+
+test('ENDLESS-03 旧版无尽存档迁移：第 10 轮之后的旧曲线存档按比例换算到当前曲线', () => {
+  const perCycle = rooms.reduce((n, room) => n + room.spawns.length, 0)
+  const fresh = createRun(3, 'knight', 'default', 'normal', true)
+  fresh.room = rooms.length - 1; fresh.cycle = 11; fresh.phase = 'choice'; fresh.choices = ['blade']
+  assert.equal(choose(fresh, 0), true)
+  assert.equal(fresh.cycle, 12); assert.equal(fresh.room, 0); assert.equal(fresh.phase, 'battle')
+  fresh.kills = 12 * perCycle
+  const toLegacy = (run: Run) => {
+    const legacy = JSON.parse(save(run))
+    for (const a of legacy.actors.slice(1)) {
+      const def = monsters.find(m => m.id === rooms[legacy.room].spawns[a.id - 1].monster)!
+      const maxHp = Math.round(def.hp * 2), atk = Math.round(def.atk * 1.8)
+      a.hp = Math.round(a.hp * maxHp / a.maxHp); a.maxHp = maxHp; a.atk = atk
+    }
+    return legacy
+  }
+
+  // 满血旧档：迁移后与新曲线开局完全一致，下一步结算也一致。
+  const migrated = restore(JSON.stringify(toLegacy(fresh)))
+  assert.deepEqual(migrated, fresh)
+  assert.deepEqual(step(migrated), step(fresh))
+
+  // 受伤旧档：生命按比例换算，误差不超过 1。
+  const hurt = restore(save(fresh))
+  for (const a of hurt.actors.slice(1)) a.hp = Math.floor(a.maxHp * 0.37)
+  const hurtLegacy = toLegacy(hurt)
+  const healed = restore(JSON.stringify(hurtLegacy))
+  healed.actors.slice(1).forEach((a, i) => {
+    assert.equal(a.maxHp, hurt.actors[i + 1].maxHp); assert.equal(a.atk, hurt.actors[i + 1].atk)
+    assert.ok(Math.abs(a.hp - hurt.actors[i + 1].hp) <= 1, '生命换算误差')
+  })
+
+  // 数值既不符合旧曲线也不符合当前曲线的存档仍然被拒绝；第 10 轮及以内的存档不迁移。
+  const forged = JSON.parse(save(fresh)); forged.actors[1].maxHp += 1
+  assert.throws(() => restore(JSON.stringify(forged)), /无效存档/)
+  const early = createRun(3, 'knight', 'default', 'normal', true)
+  early.room = rooms.length - 1; early.cycle = 8; early.phase = 'choice'; early.choices = ['blade']
+  assert.equal(choose(early, 0), true)
+  assert.equal(early.cycle, 9)
+  early.kills = 9 * perCycle
+  assert.deepEqual(restore(save(early)), early)
+  const earlyForged = JSON.parse(save(early)); earlyForged.actors[1].maxHp += 1
+  assert.throws(() => restore(JSON.stringify(earlyForged)), /无效存档/)
+})

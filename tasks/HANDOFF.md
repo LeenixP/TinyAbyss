@@ -2,11 +2,11 @@
 
 - 工作区 TinyAbyss。上一检查点 564ed48（S1）。独立审查见 [QUALITY_AUDIT](QUALITY_AUDIT.md)。
 - 本阶段完成 S5：
-  - `game/run.ts` 的 `ENDLESS_LIMITS` 改为两段成长：前 10 轮不变（2.0×/1.8×），之后每轮 +25%/+12%，第 40 轮封顶 9.5×/5.4×。依据是实测满配英雄要到敌人约 6× 生命、4× 攻击才会被击败；原封顶值下无尽模式必然不死（浸泡测试 29 轮零战败）。
+  - `game/run.ts` 的 `ENDLESS_LIMITS` 改为两段成长：前 10 轮不变（2.0×/1.8×），之后每轮 +25%/+12%，第 40 轮封顶 9.5×/5.4×。依据：满配英雄在敌人 5× 生命、3.6× 攻击下四房存活率仍为 100%，约 6×/4.2× 才开始被击败，原封顶值（2.0×/1.8×）远低于此。改后 100 种子自然推进全部在第 33 轮内结束。旧版第 10 轮之后的存档在 `game/save.ts` 中按比例迁移（ENDLESS-03）。
   - `session.ts`：档案新增 `best`（无尽最远轮次，旧档缺省 0）与 `ACHIEVEMENTS` 成就表；`settleRun` 增加困难通关成就，`settleEndless` 按轮次发放成就与外观；`persist` 一并结算。
   - `content/landscapes.ts` 新增外观 `embergold`、`voidviolet`、`verdant`；`ui/screens.ts` 档案页列出成就、外观解锁状态与最远轮次，样式压缩到 480×540 内完整显示；提示条下移，避免压住外观选择条。
   - 测试：`tests/archive.test.ts` 新增 META-03 与 `best` 正反例（共 24 项）；`tools/browser.mjs` 档案页断言更新。
-- 验证：check、validate、24 项测试、test:offline 全过；实拍确认五款外观选择条无越界、新配色在战斗中正确。
+- 验证：check、validate、25 项测试、test:offline 全过；实拍确认五款外观选择条无越界、新配色在战斗中正确。
 - 待确认：声音默认状态、局内结构（商店与随机房间/首领）。确认后进入 S2–S4。
 
 # 第十八阶段交接（S1 界面与战斗反馈打磨）
