@@ -3,6 +3,7 @@ import test from 'node:test'
 import { IMPACT } from '../src/contracts/visual'
 import { blastRadius, inCone } from '../src/game/combat'
 import { screen } from '../src/ui/screens'
+import { emptyArchive } from '../src/session'
 import { classes, frostguardBoss, rewards, thorn } from '../src/content/dungeon'
 import { costumes, layouts, layoutNames } from '../src/content/landscapes'
 import { themes } from '../src/engine/scene/themes'
@@ -259,9 +260,9 @@ test('GROW-01 两次指定强化进化雷击：取得顺序无关、条件生效
   assert.ok(one.hp.slice(1).reduce((a, b) => a + b, 0) < echo.hp.slice(1).reduce((a, b) => a + b, 0))
 
   const run = createRun(2); start(run); run.upgrades = ['ice', 'echo']
-  const html = screen({ run, paused: true, low: false, speed: 1, panel: 'pack', storage: 'local', revision: 0, conflict: false })
+  const html = screen({ run, paused: true, low: false, speed: 1, panel: 'pack', storage: 'local', revision: 0, conflict: false, archive: emptyArchive(), imported: false })
   assert.ok(html.includes('天罚雷暴') && html.includes('已激活'))
-  const inactive = screen({ run: { ...run, upgrades: ['ice'] }, paused: true, low: false, speed: 1, panel: 'pack', storage: 'local', revision: 0, conflict: false })
+  const inactive = screen({ run: { ...run, upgrades: ['ice'] }, paused: true, low: false, speed: 1, panel: 'pack', storage: 'local', revision: 0, conflict: false, archive: emptyArchive(), imported: false })
   assert.ok(inactive.includes('天罚雷暴') && inactive.includes('未激活'))
 })
 

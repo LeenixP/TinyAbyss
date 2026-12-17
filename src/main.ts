@@ -64,7 +64,7 @@ function game(){
       case 'event-skip':
         if(!eventSkip(r))return
         break
-      case 'pack':case 'settings':case 'restart':case 'help':s.panel=id;break
+      case 'pack':case 'settings':case 'codex':case 'restart':case 'help':s.panel=id;break
       case 'close':s.panel=null;s.pending=undefined;break
       case 'quality':s.low=!s.low;resize();break
       case 'export':download(r);break
@@ -72,12 +72,13 @@ function game(){
       case 'import':file.value='';file.click();break
       case 'accept':
         if(!s.pending)return
-        s.run=s.pending;s.pending=undefined;s.panel=null;s.paused=s.run.phase==='battle'
+        s.run=s.pending;s.pending=undefined;s.panel=null;s.paused=s.run.phase==='battle';s.imported=true
         if(s.storage==='invalid')s.storage='local'
         break
       case 'fresh':case 'same':
         s.run=createRun(id==='same'?r.seed:freshSeed(), r.classId)
         s.run.auto=r.auto
+        s.imported=false
         s.panel=null;s.paused=false
         if(s.storage==='invalid')s.storage='local'
         if(id==='same')start(s.run)

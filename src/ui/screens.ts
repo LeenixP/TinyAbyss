@@ -1,4 +1,4 @@
-import { affixes, events, evolutions, previewAffix, rooms, skillsFor, upgrades, type Run } from '../game'
+import { affixes, events, evolutions, monsters, previewAffix, rooms, skillsFor, upgrades, type Run } from '../game'
 import type { Session } from '../session'
 import { glyph, icon, panel, button, item, divider } from './components'
 
@@ -22,6 +22,7 @@ export function screen(s:Session){
   switch(s.panel){
     case 'settings':return panel('冒险设置',`
       ${button('quality','低占用模式 <em>'+(s.low?'已开启 · 24 帧':'已关闭 · 48 帧')+'</em>','','setting')}
+      ${button('codex','冒险档案与图鉴 <em>'+s.archive.kills.length+' / '+monsters.length+'</em>','','setting')}
       ${button('help','操作指南'+glyph('arrow'),'','setting')}
       <p class="muted">${storageInfo[s.storage]}</p>
       ${pair(button('export','导出存档'),button('import','导入存档'))}
@@ -31,6 +32,16 @@ export function screen(s:Session){
       <p>英雄会追击并普攻。自动模式会施放技能，关闭后可点图标或按 1–4 预定下一招。空格暂停或继续。</p>
       ${bar.map((skill,i)=>`<div class="item">${icon(skill.icon,'item-icon')}<div><strong>${i+1} · ${skill.name}　${skill.cooldown} 秒</strong><p>${skill.description}</p></div></div>`).join('')}
       <p>清场后三选一，进入下一层恢复 30 点生命。锻王蓄力时，趁红圈合拢前施放护盾。</p>${button('settings','返回设置')}`)
+    case 'codex': {
+      const found=new Set(s.archive.kills)
+      return panel('冒险档案',`
+        <div class="stats"><div><small>怪物图鉴</small>${found.size} / ${monsters.length}</div><div><small>通关次数</small>${s.archive.wins}</div></div>
+        <p class="muted">首次击败的敌人会记入独立档案；导入本局存档不会覆盖图鉴。</p>
+        <div class="codex-list">${monsters.map(m=>found.has(m.id)
+          ? `<div class="item codex-entry found">${icon(m.fx==='fire'?'flame':m.fx==='frost'?'frost':m.model==='slime'?'heart':'skull','item-icon')}<div><strong>${m.name}</strong><small>已收录 · 首次击杀</small></div></div>`
+          : `<div class="item codex-entry locked">${icon('skull','item-icon')}<div><strong>未发现</strong><small>首次击败后解锁</small></div></div>`).join('')}</div>
+        ${button('settings','返回设置')}`)
+    }
     case 'pack':return panel(h.name,`
       <div class="stats"><div><small>攻击</small>${h.atk}</div><div><small>防御</small>${h.def}</div><div><small>暴击</small>${Math.round(h.crit*100)}%</div><div><small>护盾</small>${h.shield}</div></div>
       <h3>随身装备与强化</h3><div class="item">${icon('sword','item-icon')}<div><strong>${r.classId==='priest'?'星杖与圣徽':'骑士剑与圆盾'}</strong><p>初始装备 · ${r.classId==='priest'?'星辉法术与祷言':'近身普攻与格挡'}</p></div></div>

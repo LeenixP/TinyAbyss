@@ -39,3 +39,10 @@ if (resumed.phase === 'choice') choose(resumed, 0)
 - `button(action, content, title?, cls?)` 绑定 data-action，hud.ts 委派给 main 的 action。动态结构只接收项目内可信文本，外部文本使用 textContent。图标用 `icon(id)`。
 
 可执行的独立内容试装见 [recipes.ts](../examples/recipes.ts)。
+
+## 独立档案（会话层）
+
+- 键 `tiny-abyss.archive.v1`，结构 `{ version: 1, kills: string[], wins: number, outfits: string[], achievements: string[] }`，与本局存档键 `tiny-abyss.v1` 分离。
+- `loadArchive(store?)` / `saveArchive(archive, store?)`：读写前与已存档案按并集合并击杀/外观/成就，`wins` 取较大值；未知版本或损坏数据拒绝读取且不覆盖原存储。`store` 可注入用于测试。
+- `defeatedMonsters(run)` 复用本局击杀状态（已清房间 + 当前房间倒下的怪物）得到怪物 ID；`recordKills(archive, ids)` 仅追加首次击杀并保留顺序。
+- `persist(session)` 在非隔离、非冲突且非导入会话中同步档案；`session.imported` 标记来自导入存档的当前局，不写入档案。

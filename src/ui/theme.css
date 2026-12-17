@@ -15,7 +15,7 @@ button:active{filter:brightness(.92)}
 button:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 .glyph,.art{display:inline-block;flex:none;width:20px;height:20px;vertical-align:middle}
 .art svg{display:block}
-.hud{position:absolute;inset:0;pointer-events:none}
+.hud{position:absolute;inset:0;pointer-events:none;z-index:3}
 .hud>*{pointer-events:auto}
 header,footer{display:flex;align-items:center;position:absolute;left:0;right:0;padding:0 var(--pad);background:linear-gradient(180deg,#243137fa,#111d22fa 68%);box-shadow:0 4px 16px #050b1390}
 header{height:44px;gap:5px;border-bottom:1px solid #a78958}
@@ -119,6 +119,12 @@ small{display:block;font:12px/1.5 "Microsoft YaHei",sans-serif;color:#cfbc99}
 .class-pick small{font-size:10px;color:var(--muted)}
 .class-pick[aria-pressed=true]{border-color:var(--mint);background:#193a36;color:var(--mint)}
 
+.codex-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 2px}
+.codex-list .item{padding:6px 7px;margin:0;gap:8px}
+.codex-list .item-icon{width:32px;height:32px}
+.codex-list .item strong{font-size:12px}
+.codex-list .item small{font-size:10px;color:var(--muted)}
+.codex-entry.locked{opacity:.55;filter:grayscale(.8)}
 .affix-list{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0 8px}
 .affix-chip{flex-direction:column;gap:0;padding:3px 4px;line-height:1.25;min-height:34px}
 .affix-chip strong{font-size:12px;color:#ffe0aa}

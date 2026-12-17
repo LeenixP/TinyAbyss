@@ -1,17 +1,97 @@
-import { createRun, restore, save, type Run } from './game'
+import { createRun, monsters, restore, rooms, save, type Run } from './game'
 
-export type Panel='pack'|'settings'|'help'|'restart'|'import'|null
+export type Panel='pack'|'settings'|'help'|'restart'|'import'|'codex'|null
+export interface Archive {
+  version:1
+  /** 首次击杀的怪物 ID，按首次记录顺序。 */
+  kills:string[]
+  /** 已结算通关次数（每局只计一次）。 */
+  wins:number
+  /** 已解锁外观 ID。 */
+  outfits:string[]
+  /** 已达成成就 ID。 */
+  achievements:string[]
+}
 export type Session={
   run:Run; paused:boolean; low:boolean; speed:1|2|3; panel:Panel
   pending?:Run; storage:'local'|'blocked'|'isolated'|'invalid'
   /** 本窗口读取/写入时的存档修订号；他人先写后本窗口检测冲突。 */
   revision:number; conflict:boolean
+  /** 独立图鉴与长期档案，不随导入本局存档改写。 */
+  archive:Archive
+  /** 当前局来自导入存档时，不把其中的击杀写入档案。 */
+  imported:boolean
 }
+export type Store={getItem(key:string):string|null;setItem(key:string,value:string):void}
 const KEY='tiny-abyss.v1'
+export const ARCHIVE_KEY='tiny-abyss.archive.v1'
+const defaultStore=():Store|null=>{try{return typeof localStorage==='undefined'?null:localStorage}catch{return null}}
 export const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
+export const emptyArchive=():Archive=>({version:1,kills:[],wins:0,outfits:[],achievements:[]})
+
+/** 校验独立档案；未知版本或损坏数据返回 null，调用方保留原存储不覆盖。 */
+export function parseArchive(raw:string|null|undefined):Archive|null {
+  if(!raw)return null
+  try{
+    const d=JSON.parse(raw)
+    if(!d||d.version!==1||!Number.isInteger(d.wins)||d.wins<0)return null
+    const ids=(v:unknown,valid:(id:string)=>boolean)=>
+      Array.isArray(v)&&v.every((id:unknown)=>typeof id==='string'&&valid(id))&&new Set(v).size===v.length
+    if(!ids(d.kills,id=>monsters.some(m=>m.id===id)))return null
+    if(!ids(d.outfits,id=>id.trim().length>0)||!ids(d.achievements,id=>id.trim().length>0))return null
+    return {version:1,kills:[...d.kills],wins:d.wins,outfits:[...d.outfits],achievements:[...d.achievements]}
+  }catch{return null}
+}
+
+export function loadArchive(store:Store|null=defaultStore()):Archive {
+  if(!store)return emptyArchive()
+  try{return parseArchive(store.getItem(ARCHIVE_KEY))??emptyArchive()}catch{return emptyArchive()}
+}
+
+/** 合并两份档案：击杀/外观/成就取并集，通关次数取较大值。 */
+function mergeArchive(stored:Archive,local:Archive):Archive {
+  const merged:Archive={version:1,kills:[...stored.kills],wins:Math.max(stored.wins,local.wins),
+    outfits:[...stored.outfits],achievements:[...stored.achievements]}
+  for(const id of local.kills)if(!merged.kills.includes(id))merged.kills.push(id)
+  for(const id of local.outfits)if(!merged.outfits.includes(id))merged.outfits.push(id)
+  for(const id of local.achievements)if(!merged.achievements.includes(id))merged.achievements.push(id)
+  return merged
+}
+
+/** 写入前与存储中的档案合并，避免多窗口互相覆盖；已有未知版本时拒绝覆盖。 */
+export function saveArchive(archive:Archive,store:Store|null=defaultStore()):boolean {
+  if(!store)return false
+  try{
+    const raw=store.getItem(ARCHIVE_KEY)
+    if(raw!==null){
+      const stored=parseArchive(raw)
+      if(!stored)return false
+      Object.assign(archive,mergeArchive(stored,archive))
+    }
+    store.setItem(ARCHIVE_KEY,JSON.stringify(archive))
+    return true
+  }catch{return false}
+}
+
+/** 复用本局击杀状态：已清房间的全部怪物 + 当前房间倒下的怪物。 */
+export function defeatedMonsters(run:Run):string[] {
+  const out:string[]=[]
+  for(let i=0;i<run.room;i++)out.push(...rooms[i].spawns.map(s=>s.monster))
+  const spawns=rooms[run.room].spawns
+  for(const a of run.actors)if(a.id>0&&a.hp===0&&spawns[a.id-1])out.push(spawns[a.id-1].monster)
+  return out
+}
+
+/** 只追加尚未记录的首次击杀，保持首次击杀顺序。 */
+export function recordKills(archive:Archive,kills:string[]):boolean {
+  let changed=false
+  for(const id of kills)if(!archive.kills.includes(id)){archive.kills.push(id);changed=true}
+  return changed
+}
+
 export function loadSession(query:URLSearchParams):Session {
   const isolated=query.has('seed')||query.has('capture')
-  const s:Session={run:createRun(query.has('seed')?Number(query.get('seed')):freshSeed()),paused:false,low:false,speed:1,panel:null,storage:isolated?'isolated':'local',revision:0,conflict:false}
+  const s:Session={run:createRun(query.has('seed')?Number(query.get('seed')):freshSeed()),paused:false,low:false,speed:1,panel:null,storage:isolated?'isolated':'local',revision:0,conflict:false,archive:isolated?emptyArchive():loadArchive(),imported:false}
   if(isolated)return s
   let raw
   try{raw=localStorage.getItem(KEY)}catch{s.storage='blocked'}
@@ -28,6 +108,9 @@ export function loadSession(query:URLSearchParams):Session {
 }
 
 export function persist(s:Session){
+  if(s.storage!=='isolated'&&s.storage!=='invalid'&&!s.imported&&!s.conflict){
+    if(recordKills(s.archive,defeatedMonsters(s.run)))saveArchive(s.archive)
+  }
   if(s.storage==='isolated'||s.storage==='invalid'||s.conflict)return
   try{
     const raw=localStorage.getItem(KEY)

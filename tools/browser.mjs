@@ -27,10 +27,10 @@ async function reach(frames){
   while(x.phase==='event'){ await click('event-skip'); x=await page.evaluate(()=>preview.read()) }
   return x
 }
-async function inspect(name){
-  await page.mouse.move(1,1)
-  await page.waitForTimeout(220)
-  const layout=await page.evaluate(()=>{
+async function inspectOn(target,name){
+  await target.mouse.move(1,1)
+  await target.waitForTimeout(220)
+  const layout=await target.evaluate(()=>{
     const failures=[]
     for(const el of document.querySelectorAll('main,canvas,header,footer,button,.panel,.meter,.studio select')){
       const r=el.getBoundingClientRect()
@@ -41,9 +41,10 @@ async function inspect(name){
     return failures
   })
   assert.deepEqual(layout,[],name+' 超出视口 '+layout.join(','))
-  if(visual)await page.screenshot({path:'screenshots/'+name+'.png',animations:'disabled'})
+  if(visual)await target.screenshot({path:'screenshots/'+name+'.png',animations:'disabled'})
   assert.deepEqual(errors,[])
 }
+const inspect=name=>inspectOn(page,name)
 async function viewAudit(){
   const baseline=JSON.parse(await readFile('tests/fixtures/view-baseline.json','utf8'))
   await visit('?capture&seed=2')
@@ -272,6 +273,41 @@ async function storageBlocked(){
   await ctx.close()
   console.log('存储被禁 · 页面可玩、提示手动导出通过')
 }
+async function metaUI(){
+  const ctx=await browser.newContext({offline:true,viewport:{width:480,height:540}})
+  const p=await ctx.newPage(); p.setDefaultTimeout(10000)
+  const errs=[]; p.on('pageerror',e=>errs.push(e.message))
+  const act=id=>p.locator('[data-action="'+id+'"]').first().click()
+  await p.goto(url); await p.waitForSelector('body[data-ready] canvas')
+  // 首次击杀写入独立版本键的图鉴档案。
+  await act('speed')
+  await act('start')
+  await p.waitForFunction(()=>{const a=localStorage.getItem('tiny-abyss.archive.v1');return a&&JSON.parse(a).kills.length>0},null,{timeout:30000})
+  const archive=await p.evaluate(()=>localStorage.getItem('tiny-abyss.archive.v1'))
+  const data=JSON.parse(archive)
+  assert.equal(data.version,1); assert.ok(data.kills.length>0)
+  assert.equal(data.wins,0); assert.deepEqual(data.outfits,[]); assert.deepEqual(data.achievements,[])
+  assert.ok(await p.evaluate(()=>!!localStorage.getItem('tiny-abyss.v1')))
+  await act('pause')
+  await act('settings')
+  await p.locator('[data-action="codex"]').click()
+  await p.waitForSelector('.codex-list')
+  assert.ok((await p.locator('.codex-entry.found').count())>=1)
+  assert.ok((await p.locator('.codex-entry.locked').count())>=1)
+  await inspectOn(p,'20-codex')
+  // 导入当前本局存档：导入的击杀不写入/覆盖档案。
+  const sentinel=JSON.stringify({version:1,kills:['forge'],wins:0,outfits:[],achievements:[]})
+  await p.evaluate(v=>localStorage.setItem('tiny-abyss.archive.v1',v),sentinel)
+  const runJson=await p.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('tiny-abyss.v1')).run))
+  await p.locator('[data-action="settings"]').last().click()
+  const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.locator('[data-action="import"]').click()])
+  await chooser.setFiles({name:'tiny.json',mimeType:'application/json',buffer:Buffer.from(runJson)})
+  await p.locator('[data-action="accept"]').click()
+  assert.equal(await p.evaluate(()=>localStorage.getItem('tiny-abyss.archive.v1')),sentinel)
+  assert.deepEqual(errs,[])
+  await ctx.close()
+  console.log('独立图鉴档案 · 首次击杀入独立键、图鉴面板与导入不覆盖档案通过')
+}
 async function eventUI(){
   await visit('?capture&seed=1')
   await click('start')
@@ -352,6 +388,7 @@ try{
   await keyboardUI()
   await conflictUI()
   await storageBlocked()
+  await metaUI()
   await eventUI()
   await frostguardUI()
   await workshop()
