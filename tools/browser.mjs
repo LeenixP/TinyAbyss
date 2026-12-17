@@ -439,9 +439,16 @@ async function soundUI(){
   await p.locator('[data-action="voice"]').click()
   assert.equal(await p.locator('[data-action="sound"]').getAttribute('aria-pressed'),'false')
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('tiny-abyss.v1')).sound),false)
+  // 开启后战斗事件确实触发音效（capture 模式读取播放计数）。
+  await p.goto(url+'?capture&seed=2'); await p.waitForSelector('body[data-ready] canvas')
+  await p.locator('[data-action="sound"]').click()
+  await p.locator('[data-action="start"]').first().click()
+  await p.evaluate(()=>preview.advance(240))
+  const played=await p.evaluate(()=>preview.sound())
+  assert.equal(played.enabled,true); assert.ok(played.played>0,'战斗事件应触发音效')
   assert.deepEqual(errs,[])
   await ctx.close()
-  console.log('声音 · 默认静音、顶栏与设置开关、持久化通过')
+  console.log('声音 · 默认静音、顶栏与设置开关、持久化、战斗音效触发通过')
 }
 async function ruleUI(){
   const ctx=await browser.newContext({offline:true,viewport:{width:480,height:540}})

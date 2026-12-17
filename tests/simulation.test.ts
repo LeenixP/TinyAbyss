@@ -676,6 +676,13 @@ test('S2A-01 旧版祭司、困难档与无尽存档迁移：按旧公式保存�
   const hardNow = createRun(2, 'knight', 'default', 'hard'); start(hardNow)
   assert.deepEqual(restore(save(hard)), hardNow)
 
+  // 困难档在再平衡后还用过 +5%/+5% 与 +4%/+4%：这两档的旧档同样迁移到当前数值。
+  for (const [hpK, atkK] of [[1.05, 1.05], [1.04, 1.04]]) {
+    const mid = createRun(2, 'knight', 'default', 'hard'); start(mid)
+    toLegacy(mid, hpK, atkK)
+    assert.deepEqual(restore(save(mid)), hardNow)
+  }
+
   // 困难 + 无尽第 12 轮：旧规则倍率 × 旧封顶曲线。
   const both = createRun(2, 'knight', 'default', 'hard', true)
   both.room = SLOTS - 1; both.cycle = 11; both.phase = 'choice'; both.choices = ['blade']
@@ -749,6 +756,13 @@ test('SHOP-01 关间商店：固定货架、限购、存档往返、买不起跳
   // 离开后进入下一房；非商店阶段不能再买或离开。
   assert.equal(shopLeave(run), true); assert.equal(run.phase, 'battle'); assert.equal(run.room, 1); assert.equal(run.shop, null)
   assert.equal(shopLeave(run), false); assert.equal(shopBuy(run, 0), false)
+
+  // 选了冷却遗物：商店阶段清空冷却，读档校验不会因冷却上限变化而失败。
+  const hasty = toChoice(2); hasty.gold = 200; hasty.choices = ['hourglass', 'blade', 'spark']
+  hasty.cooldowns = skillsFor('knight').map(s => s.cooldown)
+  assert.equal(choose(hasty, 0), true); assert.equal(hasty.phase, 'shop')
+  assert.deepEqual(hasty.cooldowns, [0, 0, 0, 0])
+  assert.deepEqual(restore(save(hasty)), hasty)
 
   // 强化池取之不尽时仍有货架；全部拥有后不再提供强化。
   const dry = toChoice(2); dry.gold = 200; dry.upgrades = rewards.map(r => r.id); dry.choices = dry.choices.filter(id => !dry.upgrades.includes(id)).slice(0, 3)

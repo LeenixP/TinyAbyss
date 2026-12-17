@@ -7,6 +7,8 @@ export type Cue = 'click' | 'hit' | 'crit' | 'hurt' | 'slash' | 'bolt' | 'frost'
  */
 export class Sound {
   enabled = false
+  /** 已播放的音效次数，供测试确认战斗事件确实触发了音效。 */
+  played = 0
   private ctx: AudioContext | null = null
   private out: GainNode | null = null
   private noise: AudioBuffer | null = null
@@ -60,6 +62,7 @@ export class Sound {
     const now = this.ctx.currentTime
     if (now - (this.last.get(cue) ?? -1) < 0.045) return
     this.last.set(cue, now)
+    this.played++
     try { this.voice(cue) } catch { /* 无声降级 */ }
   }
   private voice(cue: Cue) {

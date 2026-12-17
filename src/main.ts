@@ -150,9 +150,10 @@ function game(){
     if(!tickable())return
     if(r.phase==='ready')world.update(r,frames*DT,[])
     else if(r.phase==='battle'){
-      const events:GameEvent[]=[]
-      for(let i=0;i<frames&&r.phase==='battle';i++){events.push(...step(r));world.update(r,DT,events.splice(0))}
-      voices(events)
+      // 渲染与音效各拿一份事件：渲染消费后不能影响音效。
+      const heard:GameEvent[]=[]
+      for(let i=0;i<frames&&r.phase==='battle';i++){const events=step(r);heard.push(...events);world.update(r,DT,events)}
+      voices(heard)
       if((r.phase as string)==='lost')sound.play('lose')
     }else return
     if(r.phase!==previousPhase||Math.abs(r.time-lastSave)>1.6){
@@ -209,7 +210,7 @@ function game(){
   if(s.storage==='blocked'||s.storage==='invalid')hud.toast('自动存档不可用，请在设置中查看详情')
   if(params.has('capture')){
     // 仅隔离预览启用逐帧接口，按正常入口操作和结算。
-    Object.assign(window,{preview:{advance,read:()=>structuredClone(s.run),info:()=>({...world.stage.renderer.info.render,geometries:world.stage.renderer.info.memory.geometries,textures:world.stage.renderer.info.memory.textures,programs:world.stage.renderer.info.programs?.length??0})}})
+    Object.assign(window,{preview:{advance,read:()=>structuredClone(s.run),sound:()=>({enabled:sound.enabled,played:sound.played}),info:()=>({...world.stage.renderer.info.render,geometries:world.stage.renderer.info.memory.geometries,textures:world.stage.renderer.info.memory.textures,programs:world.stage.renderer.info.programs?.length??0})}})
   } else requestAnimationFrame(loop)
 }
 try {

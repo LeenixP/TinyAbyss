@@ -14,8 +14,8 @@ function scalar(v: unknown, max = 1e8, min = 0): v is number {
 function integer(v: unknown, max = 1e8) { return scalar(v, max) && Number.isInteger(v) }
 function point(p: Point) { return p && scalar(p.x, 4.5, -4.5) && scalar(p.z, 4.5, -4.5) }
 
-/** 旧版数值：祭司基础生命 125；困难规则敌人 +15%/+10%；无尽成长在第 10 轮封顶 2.0×/1.8×。 */
-const LEGACY = { priestHp: 125, hardHp: 1.15, hardAtk: 1.1 }
+/** 旧版数值：祭司基础生命 125；无尽成长在第 10 轮封顶 2.0×/1.8×；困难规则先后用过三组倍率。 */
+const LEGACY = { priestHp: 125, hardRules: [[1.15, 1.1], [1.05, 1.05], [1.04, 1.04]] }
 /** 商店加入前的怪物基础生命与攻击；旧档里的敌人属性按这些数值保存。 */
 const LEGACY_UNITS: Record<string, { hp: number; atk: number }> = {
   bones: { hp: 105, atk: 12 }, veteran: { hp: 152, atk: 14 }, gel: { hp: 80, atk: 10 }, thorn: { hp: 86, atk: 11 },
@@ -23,12 +23,11 @@ const LEGACY_UNITS: Record<string, { hp: number; atk: number }> = {
 }
 
 /** 按旧版数值计算属性，用来识别旧存档；与当前数值相同的部分自然相等。 */
-function legacyStats(r: Run, id: number) {
+function legacyStats(r: Run, id: number, ruleHp = 1, ruleAtk = 1) {
   const def = unit(r, id)
   if (id === 0) return { maxHp: (def.id === 'priest' ? LEGACY.priestHp : def.hp) + mod(r, 'maxHp'), atk: 0 }
   const cycle = Math.min(Math.max(0, r.cycle), 10)
   const growHp = r.endless ? Math.min(2, 1 + 0.1 * cycle) : 1, growAtk = r.endless ? Math.min(1.8, 1 + 0.08 * cycle) : 1
-  const ruleHp = r.rule === 'hard' ? LEGACY.hardHp : 1, ruleAtk = r.rule === 'hard' ? LEGACY.hardAtk : 1
   const base = LEGACY_UNITS[def.id] ?? def
   return { maxHp: Math.round(base.hp * ruleHp * growHp), atk: Math.round(base.atk * ruleAtk * growAtk) }
 }
@@ -48,15 +47,18 @@ function migrate(r: Run) {
       }
     }
     const enemies = r.actors.slice(1)
-    const legacy = enemies.map(a => legacyStats(r, a.id))
-    if (!enemies.every((a, i) => a && a.maxHp === legacy[i].maxHp && a.atk === legacy[i].atk)) return
-    enemies.forEach((a, i) => {
-      const next = derivedStats(r, a.id)
-      if (a.maxHp === next.maxHp && a.atk === next.atk) return
-      a.hp = a.hp > 0 ? Math.min(next.maxHp, Math.round(a.hp * next.maxHp / a.maxHp)) : 0
-      a.maxHp = next.maxHp
-      a.atk = next.atk
-    })
+    for (const [ruleHp, ruleAtk] of r.rule === 'hard' ? LEGACY.hardRules : [[1, 1]]) {
+      const legacy = enemies.map(a => legacyStats(r, a.id, ruleHp, ruleAtk))
+      if (!enemies.every((a, i) => a && a.maxHp === legacy[i].maxHp && a.atk === legacy[i].atk)) continue
+      enemies.forEach((a, i) => {
+        const next = derivedStats(r, a.id)
+        if (a.maxHp === next.maxHp && a.atk === next.atk) return
+        a.hp = a.hp > 0 ? Math.min(next.maxHp, Math.round(a.hp * next.maxHp / a.maxHp)) : 0
+        a.maxHp = next.maxHp
+        a.atk = next.atk
+      })
+      break
+    }
   } catch { /* 结构异常的存档交给后续校验给出明确错误 */ }
 }
 

@@ -284,7 +284,8 @@ function affordable(run: Run, o: ShopOffer) {
 function advance(run: Run) {
   const offers = shopOffers(run)
   run.shop = offers.some(o => affordable(run, o)) ? offers : null
-  if (run.shop) { run.choices = []; run.phase = 'shop'; return }
+  // 进商店时清空候选与冷却：冷却上限会随新强化变化，留着旧值会让读档校验失败。
+  if (run.shop) { run.choices = []; run.cooldowns = run.cooldowns.map(() => 0); run.phase = 'shop'; return }
   nextRoom(run)
   enter(run)
   run.phase = 'battle'
