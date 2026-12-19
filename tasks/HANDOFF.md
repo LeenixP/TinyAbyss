@@ -4,6 +4,10 @@
 
 从含 P01 的 `9c8e1eb` 建立 `codex/repository-release`，保留原分支。功能冻结，下一步见 [CURRENT](CURRENT.md)。[存储说明](../docs/development/STORAGE.md)记录原图查找与回退。旧截图已停止跟踪，本地原件保留，切回旧分支前先移开忽略目录。新测试继续写 `.tmp/visual`。下方是历史验证记录。
 
+## 发行工具
+
+工程版本以 package.json 为准，规则和存档字段独立。候选包在 .tmp/releases 下。标签与日志校验、缺失和损坏附件测试通过，打包复核通过，原 HTML 哈希未变。
+
 ## 候选版复验记录
 
 2026-12-19 · **工程候选版通过，等待真人验收。** 详见 [最终发布评审](../docs/reports/FINAL_RELEASE_REVIEW.md)、[平衡记录](../docs/reports/BALANCE.md)、[性能记录](../docs/reports/PERF.md)。E01–E19 已完成，原 [E19 评审](../docs/archive/QUALITY_REVIEW.md) 仅作历史基线。

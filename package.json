@@ -1,7 +1,7 @@
 {
   "name": "tiny-abyss",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "scripts": {
     "dev": "node tools/build.mjs --dev",
@@ -14,7 +14,12 @@
     "balance": "tsx tools/balance.ts",
     "test:offline": "npm run build && node tools/browser.mjs",
     "test:visual": "npm run build && node tools/browser.mjs --visual",
-    "perf": "npm run build && node tools/perf.mjs"
+    "perf": "npm run build && node tools/perf.mjs",
+    "check:docs": "node tools/check-docs.mjs",
+    "package": "npm run build && tsx tools/release.ts pack",
+    "package:verify": "tsx tools/release.ts verify",
+    "verify": "npm run check && npm run check:docs && npm run validate && npm test && npm run examples && npm run test:offline",
+    "release:check": "npm run verify && npm run test:visual && npm run package && npm run package:verify"
   },
   "dependencies": {
     "three": "0.180.0"
@@ -23,6 +28,7 @@
     "@types/node": "24.10.1",
     "@types/three": "0.180.0",
     "esbuild": "0.25.12",
+    "fflate": "0.8.4",
     "playwright-core": "1.56.1",
     "tsx": "4.20.6",
     "typescript": "5.9.3"
