@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { unzipSync, strFromU8 } from 'fflate'
-import { metadata, assemble, verify } from '../tools/package.ts'
+import { readFileSync } from 'node:fs'
+import { metadata, assemble, verify, checkNotice } from '../tools/package.ts'
 
 const log = '## [Unreleased]\n\n## [1.0.0-rc.1]\n\n### Added\n首领\n\n## [0.9.0]\n旧说明'
 const rc = metadata('1.0.0-rc.1', log, 'v1.0.0-rc.1')
@@ -36,4 +37,15 @@ test('便携包保留原 HTML 和许可，附件可复建，缺件或篡改不�
     broken[key] = Buffer.from('corrupt')
     assert.throws(() => verify(broken, rc, html, license))
   }
+})
+
+test('发行许可与锁定的 Three.js 一致，开发说明不进入游戏', () => {
+  const upstream = readFileSync('node_modules/three/LICENSE', 'utf8')
+  const copyright = upstream.slice(upstream.indexOf('Copyright'))
+  const notice = readFileSync('THIRD_PARTY.md', 'utf8')
+  const html = Buffer.from('<!-- ' + notice.split('\n<!-- development-only -->')[0] + ' -->')
+  checkNotice(html, notice, upstream)
+  assert.throws(() => checkNotice(html, notice.replace(copyright, ''), upstream))
+  assert.throws(() => checkNotice(Buffer.from('<!-- -->'), notice, upstream))
+  assert.throws(() => checkNotice(html, notice, upstream + 'new term'))
 })

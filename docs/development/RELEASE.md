@@ -25,7 +25,7 @@
 
 `package.json` 是软件版本来源。只接受 `主.次.修` 或带正整数 `-rc.N` 的候选版，不加前导零。修复递增修订号，向后兼容的功能递增次版本，不兼容变更递增主版本。用 `npm version 1.0.0 --no-git-tag-version` 这样的命令同步锁文件，不会提交或打标签。新局规则由 `src/game/run.ts` 分派，`Run.version` 和档案封装有独立校验。发行版本不参与读档和模拟。
 
-HTML 内嵌[第三方声明](../../THIRD_PARTY.md)的完整文本，ZIP 同时提供原文件。Three.js r180 为运行时依赖。模型、图标、场景和声音由项目代码构造。TypeScript、esbuild、tsx、Playwright Core、类型包和压缩用的 fflate 仅参与开发、测试或打包，具体版本和许可见[锁文件](../../package-lock.json)。宣传插画及实拍不进游戏。新增运行时依赖或外部资源要核实许可并补全声明。项目自身尚未指定许可，不能从第三方许可推导项目授权。
+HTML 内嵌[第三方声明](../../THIRD_PARTY.md)中的运行时许可原文，ZIP 同时提供完整文件。Three.js r180 为运行时依赖。模型、图标、场景和声音由项目代码构造。TypeScript、esbuild、tsx、Playwright Core、类型包和压缩用的 fflate 仅参与开发、测试或打包，具体版本和许可见[锁文件](../../package-lock.json)。宣传插画及实拍不进游戏。新增运行时依赖或外部资源要核实许可并补全声明。项目自身尚未指定许可，不能从第三方许可推导项目授权。
 
 ## 发布步骤
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { assemble, metadata, verify } from './package.ts'
+import { assemble, metadata, verify, checkNotice } from './package.ts'
 
 const [command, tag, ...extra] = process.argv.slice(2)
 assert(!extra.length && ['metadata', 'pack', 'verify'].includes(command), '用法：release.ts metadata|pack|verify [v版本]')
@@ -17,7 +17,7 @@ if (command === 'metadata') {
   const dir = root + '/assets'
   const html = readFileSync('dist/index.html')
   const license = readFileSync('THIRD_PARTY.md')
-  assert(license.length && html.includes(license), 'HTML 缺少第三方声明')
+  checkNotice(html, license.toString(), readFileSync('node_modules/three/LICENSE', 'utf8'))
   assert(html.includes("connect-src 'none'") && !/<(?:script|link)\b[^>]*\s(?:src|href)=/i.test(html.toString()),
     '请检查单文件的网络限制和外部依赖')
   if (command === 'pack') {

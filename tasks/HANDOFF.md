@@ -16,6 +16,10 @@ CI 常规验证和标签发布共用只读检查。actionlint 1.7.12 通过，�
 
 候选版未发布，README 的发行列表需要仓库访问权限。首个正式版发布后按发行指南更新稳定下载入口。使用本地 cmark-gfm 和 Chrome 预验深浅色 320/390/768/1280 宽度，检查图片、画廊、锚点和两处折叠；线上 GitHub 渲染未测。Linux Chrome 视觉回归另通过，输出 104 图。
 
+## 授权声明
+
+THIRD_PARTY.md 的分隔标记前保留完整运行时声明，新增运行时许可也放在此处。后段说明工具、美术来源与授权范围，随 ZIP 提供。打包时校验上游许可与 HTML。项目自身许可未指定。
+
 ## 候选版复验记录
 
 2026-12-19 · **工程候选版通过，等待真人验收。** 详见 [最终发布评审](../docs/reports/FINAL_RELEASE_REVIEW.md)、[平衡记录](../docs/reports/BALANCE.md)、[性能记录](../docs/reports/PERF.md)。E01–E19 已完成，原 [E19 评审](../docs/archive/QUALITY_REVIEW.md) 仅作历史基线。

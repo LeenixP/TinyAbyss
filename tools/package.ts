@@ -63,3 +63,11 @@ export function verify(files: Files, release: Release, html: Uint8Array, license
   sameFiles(files, assemble(release, html, license))
   sameFiles(unzipSync(files[release.base + '.zip']), portable(release, html, license))
 }
+
+export function checkNotice(html: Buffer, notice: string, upstream: string) {
+  const start = upstream.indexOf('Copyright')
+  assert(start >= 0, '找不到上游版权声明')
+  const [runtime] = notice.split('\n<!-- development-only -->')
+  assert(runtime.includes(upstream.slice(start)), 'Three.js 版权或许可条款与安装版本不符')
+  assert(html.includes('<!-- ' + runtime + ' -->'), 'HTML 未完整嵌入运行时许可')
+}

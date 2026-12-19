@@ -10,7 +10,8 @@ const options = {
     ctx.onEnd(async result => {
       if (result.errors.length) return
       const code = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-      const license = await readFile('THIRD_PARTY.md', 'utf8')
+      // 只嵌入运行时许可，旧版无分隔标记的声明仍全文保留。
+      const [license] = (await readFile('THIRD_PARTY.md', 'utf8')).split('\n<!-- development-only -->')
       const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
