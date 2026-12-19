@@ -339,11 +339,18 @@ function createEffect(cue:Cue,low:boolean) {
     }
     case 'kill':glow(0,.55,0,2.1);sparks(15);break
     case 'loot':case 'shot': {
-      const coin=ink(new T.OctahedronGeometry(.139),c,1,false)
+      const amber=fx==='shot' && tint==='slash'
+      const coin=ink(new T.OctahedronGeometry(amber?.185:.139),c,1,false)
+      if(amber){
+        root.rotation.y=dir(from,to)
+        coin.scale.set(.76,.88,2.35)
+        coin.material.depthTest=false
+        coin.renderOrder=5
+      }
       root.add(coin);glow(0,0,0,1.1)
       updates.push(p=>{
-        coin.rotation.y=p*8
-        root.position.set(from.x+(to.x-from.x)*p,.82+Math.sin(Math.PI*p)*(fx==='loot'?1.12:.26),from.z+(to.z-from.z)*p)
+        coin.rotation.y=amber?0:p*8
+        root.position.set(from.x+(to.x-from.x)*p,amber?.39+.14*Math.sin(Math.PI*p):.82+Math.sin(Math.PI*p)*(fx==='loot'?1.12:.26),from.z+(to.z-from.z)*p)
       })
       break
     }
@@ -361,8 +368,10 @@ function createEffect(cue:Cue,low:boolean) {
 export class Effects {
   private live:ReturnType<typeof createEffect>[]=[]
   constructor(private scene:T.Scene){}
-  emit(cue:Cue,low=false){
+  emit(cue:Cue,low=false,delay=0){
     const item=createEffect(cue,low)
+    item.age=-delay
+    item.root.visible=delay<=0
     this.scene.add(item.root);item.update(0);this.live.push(item)
   }
   advance(dt:number) {
@@ -372,7 +381,10 @@ export class Effects {
       if(item.age>=item.duration){
         disposeTree(item.root)
         this.live.splice(i,1)
-      } else item.update(item.age/item.duration)
+      } else if(item.age>=-1e-9){
+        item.root.visible=true
+        item.update(Math.max(0,item.age)/item.duration)
+      }
     }
   }
   clear(){this.advance(Infinity)}

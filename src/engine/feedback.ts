@@ -1,4 +1,4 @@
-import type { HitResultEvent } from '../game/types'
+import type { GameEvent, HitResultEvent } from '../game/types'
 import type { Cue } from './sound'
 
 /** 受击闪白的色调：受伤红、盾挡蓝、普攻暖白、金色（暴击与反击）。 */
@@ -47,4 +47,25 @@ export function hitFeedback(e: HitResultEvent, sourceIsBoss = false): HitFeedbac
   // 英雄打敌人：普攻轻、暴击金色、技能略重；致死不播命中音，留给击杀演出。
   return tier(e.crit ? 0.85 : e.move === 'basic' ? 0.45 : 0.55, e.crit ? 0.2 : 0, e.crit ? 0.05 : 0,
     e.outcome === 'lethal' ? null : e.crit ? 'crit' : 'hit', e.crit ? 'gold' : 'warm')
+}
+
+/** 同一步的 shot 也可能来自祭司，按紧随的真实命中识别，不改写原事件。 */
+export function responseCues(events: readonly GameEvent[]) {
+  const cues = new Map<number, { tint?: 'slash'; delay: number }>()
+  let shot = -1, rebound = -1, reflected = -1
+  events.forEach((e, i) => {
+    if (e.type === 'fx') {
+      if (e.fx === 'shot') shot = i
+      if (e.fx === 'rebound') rebound = i
+    }
+    if (e.type !== 'hit-result') return
+    if (e.move === 'retaliate' && shot >= 0) {
+      cues.set(shot, { tint: 'slash', delay: 0 })
+      reflected = e.outcome === 'lethal' ? -1 : e.target
+    }
+    if (e.move === 'counter' && reflected === e.target && rebound >= 0)
+      cues.set(rebound, { delay: e.outcome === 'lethal' ? 0 : 6 / 60 })
+    shot = rebound = -1
+  })
+  return cues
 }

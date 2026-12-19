@@ -8,7 +8,7 @@ import { evolutionsFor, lanternActor, skillsFor } from '../game/run'
 import { groundShade, disposeTree } from './scene/atmosphere'
 import { IMPACT } from '../contracts/visual'
 import { attackSlot, blastRadius, bossOf } from '../game/combat'
-import { hitFeedback, type Glow } from './feedback'
+import { responseCues, hitFeedback, type Glow } from './feedback'
 import type { Run, GameEvent, Actor } from '../game/types'
 
 const SHOVE = 0.3
@@ -40,6 +40,7 @@ interface PendingText {
   merged: boolean
   side: number
   counter: boolean
+  amber: boolean
   blocked: boolean
 }
 
@@ -164,7 +165,7 @@ function buildUnit(actor: Actor, parent: HTMLElement, id: string, run: Run, outf
   unit.root.traverse(node => { if (node instanceof T.Mesh && node.material instanceof T.MeshStandardMaterial) lit.push(node.material) })
   const lantern = actor === lanternActor(run) ? lanternMesh() : undefined
   if (lantern) unit.sockets.offHand.add(lantern.lamp)
-  return { unit, bar, foot, circle, inner, lit, lantern, flash: 0, glow: 'warm' as Glow, glowing: false, shoveX: 0, shoveZ: 0, shoveAge: 1, blockAge: 1, braceAge: 1, lastPose: 'idle' as string }
+  return { unit, bar, foot, circle, inner, lit, lantern, flash: 0, glow: 'warm' as Glow, glowing: false, shoveX: 0, shoveZ: 0, shoveAge: 1, blockAge: 1, riposteAge: 1, braceAge: 1, lastPose: 'idle' as string }
 }
 
 export class World {
@@ -173,6 +174,7 @@ export class World {
   private views: ReturnType<typeof buildUnit>[] = []
   private labels: FloatLabel[] = []
   private pending: PendingText[] = []
+  private lampResult?: string
   private wasLocked = false
   /** 量过的飘字尺寸（按样式与文字）：稳态下插入标签不再触发强制布局。 */
   private metrics = new Map<string, [number, number]>()
@@ -247,6 +249,7 @@ export class World {
   }
   private reset(run: Run, parts: string[]) {
     this.fx.clear()
+    this.lampResult = run.lantern?.result
     this.labels = []; this.pending = []; this.wasLocked = false; this.seq = 0
     this.protect = []; this.danger = []; this.hud = []; this.hudKey = ''
     this.barBoxes = []
@@ -284,7 +287,7 @@ export class World {
     this.time += dt
     this.fx.advance(dt)
     this.shake *= Math.exp(-dt * 11)
-    for (const v of this.views) { v.flash = Math.max(0, v.flash - dt * 8); v.shoveAge += dt; v.blockAge += dt }
+    for (const v of this.views) { v.flash = Math.max(0, v.flash - dt * 8); v.shoveAge += dt; v.blockAge += dt; v.riposteAge += dt }
     // 预警锁定期间英雄举盾待命；锁定出现的那一帧从头起势。
     const locked = run.guard?.lock != null, hero = this.views[0]
     hero.braceAge = locked ? (this.wasLocked ? hero.braceAge + dt : 0) : 1
@@ -294,7 +297,17 @@ export class World {
       label.age += dt
       if (label.age > .91) { label.el.remove(); this.labels.splice(i, 1) }
     }
+    const lamp = lanternActor(run), result = run.lantern?.result
+    if (lamp && this.lampResult === 'lit' && result !== 'lit') {
+      const from = {x:lamp.x,z:lamp.z}
+      // 截住的火芯飞向英雄。超时则由灯手向实际得盾同伴传火。
+      const receivers = result === 'quenched' ? [run.actors[0]] : run.actors.filter(a=>a.id && a!==lamp && a.hp && a.shield)
+      for (const {x,z} of receivers) this.fx.emit({type:'fx',fx:'shot',from,to:{x,z},radius:.4,
+        duration:.36,tint:result === 'quenched' ? 'heal' : 'ward'},this.low,.09)
+    }
+    this.lampResult = result
     if (!events.length) return
+    const responses = responseCues(events)
     // 同一模拟步内按顺序配对飘字与命中结果（只读）：暴击/致命/破盾/反击单列，普通伤害可合并。
     const meta = new Map<number, { move: string; outcome: string }>()
     {
@@ -313,11 +326,16 @@ export class World {
     }
     events.forEach((e, index) => {
       if (e.type === 'fx') {
-        this.emitCue(run, e)
+        const cue = responses.get(index)
+        if (cue) this.fx.emit(cue.tint ? {...e,tint:cue.tint,duration:.23} : e, this.low, cue.delay)
+        else if (lamp && result === 'quenched' && e.fx === 'loot' && e.from.x === lamp.x && e.from.z === lamp.z)
+          this.fx.emit(e, this.low, .28)
+        else this.emitCue(run, e)
         return
       }
       if (e.type === 'hit-result') {
         // 震屏、击退与受击闪白统一读取命中结果；位移仅改表现偏移，不回写模拟坐标。
+        if (e.move === 'counter') hero.riposteAge = 0
         if (e.target === 0 && (e.tactic === 'parry' || e.tactic === 'reserve')) hero.blockAge = 0
         const fb = hitFeedback(e, run.actors[e.source]?.model === 'boss')
         const targetView = this.views[e.target]
@@ -333,7 +351,8 @@ export class World {
         }
         return
       }
-      const tag = TAGS[e.text], hit = meta.get(index)
+      const tag = TAGS[e.text]
+      const hit = meta.get(index)
       let priority = 2, mergeKey: number | null = null, amount = 0, side = 0
       let counter = false, blocked = false
       if (tag) priority = 5
@@ -357,7 +376,7 @@ export class World {
       // 文字等血条落位后再创建：这样避让用的是本帧血条，而不是上一帧的。
       this.pushText({
         kind: e.kind, actor: e.actor, at: { x: e.at.x, z: e.at.z }, text: e.text, born: this.time,
-        order: this.seq++, tag, priority, mergeKey, amount, merged: false, side, counter, blocked,
+        order: this.seq++, tag, priority, mergeKey, amount, merged: false, side, counter, amber: hit?.move==='retaliate', blocked,
       })
     })
   }
@@ -466,7 +485,7 @@ export class World {
       const pos = this.stage.project(p.at.x, view.unit.height + .24, p.at.z)
       const el = document.createElement(p.tag ? 'span' : 'b')
       el.className = 'float ' + p.kind + (p.actor === 0 && p.kind === 'damage' ? ' hurt' : '') +
-        (p.tag ? ' tag ' + p.tag : '') + (p.merged ? ' merged' : '') + (p.counter ? ' counter' : '') + (p.blocked ? ' blocked' : '')
+        (p.tag ? ' tag ' + p.tag : '') + (p.merged ? ' merged' : '') + (p.amber ? ' counter amber' : p.counter ? ' counter' : '') + (p.blocked ? ' blocked' : '')
       el.textContent = p.text
       this.layer.append(el)
       fresh.push({ p, el, bw: 48, bh: 20, x: pos.x, y: pos.y })
@@ -565,11 +584,26 @@ export class World {
       const acting = a.id === 0 && (a.action !== '' || a.motion === 'cast' || a.motion === 'attack' || a.motion === 'block')
       if (a.id === 0 && growing && acting) this.entranceGrow = false
       if (victoryDisplay && a.id === 0) { unit.pose('idle', 0, this.time); view.lastPose = 'idle' }
-      else if (!dead && a.id === 0 && view.blockAge < BLOCK) { unit.pose('block', .5 + .5 * view.blockAge / BLOCK, this.time); view.lastPose = 'block' }
+      else if (!dead && a.action) {
+        // 防御和受击仅叠加局部姿势，主手沿真实前摇与命中进度走完。
+        const brace = Math.max(guard, 1-view.blockAge/BLOCK)
+        unit.pose(a.motion, a.progress, this.time + a.id*.73, brace, {
+          thrust: a.action==='basic' && (a.model==='skeleton' || a.turns%2===0),
+          recoil: ease, riposte: view.riposteAge
+        })
+        view.lastPose = a.motion
+      }
+      else if (!dead && a.id === 0 && view.blockAge < BLOCK) { unit.pose('block', .5 + .5 * view.blockAge / BLOCK, this.time, 0, {riposte:view.riposteAge}); view.lastPose = 'block' }
       else if (!dead && view.shoveAge < SHOVE) { unit.pose(a.id === 0 ? 'knockback' : 'hit', view.shoveAge / SHOVE, this.time); view.lastPose = a.id === 0 ? 'knockback' : 'hit' }
       else if (growing && a.id === 0 && !acting) { unit.pose('grow', run.roomTime / .5, this.time, guard); view.lastPose = 'grow' }
       else { unit.pose(a.motion, a.progress, this.time + a.id * .73, guard); view.lastPose = a.motion }
-      if (view.lantern) view.lantern.flame.emissiveIntensity = dead ? 0 : 1.7 + .28 * Math.sin(this.time * 10)
+      if (view.lantern) {
+        const lit = run.lantern?.result === 'lit'
+        const lift = lit ? Math.min(1, Math.max(0,run.roomTime-5)) : 0
+        view.lantern.lamp.position.y = .09+.42*lift
+        view.lantern.flame.color.setHex(lit ? 0xffdc83 : dead ? 0x423839 : 0x957151)
+        view.lantern.flame.emissiveIntensity = lit ? 1.4 + lift*1.7 + .2*Math.sin(this.time*10) : 0
+      }
       if (view.flash > 0 || view.glowing) {
         // 闪白按招式分层并带色调；首领体型大，整体再压低，避免大面积纯白盖住轮廓。
         const k = view.flash * (a.model === 'boss' ? .62 : 1), g = view.glow
