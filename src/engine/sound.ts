@@ -1,5 +1,5 @@
 /** 音效名：界面与战斗事件共用。 */
-export type Cue = 'click' | 'hit' | 'crit' | 'hurt' | 'slash' | 'bolt' | 'frost' | 'fire' | 'heal' | 'guard' | 'warning' | 'slam' | 'kill' | 'coin' | 'pick' | 'grow' | 'lose'
+export type Cue = 'click' | 'hit' | 'crit' | 'hurt' | 'slash' | 'bolt' | 'frost' | 'fire' | 'heal' | 'guard' | 'warning' | 'slam' | 'kill' | 'coin' | 'pick' | 'grow' | 'lose' | 'parry' | 'ward'
 
 /**
  * 本地合成的音效：只用 WebAudio 的振荡器与噪声，不加载任何外部资源。
@@ -77,6 +77,9 @@ export class Sound {
       case 'fire': this.burst(0.3, 500, 0.7, 0.2); this.tone(90, 0.3, 'sine', 0.14, 0.5); break
       case 'heal': this.tone(523, 0.2, 'sine', 0.08, 1.5); this.tone(784, 0.24, 'sine', 0.06, 1.5, 0.08); break
       case 'guard': this.tone(330, 0.16, 'triangle', 0.09); this.tone(495, 0.2, 'triangle', 0.06, 1, 0.03); break
+      // 接招：明亮的金属碰撞；留招：低沉柔和的护幕，与格挡技能音区分。
+      case 'parry': this.tone(1245, 0.2, 'triangle', 0.12, 0.92); this.tone(1865, 0.16, 'sine', 0.08, 0.95, 0.012); this.burst(0.07, 4200, 2.2, 0.14); break
+      case 'ward': this.tone(294, 0.34, 'sine', 0.13, 1.5); this.tone(441, 0.3, 'triangle', 0.07, 1.5, 0.05); this.burst(0.22, 900, 0.9, 0.08); break
       case 'warning': this.tone(110, 0.34, 'sawtooth', 0.09, 1.6); break
       case 'slam': this.tone(70, 0.45, 'sine', 0.3, 0.4); this.burst(0.35, 220, 0.6, 0.3); break
       case 'kill': this.tone(440, 0.1, 'triangle', 0.08, 0.5); this.burst(0.1, 900, 1, 0.1); break

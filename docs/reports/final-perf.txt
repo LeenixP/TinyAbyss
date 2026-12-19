@@ -1,0 +1,65 @@
+## final-compare
+硬件 · 11th Gen Intel(R) Core(TM) i7-11700 @ 2.50GHz · 16 线程 · 32 GiB · ANGLE (Intel, Intel(R) UHD Graphics 750 (0x00004C8A) Direct3D11 vs_5_0 ps_5_0, D3D11) · Chrome 159.0.8154.108
+ab098d4 · 第 1 次 · 高画质 · CPU 8× · p50 24.2 ms · p95 50.1 ms · p99 69.1 ms
+ab098d4 · 第 1 次 · 低占用 · CPU 8× · p50 21.9 ms · p95 51.3 ms · p99 83.4 ms
+最终候选 · 第 1 次 · 高画质 · CPU 8× · p50 22.5 ms · p95 34.5 ms · p99 60.3 ms
+最终候选 · 第 1 次 · 低占用 · CPU 8× · p50 17.3 ms · p95 29.6 ms · p99 65.6 ms
+最终候选 · 第 2 次 · 高画质 · CPU 8× · p50 22 ms · p95 44.2 ms · p99 66.1 ms
+最终候选 · 第 2 次 · 低占用 · CPU 8× · p50 17.8 ms · p95 31.5 ms · p99 67.4 ms
+ab098d4 · 第 2 次 · 高画质 · CPU 8× · p50 24 ms · p95 52.9 ms · p99 62.4 ms
+ab098d4 · 第 2 次 · 低占用 · CPU 8× · p50 19 ms · p95 30.5 ms · p99 57.1 ms
+ab098d4 · 第 3 次 · 高画质 · CPU 8× · p50 24.1 ms · p95 43.8 ms · p99 62.5 ms
+ab098d4 · 第 3 次 · 低占用 · CPU 8× · p50 18 ms · p95 30.2 ms · p99 58.2 ms
+最终候选 · 第 3 次 · 高画质 · CPU 8× · p50 20.8 ms · p95 39.4 ms · p99 50.9 ms
+最终候选 · 第 3 次 · 低占用 · CPU 8× · p50 16.4 ms · p95 25.8 ms · p99 52.9 ms
+p95 三次中位值（高画质 / 低占用） · 50.1 / 30.5 → 39.4 / 29.6 ms
+p95 相对变化 · -21.4% / -3.0%
+换房 29 次 · 第二房采样 8 次
+第二房 geometries · 64 64 64 64 64 64 64 64
+第二房 textures · 4 4 4 4 4 4 4 4
+第二房 programs · 13 13 13 13 13 13 13 13
+持续增长 · 未发现（8 次第二房采样，后段最大值不超过前段）
+
+## final-perf
+> tiny-abyss@0.1.0 perf
+> npm run build && node tools/perf.mjs
+
+
+> tiny-abyss@0.1.0 build
+> node tools/build.mjs
+
+dist/index.html · 728 KiB
+硬件 · 11th Gen Intel(R) Core(TM) i7-11700 @ 2.50GHz · 16 线程 · 32 GiB · ANGLE (Intel, Intel(R) UHD Graphics 750 (0x00004C8A) Direct3D11 vs_5_0 ps_5_0, D3D11) · Chrome 159.0.8154.108
+最终候选 · 第 1 次 · 高画质 · CPU 8× · p50 21.1 ms · p95 39.9 ms · p99 73.9 ms
+最终候选 · 第 1 次 · 低占用 · CPU 8× · p50 17.4 ms · p95 34.3 ms · p99 60.4 ms
+最终候选 · 第 2 次 · 高画质 · CPU 8× · p50 21.3 ms · p95 46.9 ms · p99 63.6 ms
+最终候选 · 第 2 次 · 低占用 · CPU 8× · p50 16.5 ms · p95 34.5 ms · p99 54.7 ms
+最终候选 · 第 3 次 · 高画质 · CPU 8× · p50 20.6 ms · p95 33.1 ms · p99 56.1 ms
+最终候选 · 第 3 次 · 低占用 · CPU 8× · p50 16.8 ms · p95 36.3 ms · p99 65.1 ms
+p95 三次中位值（高画质 / 低占用） · 39.9 / 34.5 ms
+换房 29 次 · 第二房采样 8 次
+第二房 geometries · 64 64 64 64 64 64 64 64
+第二房 textures · 4 4 4 4 4 4 4 4
+第二房 programs · 13 13 13 13 13 13 13 13
+持续增长 · 未发现（8 次第二房采样，后段最大值不超过前段）
+320 低占用六件背包滚动量 / 横向溢出 209 / 0
+无尽第二房强制 GC 后 [轮次, JS 堆 MiB, DOM 节点] [[1,10.66,491],[5,12.02,623],[10,12.7,593],[15,12.62,633],[20,12.88,633]]
+无尽种子 185 · 第 20 轮 camp · 79 次房间变化 · 同房位 GPU 资源样本 [{"geometries":63,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":67,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13}]
+
+## final-probe
+before 种子 32 第三房满配群雷 {
+  impact: { f: 18, calls: 715, triangles: 55108, geometries: 330 },
+  peak: { f: 18, calls: 715, triangles: 55108, geometries: 330 }
+}
+after 种子 32 第三房满配群雷 {
+  impact: { f: 18, calls: 184, triangles: 43548, geometries: 113 },
+  peak: { f: 18, calls: 184, triangles: 43548, geometries: 113 }
+}
+3× 模拟页面隐藏与恢复时保存的模拟秒数 [ [ true, 2.8666666666666614 ], [ false, 2.8666666666666614 ] ] 继续后 4.27
+48 kHz 单声道一秒，音色 / 实际次数 / 峰值 / RMS [["ambient",0,0.0655,0.0289],["hurt",1,0.0747,0.029],["slam",1,0.1863,0.0334],["bolt+bolt+bolt+hit+crit+frost+kill+coin",6,0.1443,0.0297],["parry+guard+hit",3,0.1175,0.0296],["ward",1,0.0908,0.03]]
+
+## final-clock
+轮末 1 模拟秒 70.0 真实秒 25.8 累计点击 10 关间停顿 7
+轮末 2 模拟秒 125.4 真实秒 45.0 累计点击 13 关间停顿 8
+轮末 3 模拟秒 176.2 真实秒 62.8 累计点击 16 关间停顿 9
+Chrome 159.0.8154.108 断网 320 低占用 3× 无尽 185 · 连打三轮后重载一致

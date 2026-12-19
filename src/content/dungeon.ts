@@ -1,7 +1,7 @@
-import type { Affix, BossConfig, EventDef, Evolution, Room, Skill, Unit, Upgrade } from '../game/types'
+import type { Affix, BossConfig, BorrowKind, CycleCondition, EventDef, Evolution, Room, Skill, Unit, Upgrade } from '../game/types'
 
 export const knight: Unit = {
-  id: 'knight', model: 'hero', name: '余烬骑士', hp: 135, atk: 14, def: 3, crit: 0.12,
+  id: 'knight', model: 'hero', name: '余烬骑士', hp: 131, atk: 14, def: 3, crit: 0.12,
   speed: 2.6, reach: 1.68, recovery: 0.31, swing: 0.63, fx: 'slash',
   skills: ['cleave', 'arc', 'bastion', 'mend'], blurb: '近战全能 · 烬风斩与连环雷'
 }
@@ -28,6 +28,7 @@ export const thorn: Unit = { ...gel, id: 'thorn', name: '棘刺凝胶', hp: 108,
 /** 熔火锻王：阶段 I 每 3 次出手蓄力，生命降至一半进入阶段 II，蓄力更快更广。 */
 export const forgeBoss: BossConfig = {
   phaseAt: 0.5,
+  parry: { opening: 'slam' },
   slam: { every: [3, 2], duration: [2.32, 1.82], radius: [1.65, 2.18], power: [1.65, 1.95], recovery: 0.62 },
   enrage: { label: '熔心暴怒', fx: 'fire', radius: 2.65, duration: 0.72 }
 }
@@ -35,12 +36,48 @@ export const forgeBoss: BossConfig = {
 /** 冰晶守卫：在锻王蓄力之外新增一招寒霜锥形吐息，阶段 I 每 6 次、阶段 II 每 4 次出手触发。 */
 export const frostguardBoss: BossConfig = {
   phaseAt: 0.5,
+  parry: { opening: 'cone' },
   slam: { every: [3, 2], duration: [2.2, 1.72], radius: [1.55, 2.05], power: [1.55, 1.85], recovery: 0.68 },
   cone: { every: [6, 4], duration: [1.58, 1.28], range: [3.15, 3.75], arc: [Math.PI * 0.52, Math.PI * 0.66], power: [1.45, 1.7] },
   enrage: { label: '寒核觉醒', fx: 'frost', radius: 2.45, duration: 0.7 }
 }
 
 export const classes: Unit[] = [knight, priest]
+
+/** E16 轮换条件：按轮次交替，与首领和计划无关。 */
+export const cycleConditions: { id: CycleCondition; name: string; description: string }[] = [
+  { id: 'drought', name: '枯泉', description: '换房恢复减半：标准 15 / 困难 12。' },
+  { id: 'escort', name: '护送', description: '每间普通房最远敌人入场自带 24 护盾（平距取小 ID）。' },
+]
+export const ESCORT_SHIELD = 24
+
+/** E16 借用招式：借用当轮放弃接招，换来每房首次有效普攻后的追加群攻或控场。 */
+export interface BorrowMove {
+  id: BorrowKind
+  name: string
+  source: 'forge' | 'frostguard'
+  sourceName: string
+  icon: 'flame' | 'frost'
+  fx: 'fire' | 'frost'
+  description: string
+  power: number
+  radius?: number
+  range?: number
+  arc?: number
+  chill?: number
+}
+export const borrowMoves: Record<BorrowKind, BorrowMove> = {
+  hammer: {
+    id: 'hammer', name: '熔火余震', source: 'forge', sourceName: '熔火锻王', icon: 'flame', fx: 'fire',
+    description: '首次有效普攻命中后，在目标落点追加 80% 攻击的范围伤害（半径 1.45）。', power: 0.8, radius: 1.45,
+  },
+  frost: {
+    id: 'frost', name: '寒霜回响', source: 'frostguard', sourceName: '冰晶守卫', icon: 'frost', fx: 'frost',
+    description: '首次有效普攻命中后，沿锁定方向喷出 70% 攻击的寒扇（长度 3.2、张角 108°），并施加 3 秒迟缓。',
+    power: 0.7, range: 3.2, arc: Math.PI * 0.6, chill: 3,
+  },
+}
+export const borrowKinds = Object.keys(borrowMoves) as BorrowKind[]
 
 export const monsters: Unit[] = [
   bones,
@@ -76,6 +113,39 @@ export const skills: Skill[] = [
     effect: { type: 'damage', power: 1.4, jumps: 2 }
   },
   {
+    id: 'bastion', name: '钢铁壁垒', icon: 'guard', description: '获得 34 点护盾，最多累积 68 点，换房消散。',
+    cooldown: 6.3, motion: 'block', duration: 0.52, range: 0, fx: 'guard',
+    effect: { type: 'guard', amount: 34 }
+  },
+  {
+    id: 'mend', name: '治愈术', icon: 'heal', description: '回复 37 点生命。自动模式下损失足够生命时施放。',
+    cooldown: 8, motion: 'cast', duration: 0.58, range: 0, fx: 'heal',
+    effect: { type: 'heal', amount: 37 }
+  },
+  frostburst,
+  {
+    id: 'starlight', name: '星辉迸射', icon: 'bolt', description: '星辉弹射 2 次，每次造成 130% 攻击伤害并衰减 20%。',
+    cooldown: 4.8, motion: 'cast', duration: 0.6, range: 6.4, fx: 'bolt',
+    effect: { type: 'damage', power: 1.3, jumps: 2 }
+  },
+  {
+    id: 'aegis', name: '星幕', icon: 'guard', description: '获得 32 点星辉护盾，最多累积 64 点，换房消散。',
+    cooldown: 6.4, motion: 'block', duration: 0.5, range: 0, fx: 'guard',
+    effect: { type: 'guard', amount: 32 }
+  },
+  {
+    id: 'benediction', name: '祈愿', icon: 'heal', description: '回复 40 点生命。自动模式下损失足够生命时施放。',
+    cooldown: 7.4, motion: 'cast', duration: 0.58, range: 0, fx: 'heal',
+    effect: { type: 'heal', amount: 40 }
+  }
+]
+
+/**
+ * E14 调平前的技能数值：只服务于 ruleset 1–2 的旧存档续战与旧规则对照。
+ * 新局使用上面的 skills；改平衡时不得再改这里，否则旧存档校验会失败。
+ */
+export const legacySkills: Skill[] = [
+  {
     id: 'bastion', name: '钢铁壁垒', icon: 'guard', description: '获得 24 点护盾，最多累积 48 点，换房消散。',
     cooldown: 8, motion: 'block', duration: 0.52, range: 0, fx: 'guard',
     effect: { type: 'guard', amount: 24 }
@@ -84,12 +154,6 @@ export const skills: Skill[] = [
     id: 'mend', name: '治愈术', icon: 'heal', description: '回复 28 点生命。自动模式下损失足够生命时施放。',
     cooldown: 9.5, motion: 'cast', duration: 0.58, range: 0, fx: 'heal',
     effect: { type: 'heal', amount: 28 }
-  },
-  frostburst,
-  {
-    id: 'starlight', name: '星辉迸射', icon: 'bolt', description: '星辉弹射 2 次，每次造成 130% 攻击伤害并衰减 20%。',
-    cooldown: 4.8, motion: 'cast', duration: 0.6, range: 6.4, fx: 'bolt',
-    effect: { type: 'damage', power: 1.3, jumps: 2 }
   },
   {
     id: 'aegis', name: '星幕', icon: 'guard', description: '获得 24 点星辉护盾，最多累积 48 点，换房消散。',
@@ -111,10 +175,10 @@ export const rewards: Upgrade[] = [
   { id: 'bloodedge', name: '啜血长刃', kind: '装备', icon: 'sword', description: '攻击 +3，造成的伤害 4% 转化为生命。', mods: { atk: 3, leech: 0.04 } },
   { id: 'echo', name: '雷鸣回响', kind: '技艺', icon: 'bolt', description: '雷电额外弹射 2 次。没有新目标时，追加两次等伤雷击。', mods: { chain: 2 } },
   { id: 'ice', name: '寒霜刻印', kind: '技艺', icon: 'frost', description: '雷电使行动减缓 25%，持续 4 秒。对寒霜目标的剑伤 +30%。', mods: { freeze: 4 } },
-  { id: 'hourglass', name: '刹那沙漏', kind: '遗物', icon: 'gem', description: '所有技能冷却时间缩短 20%。', mods: { haste: 0.2 } },
+  { id: 'hourglass', name: '刹那沙漏', kind: '遗物', icon: 'gem', description: '攻击类技能冷却时间缩短 20%（霜爆、斩击、雷电等）。', mods: { haste: 0.2 } },
   { id: 'blood', name: '汲血石', kind: '遗物', icon: 'heart', description: '剑击和雷电伤害的 7% 转化为生命。', mods: { leech: 0.07 } },
   { id: 'spark', name: '赤焰之心', kind: '技艺', icon: 'flame', description: '暴击率 +28 个百分点，暴击造成双倍伤害。', mods: { crit: 0.28 } },
-  { id: 'prism', name: '回流晶石', kind: '遗物', icon: 'gem', description: '所有技能冷却时间缩短 28%。', mods: { haste: 0.28 } }
+  { id: 'prism', name: '回流晶石', kind: '遗物', icon: 'gem', description: '防护与治疗技能冷却时间缩短 28%（护盾与回复技能）。', mods: { haste: 0.28 } }
 ]
 
 /** 单个随机泉水事件：花金币回血，用于关间持久事件阶段。 */
@@ -143,13 +207,16 @@ export const affixes: Affix[] = [
 /** 两次指定强化的技能进化：取得顺序无关，按集合判定。 */
 export const evolutions: Evolution[] = [
   { id: 'judgment', name: '天罚雷暴', skill: 'arc', requires: ['echo', 'ice'],
-    description: '连环雷进化为天罚：伤害 170%，每次弹射不再衰减。', power: 1.7, decay: 1 }
+    description: '连环雷进化为天罚：伤害 170%，每次弹射不再衰减。', power: 1.7, decay: 1 },
+  { id: 'frostnova', name: '霜华新星', skill: 'frostburst', requires: ['echo', 'ice'],
+    description: '霜爆进化为霜华新星，造成 170% 攻击伤害。同时击中近身敌人与所有带霜敌人，每个敌人只结算一次。', power: 1.7, decay: 1, targets: 'chilled' }
 ]
 
 function at(monster: string, x: number, z: number) { return { monster, x, z } }
 
 /** 一局的房位数：前三间普通房加一间首领房。rooms 是模板目录，plan 决定本局各房位用哪个模板。 */
 export const SLOTS = 4
+export const LANTERN = { room: 't2-vault', actor: 2, deadline: 6, shield: 10 } as const
 
 /** 非默认进度表的试装房间：供工坊/测试验收废弃庭院主题与出生点。 */
 export const trialRooms: Room[] = [

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   ARCHIVE_KEY, ACHIEVEMENTS, FIRST_WIN, FIRST_WIN_OUTFIT, emptyArchive, loadArchive, saveArchive, parseArchive,
-  defeatedMonsters, recordKills, settleEndless, settleRun, type Store
+  defeatedMonsters, recordKills, settleEndless, settleRun, emptyArchiveDelta, hasArchiveDelta, loadSession, persist, type Store
 } from '../src/session'
 import { outfits } from '../src/content/landscapes'
 import { screen } from '../src/ui/screens'
@@ -35,7 +35,7 @@ test('META-01 独立图鉴档案：独立版本键、首次击杀、合并写入
   assert.deepEqual(archive.kills, ['bones', 'gel'])
   assert.equal(saveArchive(archive, store), true)
   assert.equal(map.has('tiny-abyss.v1'), false, '档案写入独立键，不触碰本局存档键')
-  assert.deepEqual(JSON.parse(map.get(ARCHIVE_KEY)!), { version: 1, kills: ['bones', 'gel'], wins: 0, outfits: [], achievements: [], best: 0 })
+  assert.deepEqual(JSON.parse(map.get(ARCHIVE_KEY)!), { ...emptyArchive(), kills: ['bones', 'gel'] })
 
   // 另一窗口以较旧档案写入：合并并集，不丢已记录首次击杀。
   const other = { ...emptyArchive(), kills: ['veteran'] }
@@ -52,8 +52,8 @@ test('META-01 独立图鉴档案：独立版本键、首次击杀、合并写入
   assert.equal(saveArchive({ ...emptyArchive(), best: 3 }, store), true)
   assert.equal(loadArchive(store).best, 12)
 
-  // 通关时能够记录全部房间的怪物（含首领）。
-  const full = createRun(2, 'knight', 'default', 'normal', false, CLASSIC_PLAN); start(full)
+  // 通关时能够记录全部房间的怪物（含首领）。E10 随机流变更后经典路线改用种子 3。
+  const full = createRun(3, 'knight', 'default', 'normal', false, CLASSIC_PLAN); start(full)
   guard = 0
   while (full.phase !== 'won' && full.phase !== 'lost' && full.time < 180 && guard++ < 200000) {
     step(full)
@@ -99,26 +99,27 @@ test('META-02 首胜成就与外观解锁：同局只发一次，读档/重复�
   const won = restore(JSON.stringify(fixture.samples.find(s => s.name === 'won')!.run))
   assert.equal(won.rewarded, false); assert.equal(won.outfit, 'default')
   const archive = emptyArchive()
-  assert.equal(settleRun(archive, won), true)
+  const resultDelta = settleRun(archive, won)
+  assert.deepEqual(resultDelta, {...emptyArchiveDelta(), wins: 1, winsByClass: {knight:1}, achievements: [FIRST_WIN], outfits: [FIRST_WIN_OUTFIT], emblems: ['win-knight']})
   assert.equal(won.rewarded, true); assert.equal(archive.wins, 1)
   assert.deepEqual(archive.achievements, [FIRST_WIN])
   assert.deepEqual(archive.outfits, [FIRST_WIN_OUTFIT])
 
   // 重复读取胜利界面/存档不重复发奖。
   const session = { run: won, paused: true, low: false, speed: 1 as const, panel: null, storage: 'local' as const, revision: 0, conflict: false, archive, imported: false, sound: false }
-  const html = screen(session)
+  const html = screen({...session, resultDelta})
   assert.ok(html.includes('首胜成就已达成') && html.includes(outfits[FIRST_WIN_OUTFIT].name))
-  assert.ok(screen(session).includes('首胜成就已达成'))
+  assert.ok(!screen(session).includes('首胜成就已达成'))
   assert.equal(archive.wins, 1); assert.deepEqual(archive.outfits, [FIRST_WIN_OUTFIT]); assert.deepEqual(archive.achievements, [FIRST_WIN])
   const again = restore(save(won))
   assert.equal(again.rewarded, true)
-  assert.equal(settleRun(archive, again), false); assert.equal(archive.wins, 1)
+  assert.deepEqual(settleRun(archive, again), emptyArchiveDelta()); assert.equal(archive.wins, 1)
   const codex = screen({ ...session, panel: 'codex' })
   assert.ok(codex.includes('首胜') && codex.includes(outfits[FIRST_WIN_OUTFIT].name) && codex.includes('已解锁'))
 
   // 第二次通关：次数累加，成就与外观仍只记一次。
-  const second = createRun(3); second.phase = 'won'
-  assert.equal(settleRun(archive, second), true)
+  const second = createRun(3, 'priest'); second.phase = 'won'
+  assert.deepEqual(settleRun(archive, second), {...emptyArchiveDelta(), wins:1, winsByClass:{priest:1}, emblems:['win-priest']})
   assert.equal(archive.wins, 2)
   assert.deepEqual(archive.outfits, [FIRST_WIN_OUTFIT]); assert.deepEqual(archive.achievements, [FIRST_WIN])
 
@@ -146,35 +147,37 @@ test('META-03 成就、最远轮次与外观解锁：困难通关、无尽轮次
   // 困难通关：首胜与淬火同时发放；同一局只结算一次。
   const hard = createRun(2, 'knight', 'default', 'hard'); hard.phase = 'won'
   const archive = emptyArchive()
-  assert.equal(settleRun(archive, hard), true)
+  assert.ok(hasArchiveDelta(settleRun(archive, hard)))
   assert.deepEqual(archive.achievements, [FIRST_WIN, 'hard-win'])
   assert.deepEqual(archive.outfits, [FIRST_WIN_OUTFIT, 'embergold'])
-  assert.equal(settleRun(archive, hard), false)
+  assert.deepEqual(settleRun(archive, hard), emptyArchiveDelta())
   assert.deepEqual(archive.achievements, [FIRST_WIN, 'hard-win'])
 
   // 无尽：进入第 5 / 10 / 20 轮发放成就与外观；最远轮次只增不减；重复调用幂等。
   const endless = createRun(3, 'knight', 'default', 'normal', true)
-  assert.equal(settleEndless(archive, endless), true)
+  assert.deepEqual(settleEndless(archive, endless), emptyArchiveDelta())
+  start(endless)
+  assert.ok(hasArchiveDelta(settleEndless(archive, endless)))
   assert.equal(archive.best, 1)
   endless.cycle = 3
-  assert.equal(settleEndless(archive, endless), true)
+  assert.ok(hasArchiveDelta(settleEndless(archive, endless)))
   assert.equal(archive.best, 4); assert.ok(!archive.achievements.includes('endless-5'))
   endless.cycle = 4
-  assert.equal(settleEndless(archive, endless), true)
+  assert.ok(hasArchiveDelta(settleEndless(archive, endless)))
   assert.equal(archive.best, 5)
   assert.ok(archive.achievements.includes('endless-5') && archive.outfits.includes('voidviolet'))
-  assert.equal(settleEndless(archive, endless), false)
+  assert.deepEqual(settleEndless(archive, endless), emptyArchiveDelta())
   endless.cycle = 9
-  assert.equal(settleEndless(archive, endless), true)
+  assert.ok(hasArchiveDelta(settleEndless(archive, endless)))
   assert.ok(archive.achievements.includes('endless-10') && archive.outfits.includes('verdant'))
   endless.cycle = 2
-  assert.equal(settleEndless(archive, endless), false)
+  assert.deepEqual(settleEndless(archive, endless), emptyArchiveDelta())
   assert.equal(archive.best, 10)
   endless.cycle = 19
-  assert.equal(settleEndless(archive, endless), true)
+  assert.ok(hasArchiveDelta(settleEndless(archive, endless)))
   assert.ok(archive.achievements.includes('endless-20'))
   // 标准模式不记录轮次。
-  assert.equal(settleEndless(archive, createRun(3)), false)
+  assert.deepEqual(settleEndless(archive, createRun(3)), emptyArchiveDelta())
 
   // 档案往返与合并：最远轮次取较大值。
   const { store } = memoryStore()
@@ -187,4 +190,51 @@ test('META-03 成就、最远轮次与外观解锁：困难通关、无尽轮次
   const session = { run: endless, paused: true, low: false, speed: 1 as const, panel: 'codex' as const, storage: 'local' as const, revision: 0, conflict: false, archive, imported: false, sound: false }
   const html = screen(session)
   assert.ok(html.includes('无尽最远') && html.includes('第 20 轮') && html.includes('尽头回望') && html.includes(outfits.voidviolet.name))
+})
+
+test('E17 导入标记、旧窗口、部分写入后重载及未知档案', () => {
+  const { map, store } = memoryStore()
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/v1.json', import.meta.url), 'utf8'))
+  const win = () => restore(JSON.stringify(fixture.samples.find((s:{name:string}) => s.name === 'won').run))
+  const load = () => loadSession(new URLSearchParams(), store)
+  const imported = load()
+  imported.run = win(); imported.imported = true
+  assert.deepEqual(persist(imported, store), emptyArchiveDelta())
+  const stale = load(), local = load()
+  assert.ok(stale.imported && !stale.run.rewarded)
+  assert.deepEqual(persist(local, store), emptyArchiveDelta())
+  assert.ok(!map.has(ARCHIVE_KEY))
+  stale.run = win(); stale.imported = false
+  assert.deepEqual(persist(stale, store), emptyArchiveDelta())
+  assert.ok(stale.conflict && !map.has(ARCHIVE_KEY))
+  local.run = win(); local.imported = false
+  const denied: Store = {...store, setItem(key, value) {
+    if(key === ARCHIVE_KEY) throw new Error('档案暂不可写')
+    store.setItem(key, value)
+  }}
+  assert.deepEqual(persist(local, denied), emptyArchiveDelta())
+  const retry = load()
+  assert.ok(!retry.run.rewarded)
+  assert.equal(persist(retry, store).wins, 1)
+  const reloaded = load()
+  assert.ok(reloaded.run.rewarded)
+  assert.deepEqual(persist(reloaded, store), emptyArchiveDelta())
+  assert.equal(loadArchive(store).wins, 1)
+  const future = JSON.stringify({version: 9})
+  map.set(ARCHIVE_KEY, future)
+  reloaded.run = win()
+  assert.deepEqual(persist(reloaded, store), emptyArchiveDelta())
+  assert.equal(map.get(ARCHIVE_KEY), future)
+})
+
+test('E17 无尽战败仅记录到达，带招击败后才解锁门徽', () => {
+  const archive = emptyArchive()
+  const r = createRun(2, 'knight', 'default', 'normal', true)
+  r.room = 3; r.cycle = 4; r.phase = 'lost'; r.borrow = 'hammer'
+  assert.deepEqual(settleEndless(archive, r), {...emptyArchiveDelta(), best:5, cleared:4, achievements:['endless-5'], outfits:['voidviolet']})
+  assert.deepEqual(archive.emblems, [])
+  r.phase = 'camp'; r.borrow = null
+  r.camp = {candidate:'plate', rerolled:false, taken:false, healed:false, affixSold:false, borrow:null, clearedBorrow:'hammer'}
+  assert.deepEqual(settleEndless(archive, r), {...emptyArchiveDelta(), cleared:5, emblems:['borrow-hammer']})
+  assert.deepEqual(settleEndless(archive, r), emptyArchiveDelta())
 })

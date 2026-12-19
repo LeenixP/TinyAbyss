@@ -15,7 +15,7 @@ function smooth(v:number) {
 }
 
 /** 单次动作由模拟进度采样，不依赖帧率。预备、命中、随动和回收共用一条时间轴。 */
-function frame(m:Motion,p:number,t:number) {
+function frame(m:Motion,p:number,t:number,guard=0) {
   const attack=m==='attack', cast=m==='cast'
   const pace = m==='walk'?.54:m==='run'?1:0
   const stride = sin(t*(pace===1?13:8))
@@ -29,7 +29,8 @@ function frame(m:Motion,p:number,t:number) {
     bounce:pace*stride*stride,
     wind:(attack||cast)?smooth(p/.24)*(1-push):0,
     sweep:attack?smooth((p-.3)/.32)*(1-smooth((p-.62)/.38)):0,
-    block:m==='block'?sin(PI*clamp(p))**.5:0,
+    // guard：预警锁定期间叠加的举盾量，不打断主手正在进行的动作。
+    block:Math.max(m==='block'?sin(PI*clamp(p))**.5:0,guard),
     hurt:m==='hit'||m==='knockback'?sin(PI*Math.sqrt(clamp(p)))*(m==='hit'?.69:1):0,
     dodge:m==='dodge'?pulse:0,
     die:m==='death'?smooth(p):0,
@@ -134,6 +135,78 @@ function biped(group:Group,style:Style,boss:boolean) {
   }
 }
 
+/** 进化挂件：只加在真实激活的职业进化上，沿现有武器与几何生长。 */
+type Attachment = { group: Group; animate?: (clock: number) => void }
+
+/** 天罚雷暴：沿骑士剑身抬高金色分叉剑脊，青色电弧内芯在两岔间分叉。 */
+function judgmentFork(mainHand: Group, { colors: m }: Style) {
+  const group = part(mainHand, 'evolution-judgment', [0, 0, 0], f => {
+    // 中央剑脊顺着原有刀身向剑尖延伸，不替换刀身。
+    f.spine([m.trim, 0xf6c968, 0xfff0b6], [[0, .82, .085, .034], [0, 1.08, .098, .046], [0, 1.32, .062, .032], [0, 1.5, .012, .002]], 5)
+    // 两片分叉从剑脊向两侧张开，轮廓明显宽于原剑刃。
+    for (const s of [-1, 1]) {
+      f.spine([m.trim, 0xe9b654, 0xfff1bf], [
+        [s * .035, .86, .04, .05], [s * .13, 1.06, .04, .06], [s * .245, 1.3, .025, .047],
+        [s * .31, 1.52, .005, .028], [s * .29, 1.7, -.015, .002]
+      ], 5)
+      f.glow(() => f.spine([m.glow, 0xe8fcff], [
+        [s * .11, 1.02, .086, .021], [s * .21, 1.26, .067, .017], [s * .28, 1.49, .035, .004]
+      ], 4))
+    }
+    f.glow(() => f.spine([m.glow, 0xffffff], [[0, 1.01, .116, .019], [0, 1.39, .072, .004]], 4))
+    // 护手中央加一枚小雷纹，静态待机也能与普通剑区分。
+    f.glow(() => f.rock(0xffe7a4, [0, .18, .135], [.062, .075, .026], 5))
+    f.glow(() => f.rock(m.glow, [0, .18, .158], [.032, .042, .018], 5))
+  })
+  return group
+}
+
+/** 霜华新星：星杖顶端悬浮冰环，环上四枚冰棱随呼吸缓慢绕杖旋转。 */
+function frostHalo(mainHand: Group, { colors: m }: Style) {
+  const baseY = 1.18
+  const ring = part(mainHand, 'evolution-frostnova', [0, baseY, 0], f => {
+    const circle = (radius: number, y: number, tube: number, segments = 20) => {
+      const pts: [number, number, number, number][] = []
+      for (let i = 0; i <= segments; i++) {
+        const a = i / segments * Math.PI * 2
+        pts.push([Math.cos(a) * radius, y, Math.sin(a) * radius, tube])
+      }
+      return pts
+    }
+    f.spine([0x8bdcf7, 0xe4faff, 0xa9ebff, 0xf4feff], circle(.42, 0, .04), 5)
+    f.glow(() => f.spine([m.glow, 0xf2feff], circle(.35, .03, .017, 18), 4))
+    // 四枚冰棱朝上，交错放四枚低矮冰晶，低画质下轮廓仍有起伏。
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + Math.PI / 4 * 0
+      const x = Math.cos(a) * .42, z = Math.sin(a) * .42
+      f.spine([0x74d2f2, 0xd8f8ff, 0xffffff], [
+        [x, -.02, z, .07], [x * 1.1, .13, z * 1.1, .056], [x * 1.03, .3, z * 1.03, .03], [x * .96, .48, z * .96, .002]
+      ], 5)
+      f.glow(() => f.spine([0xc7f6ff, 0xffffff], [[x * 1.03, .08, z * 1.03, .02], [x * .97, .31, z * .97, .004]], 4))
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + Math.PI / 4
+      const x = Math.cos(a) * .42, z = Math.sin(a) * .42
+      f.spine([0x9fe4fa, 0xe9fbff], [[x, -.08, z, .045], [x * 1.16, -.2, z * 1.16, .022], [x * 1.24, -.28, z * 1.24, .002]], 5)
+    }
+  })
+  ring.rotation.order = 'YXZ'
+  ring.rotation.x = .13
+  return {
+    group: ring,
+    animate(clock: number) {
+      ring.position.y = baseY + Math.sin(clock * 2.2) * .05
+      ring.rotation.y = clock * .9
+    }
+  }
+}
+
+function buildAttachment(id: string, style: Style, sockets: { mainHand: Group; offHand: Group }): Attachment | null {
+  if (id === 'judgment') return { group: judgmentFork(sockets.mainHand, style) }
+  if (id === 'frostnova') return frostHalo(sockets.mainHand, style)
+  return null
+}
+
 /** 冰晶守卫：复用锻王头骨挂点，在头顶与两侧叠加冰晶王冠。 */
 function crystals(head:Group,{colors:m}:Style) {
   part(head,'crystal',[0,.24,-.03],f=>{
@@ -155,14 +228,46 @@ export function createActor(id: ModelId, options:ActorOptions={}) {
   const rig=id==='slime'?jelly(group,style):biped(group,style,id==='boss')
   if(style.crystal&&id==='boss') crystals(rig.sockets.head,style)
   const height=({hero:1.95,skeleton:1.67,slime:1.02,boss:3.8})[id]*style.scale
-  const pose=(motion:Motion,progress:number,seconds:number)=>{
+  const attachments=new Map<string,Attachment>()
+  const clearAttachment=(group:Group)=>{
+    group.removeFromParent()
+    group.traverse(obj=>{
+      if(obj instanceof Mesh){
+        obj.geometry.dispose()
+        obj.material.dispose()
+      }
+    })
+    group.clear()
+  }
+  /** 按激活的进化差异增删挂件：已有不重复建，失去的立刻释放；未知 ID 忽略。 */
+  const syncEvolution=(ids:Iterable<string>)=>{
+    const desired=new Set(ids)
+    const added:string[]=[],removed:string[]=[]
+    for(const [id,item] of [...attachments]){
+      if(desired.has(id))continue
+      clearAttachment(item.group)
+      attachments.delete(id)
+      removed.push(id)
+    }
+    for(const part of desired){
+      if(attachments.has(part))continue
+      const item=buildAttachment(part,style,rig.sockets)
+      if(!item)continue
+      attachments.set(part,item)
+      added.push(part)
+    }
+    return {added,removed,active:[...attachments.keys()]}
+  }
+  const pose=(motion:Motion,progress:number,seconds:number,guard=0)=>{
     const clock=motion==='death'?clamp(progress):seconds
-    rig.animate(frame(motion,progress,clock))
+    rig.animate(frame(motion,progress,clock,guard))
+    for(const item of attachments.values())item.animate?.(clock)
   }
   pose('idle',0,0)
   return {
-    root,height,pose,sockets:rig.sockets,
+    root,height,pose,sockets:rig.sockets,syncEvolution,parts:()=>[...attachments.keys()],
     dispose(){
+      attachments.clear()
       root.removeFromParent()
       group.traverse(obj=>{
         if(obj instanceof Mesh){

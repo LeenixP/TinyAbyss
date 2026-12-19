@@ -9,3 +9,23 @@
 .float.heal{color:#9affb8}
 .float.gold{color:#ffda72;font-size:14px}
 .float.status{color:#cdeaff;font: bold 13px 'Microsoft YaHei'}
+/* 英雄受伤用暖红，与打在敌人身上的米白数字区分。 */
+.float.hurt{color:#ff9a86}
+/* 合并伤害侧移显示；反击/破盾单列用不同色相保持优先级。 */
+.float.merged{text-shadow:0 1px 2px black,1px 1px 3px #4b180d,-1px -1px 3px #4b180d}
+.float.counter{color:#ffe08a}
+.float.status.blocked{color:#9fd4ff}
+/* 战术短标签：深色底板加描边，放在英雄外侧时不与血条、伤害数字混淆。 */
+.float.tag{display:inline-block;padding:1px 7px 2px;border:1px solid currentColor;border-radius:10px;background:#0c1418e0;font:bold 12px/1.35 "Microsoft YaHei",sans-serif;letter-spacing:.5px;text-shadow:none;-webkit-text-stroke:0;paint-order:normal}
+.float.tag.parry{color:#ffe08a}
+.float.tag.reserve{color:#8fe3ff}
+.float.tag.miss{color:#b9c0bd}
+.float.tag.block{color:#9fd4ff}
+.float.tag.enrage{color:#ffb36b;font-size:14px}
+@media (max-width:400px){
+  .float{font-size:19px}
+  .float.crit{font-size:25px}
+  .float.status{font-size:14px}
+  .float.tag{font-size:15px}
+  .float.tag.enrage{font-size:16px}
+}

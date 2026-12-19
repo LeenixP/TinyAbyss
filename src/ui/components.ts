@@ -14,19 +14,20 @@ const glyphs={
   arrow:'M5 12h14m-6-6 6 6-6 6',
   spark:'M12 1Q11 11 2 12q9 1 10 11 1-10 10-11Q13 11 12 1Z',
   sound:'M4 9v6h4l5 4V5L8 9z M16 9a4 4 0 0 1 0 6 M18.5 6.5a8 8 0 0 1 0 11',
-  mute:'M4 9v6h4l5 4V5L8 9z M16 9l5 6 M21 9l-5 6'
+  mute:'M4 9v6h4l5 4V5L8 9z M16 9l5 6 M21 9l-5 6',
+  hammer:'M13.5 3.5l7 7-2.8 2.8-2.2-2.2-7.3 7.3-3.6-3.6 7.3-7.3-2.2-2.2z M4.4 19.6l3.7-3.7'
 }
 export const glyph=(id:keyof typeof glyphs)=>`<svg class="glyph" viewBox="0 0 24 24" fill="${['pause','play','spark'].includes(id)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[id]}"/></svg>`
 export const icon=(id:ArtId,cls='')=>`<span class="art ${cls}">${art(id)}</span>`
-export function button(action:string,content:string,title='',cls=''){
-  return `<button type="button" data-action="${action}" class="${cls}" ${title?`aria-label="${title}" title="${title}"`:''}>${content}</button>`
+export function button(action:string,content:string,title='',cls='',pressed?:boolean){
+  return `<button type="button" data-action="${action}" class="${cls}"${pressed===undefined?'':` aria-pressed="${pressed}"`} ${title?`aria-label="${title}" title="${title}"`:''}>${content}</button>`
 }
 export const divider=`<div class="divider">${glyph('spark')}</div>`
 export function panel(title:string,content:string,close=true,cls=''){
   return `<section class="panel ${cls}" role="dialog" aria-modal="true" aria-label="${title}">${close?button('close',glyph('close'),'关闭','close'):''}<h2>${title}</h2>${divider}${content}</section>`
 }
 export const meter=(id:string)=>`<div class="meter" id="${id}"><i></i><span></span></div>`
-export function item(u:Upgrade,index?:number) {
-  const body=`${icon(u.icon,'item-icon')}<div><small>${u.kind}</small><strong>${u.name}</strong><p>${u.description}</p></div>`
-  return index===undefined?`<div class="item">${body}</div>`:button('pick-'+index,body,'','card')
+export function item(u:Upgrade,index?:number,note='') {
+  const body=`${icon(u.icon,'item-icon')}<div><small>${u.kind}</small><strong>${u.name}</strong><p>${u.description}</p>${note?`<em class="evo-note">${note}</em>`:''}</div>`
+  return index===undefined?`<div class="item">${body}</div>`:button('pick-'+index,body,'','card'+(note?' evolves':''))
 }

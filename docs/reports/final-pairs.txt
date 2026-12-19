@@ -1,0 +1,46 @@
+bones 敌攻扰动 -2/0/+0.5/+0.6/+1/+2% 14/14/14/14/14/14
+veteran 敌攻扰动 -2/0/+0.5/+0.6/+1/+2% 17/17/17/17/17/17
+gel 敌攻扰动 -2/0/+0.5/+0.6/+1/+2% 12/12/12/12/12/12
+thorn 敌攻扰动 -2/0/+0.5/+0.6/+1/+2% 13/13/13/13/13/13
+forge 敌攻扰动 -2/0/+0.5/+0.6/+1/+2% 35/35/35/36/36/36
+frostguard 敌攻扰动 -2/0/+0.5/+0.6/+1/+2% 33/33/33/33/34/34
+normal v5 留招胜数 / 接招独胜 / 留招独胜 293 0 90
+1–300 knight 入首领 300 接首招胜数 / +2% 203 183 留招胜数 / +2% 244 203
+接招独胜 / 留招独胜 9 50 加攻胜转败 / 败转胜 25 5
+胜转败中锻王 / 冰卫 6 19 v6 改留招可救 20 致死步盾/疗冷却≤30帧 13 5
+胜转败中基准剩血中位(上中位) 14 相同受击次数 13 样本 {"seed":25,"base":{"win":true,"hp":49,"boss":"frostguard","heal":427,"guard":293,"hits":9,"incoming":359,"absorbed":153},"plus":{"win":false,"hp":0,"boss":"frostguard","heal":15,"guard":365,"hits":9,"incoming":373,"absorbed":153},"reserve":{"win":true,"hp":78,"boss":"frostguard","heal":240,"guard":214,"hits":8,"incoming":331,"absorbed":153},"reservePlus":{"win":true,"hp":65,"boss":"frostguard","heal":240,"guard":214,"hits":8,"incoming":344,"absorbed":153},"legacy":{"win":true,"hp":78,"boss":"frostguard","heal":244,"guard":271,"hits":8,"incoming":331,"absorbed":153}}
+normal v5 留招胜数 / 接招独胜 / 留招独胜 292 0 81
+1–300 priest 入首领 297 接首招胜数 / +2% 211 181 留招胜数 / +2% 215 162
+接招独胜 / 留招独胜 37 41 加攻胜转败 / 败转胜 30 0
+胜转败中锻王 / 冰卫 16 14 v6 改留招可救 18 致死步盾/疗冷却≤30帧 5 1
+胜转败中基准剩血中位(上中位) 15 相同受击次数 13 样本 {"seed":20,"base":{"win":true,"hp":17,"boss":"frostguard","heal":139,"guard":336,"hits":9,"incoming":367,"absorbed":96},"plus":{"win":false,"hp":0,"boss":"frostguard","heal":60,"guard":35,"hits":9,"incoming":381,"absorbed":96},"reserve":{"win":false,"hp":0,"boss":"frostguard","heal":430,"guard":0,"hits":8,"incoming":339,"absorbed":64},"reservePlus":{"win":false,"hp":0,"boss":"frostguard","heal":430,"guard":0,"hits":8,"incoming":352,"absorbed":64},"legacy":{"win":true,"hp":59,"boss":"frostguard","heal":0,"guard":280,"hits":9,"incoming":367,"absorbed":124}}
+normal v5 留招胜数 / 接招独胜 / 留招独胜 293 1 73
+301–600 knight 入首领 300 接首招胜数 / +2% 221 193 留招胜数 / +2% 257 216
+接招独胜 / 留招独胜 9 45 加攻胜转败 / 败转胜 32 4
+胜转败中锻王 / 冰卫 7 25 v6 改留招可救 22 致死步盾/疗冷却≤30帧 8 15
+胜转败中基准剩血中位(上中位) 39 相同受击次数 13 样本 {"seed":304,"base":{"win":true,"hp":3,"boss":"forge","heal":36,"guard":58,"hits":9,"incoming":389,"absorbed":153},"plus":{"win":false,"hp":0,"boss":"forge","heal":48,"guard":70,"hits":9,"incoming":400,"absorbed":153},"reserve":{"win":true,"hp":46,"boss":"forge","heal":251,"guard":195,"hits":8,"incoming":352,"absorbed":153},"reservePlus":{"win":true,"hp":36,"boss":"forge","heal":294,"guard":238,"hits":8,"incoming":362,"absorbed":153},"legacy":{"win":true,"hp":46,"boss":"forge","heal":77,"guard":58,"hits":8,"incoming":352,"absorbed":153}}
+normal v5 留招胜数 / 接招独胜 / 留招独胜 292 1 70
+301–600 priest 入首领 298 接首招胜数 / +2% 223 200 留招胜数 / +2% 223 154
+接招独胜 / 留招独胜 45 45 加攻胜转败 / 败转胜 23 0
+胜转败中锻王 / 冰卫 8 15 v6 改留招可救 11 致死步盾/疗冷却≤30帧 7 0
+胜转败中基准剩血中位(上中位) 15 相同受击次数 8 样本 {"seed":316,"base":{"win":true,"hp":27,"boss":"frostguard","heal":300,"guard":349,"hits":10,"incoming":395,"absorbed":172},"plus":{"win":false,"hp":0,"boss":"frostguard","heal":80,"guard":55,"hits":9,"incoming":381,"absorbed":144},"reserve":{"win":true,"hp":25,"boss":"frostguard","heal":139,"guard":114,"hits":9,"incoming":367,"absorbed":144},"reservePlus":{"win":true,"hp":14,"boss":"frostguard","heal":139,"guard":114,"hits":9,"incoming":381,"absorbed":144},"legacy":{"win":true,"hp":48,"boss":"frostguard","heal":78,"guard":311,"hits":9,"incoming":367,"absorbed":172}}
+hard v5 留招胜数 / 接招独胜 / 留招独胜 265 1 105
+1–300 knight 入首领 292 接首招胜数 / +2% 161 140 留招胜数 / +2% 186 135
+接招独胜 / 留招独胜 25 50 加攻胜转败 / 败转胜 23 2
+胜转败中锻王 / 冰卫 13 10 v6 改留招可救 8 致死步盾/疗冷却≤30帧 9 3
+胜转败中基准剩血中位(上中位) 9 相同受击次数 13 样本 {"seed":3,"base":{"win":true,"hp":8,"boss":"forge","heal":124,"guard":98,"hits":9,"incoming":380,"absorbed":153},"plus":{"win":false,"hp":0,"boss":"forge","heal":126,"guard":100,"hits":9,"incoming":392,"absorbed":153},"reserve":{"win":true,"hp":45,"boss":"forge","heal":297,"guard":271,"hits":8,"incoming":344,"absorbed":153},"reservePlus":{"win":true,"hp":35,"boss":"forge","heal":297,"guard":271,"hits":8,"incoming":354,"absorbed":153},"legacy":{"win":true,"hp":45,"boss":"forge","heal":67,"guard":41,"hits":8,"incoming":344,"absorbed":153}}
+hard v5 留招胜数 / 接招独胜 / 留招独胜 264 0 109
+1–300 priest 入首领 282 接首招胜数 / +2% 155 111 留招胜数 / +2% 160 106
+接招独胜 / 留招独胜 37 42 加攻胜转败 / 败转胜 44 0
+胜转败中锻王 / 冰卫 22 22 v6 改留招可救 21 致死步盾/疗冷却≤30帧 12 1
+胜转败中基准剩血中位(上中位) 13 相同受击次数 24 样本 {"seed":17,"base":{"win":true,"hp":17,"boss":"frostguard","heal":300,"guard":349,"hits":10,"incoming":414,"absorbed":174},"plus":{"win":false,"hp":0,"boss":"frostguard","heal":428,"guard":0,"hits":9,"incoming":398,"absorbed":144},"reserve":{"win":true,"hp":21,"boss":"frostguard","heal":139,"guard":114,"hits":9,"incoming":385,"absorbed":144},"reservePlus":{"win":false,"hp":0,"boss":"frostguard","heal":443,"guard":0,"hits":7,"incoming":308,"absorbed":96},"legacy":{"win":true,"hp":44,"boss":"frostguard","heal":189,"guard":336,"hits":9,"incoming":385,"absorbed":174}}
+hard v5 留招胜数 / 接招独胜 / 留招独胜 277 0 102
+301–600 knight 入首领 295 接首招胜数 / +2% 175 153 留招胜数 / +2% 196 141
+接招独胜 / 留招独胜 31 52 加攻胜转败 / 败转胜 28 6
+胜转败中锻王 / 冰卫 11 17 v6 改留招可救 12 致死步盾/疗冷却≤30帧 10 7
+胜转败中基准剩血中位(上中位) 15 相同受击次数 8 样本 {"seed":301,"base":{"win":true,"hp":14,"boss":"forge","heal":173,"guard":195,"hits":10,"incoming":419,"absorbed":183},"plus":{"win":false,"hp":0,"boss":"forge","heal":392,"guard":0,"hits":9,"incoming":400,"absorbed":153},"reserve":{"win":false,"hp":0,"boss":"forge","heal":49,"guard":0,"hits":10,"incoming":445,"absorbed":153},"reservePlus":{"win":false,"hp":0,"boss":"forge","heal":49,"guard":0,"hits":10,"incoming":458,"absorbed":153},"legacy":{"win":true,"hp":90,"boss":"forge","heal":299,"guard":176,"hits":9,"incoming":382,"absorbed":183}}
+hard v5 留招胜数 / 接招独胜 / 留招独胜 261 0 86
+301–600 priest 入首领 276 接首招胜数 / +2% 175 118 留招胜数 / +2% 166 105
+接招独胜 / 留招独胜 48 39 加攻胜转败 / 败转胜 57 0
+胜转败中锻王 / 冰卫 25 32 v6 改留招可救 24 致死步盾/疗冷却≤30帧 18 2
+胜转败中基准剩血中位(上中位) 13 相同受击次数 31 样本 {"seed":301,"base":{"win":true,"hp":52,"boss":"forge","heal":310,"guard":0,"hits":10,"incoming":419,"absorbed":192},"plus":{"win":false,"hp":0,"boss":"forge","heal":0,"guard":89,"hits":10,"incoming":431,"absorbed":192},"reserve":{"win":true,"hp":27,"boss":"forge","heal":59,"guard":40,"hits":10,"incoming":445,"absorbed":192},"reservePlus":{"win":true,"hp":79,"boss":"forge","heal":142,"guard":57,"hits":9,"incoming":393,"absorbed":192},"legacy":{"win":true,"hp":67,"boss":"forge","heal":348,"guard":0,"hits":10,"incoming":445,"absorbed":192}}

@@ -26,9 +26,16 @@ header:after,footer:after{content:"";position:absolute;left:8px;right:8px;bottom
 .floor{gap:6px;margin-left:6px;padding-left:10px;border-left:1px solid #7f765e96;letter-spacing:1px;white-space:nowrap}
 .floor .glyph{width:17px;color:var(--brass)}
 .floor small{letter-spacing:0;color:#dfc79e;font:14px Georgia}
-.coins{margin-left:auto;min-width:44px;margin-right:2px;font:16px Georgia;color:#ffe3ab;gap:5px}
+.coins{margin-left:auto;min-width:44px;margin-right:2px;font:16px Georgia;color:#ffe3ab;gap:5px;flex:none}
 .coins .art{width:23px;height:23px}
-.tool,.close{padding:3px;color:#e3d5bc;border:1px solid transparent;background:none;width:28px;height:28px}
+.tool,.close{padding:3px;color:#e3d5bc;border:1px solid transparent;background:none;width:28px;height:28px;flex:none}
+.floor{min-width:0}
+.floor span{overflow:hidden;text-overflow:ellipsis}
+.floor small{flex:none}
+.hud[data-endless=true] header{gap:4px}
+.hud[data-endless=true] :is(.brand,.floor){gap:4px}
+.hud[data-endless=true] .floor{margin-left:1px;padding-left:5px}
+.hud[data-endless=true] .coins{gap:3px}
 .tool:hover,.close:hover{background:#fff1}
 .hero-info,.boss-info{position:absolute;top:54px;left:12px;background:linear-gradient(90deg,#0f191dfc,#131e23dc);border:1px solid #726956;border-radius:24px 8px 8px 24px;text-align:left;gap:7px;padding:0 9px 0 0;box-shadow:0 3px 9px #0003;font-size:12px;text-shadow:0 1px 2px #080905}
 .hero-info{height:43px}
@@ -43,6 +50,8 @@ em{color:var(--mint);font:inherit}
 .boss-info{right:12px;left:auto;padding:4px 10px 4px 37px;min-width:169px;border-color:#98624f}
 .boss-info .art{position:absolute;width:26px;height:26px;left:6px;top:7px}
 .boss-info em{color:#ffb078}
+#boss-hp:after{content:"";position:absolute;left:var(--mark,50%);top:0;bottom:0;width:2px;margin-left:-1px;background:#ffe9b8;box-shadow:0 0 0 1px #1a0f0a}
+#boss-hp.enraged i{background:linear-gradient(#ffbe73,#e8672c 48%,#b8421d)}
 .boss-info .meter{width:124px}
 footer{height:71px;bottom:0;justify-content:space-between;border-top:1px solid #c7a671;padding:0 15px;background:linear-gradient(#243238fc,#0d191efc);box-shadow:0 -6px 24px #040b1180}
 footer:after{bottom:auto;top:2px}
@@ -65,7 +74,7 @@ kbd{position:absolute;top:-5px;right:-4px;color:#d9cdb4;font:10px/13px Georgia;b
 .embark:before,.embark:after{content:"";position:absolute;width:7px;height:7px;border:1px solid #4d3221;background:#fff5bf;box-shadow:0 0 0 2px #b0824b;transform:rotate(45deg);left:-5px}
 .embark:after{left:auto;right:-5px}
 .overlay{position:absolute;inset:0;background:#03091070;display:grid;place-items:center}
-.panel{position:relative;width:340px;background:linear-gradient(145deg,#243237f9,#101b20fc 73%);border:1px solid #c6a676;border-radius:12px;text-align:center;box-shadow:0 12px 28px #02060980,inset 0 0 0 3px #0d161a,inset 0 0 0 4px #83735870;padding:18px 21px;max-height:510px;overflow:auto;scrollbar-width:thin;animation:show .16s ease-out}
+.panel{position:relative;width:340px;max-width:100%;background:linear-gradient(145deg,#243237f9,#101b20fc 73%);border:1px solid #c6a676;border-radius:12px;text-align:center;box-shadow:0 12px 28px #02060980,inset 0 0 0 3px #0d161a,inset 0 0 0 4px #83735870;padding:18px 21px;max-height:510px;overflow:auto;scrollbar-width:thin;animation:show .16s ease-out}
 @keyframes show{from{opacity:0;transform:translateY(7px)}}
 .close{position:absolute;right:10px;top:11px}
 h2,h3,p{margin:0}
@@ -108,6 +117,12 @@ small{display:block;font:12px/1.5 "Microsoft YaHei",sans-serif;color:#cfbc99}
 .end-art{width:64px;height:64px}
 .toast{position:absolute;top:140px;left:50%;transform:translateX(-50%);width:max-content;max-width:410px;background:#121d23ee;border:1px solid #9a895e;padding:6px 13px;border-radius:20px;color:var(--pale);opacity:0;pointer-events:none;transition:opacity var(--fast);box-shadow:0 4px 12px #0004}
 .toast.visible{opacity:1}
+/* 战斗与开局时提示靠左上、贴在英雄面板下方，不压首领与战场中央；面板打开时回到顶部居中。 */
+.hud[data-phase=battle] .toast,.hud[data-phase=ready] .toast{top:104px;left:12px;transform:none;max-width:236px}
+.hud[data-phase=ready] .toast{top:138px}
+/* 面板打开时放到底部居中（压在不可操作的底栏上），不遮面板标题与列表。 */
+.hud[data-overlay=true] .cycle-bar{visibility:hidden}
+.hud[data-overlay=true] .toast{top:auto;bottom:19px;left:50%;transform:translateX(-50%);max-width:410px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .studio header,.studio footer{justify-content:space-between;gap:3px}
 .studio header b{color:#ffe0a9;font-size:15px}
@@ -143,8 +158,149 @@ small{display:block;font:12px/1.5 "Microsoft YaHei",sans-serif;color:#cfbc99}
 .codex-list .item small{font-size:10px;color:var(--muted);white-space:nowrap;margin-right:0}
 .note{margin:6px 0 2px}
 .codex-entry.locked{opacity:.55;filter:grayscale(.8)}
-.affix-list{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0 8px}
-.affix-chip{justify-content:space-between;gap:6px;padding:4px 8px;line-height:1.25;min-height:28px}
-.affix-chip strong{font-size:12px;color:#ffe0aa;white-space:nowrap}
-.affix-chip small{font-size:10px;color:var(--mint);white-space:nowrap}
+.affix-list{display:grid;grid-template-columns:1fr;gap:5px;margin:5px 0 8px}
+/* 词条单行紧凑：名称固定宽、差值接在右侧，五条在 480×540 内不必滚动。 */
+.affix-chip{display:flex;align-items:baseline;justify-content:flex-start;flex-wrap:wrap;width:100%;gap:0 8px;padding:3px 8px;line-height:1.3;min-height:25px;text-align:left}
+.affix-chip strong{font-size:12px;color:#ffe0aa;white-space:nowrap;flex:none;width:62px}
+.affix-chip small{font-size:10.5px;color:var(--mint);white-space:normal;overflow-wrap:anywhere;flex:1 1 0;line-height:1.3}
 .affix-chip.active{border-color:var(--mint);background:#173331}
+.panel.pack{display:flex;flex-direction:column;overflow:hidden;width:436px;padding:12px 12px 10px}
+.pack>.divider{display:none}
+.pack h2{padding-bottom:6px}
+.pack-body{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 5px}
+.pack-body:focus-visible{outline:1px solid var(--trim);outline-offset:-1px}
+.pack .stats{margin:0 0 5px;padding:3px 0}
+.pack .item{padding:4px 8px;margin:4px 0;gap:9px}
+.pack .item-icon{width:31px;height:31px;flex:none}
+.pack .equipped{color:var(--mint);border-color:#628477;background:#173331}
+.pack .equipped small{margin-left:auto;font-size:12px}
+.pack .item p{font-size:12px;line-height:1.4}
+.pack .muted{line-height:1.45;margin:5px 0}
+.pack h3{margin:6px 0 4px;text-align:left;border-top:1px solid var(--line);padding-top:5px}
+.pack h3 small{display:inline;color:var(--muted)}
+.pack .affix-list{gap:2px;margin:3px 0}
+.pack .affix-chip{min-height:23px;padding:3px 6px}
+.pack .affix-chip small{font-size:12px}
+.pack .affix-chip:nth-child(odd):not(.active){background:#ffffff06}
+/* 「选后进化」做成徽标而不是正文，卡片描边同步变色。 */
+.evo-note{display:block;margin-top:5px;padding:2px 6px;border:1px solid #5fb99a;border-radius:6px;background:#14302d;font-style:normal;font-weight:600;font-size:11px;line-height:1.4;color:var(--mint)}
+.card.evolves{border-color:#7fd6b6}
+.card.evolves:hover{border-color:#a5f0d2}
+/* 已进化的技能栏位：金色边框与左上角菱形标记。 */
+.skill.evolved{border-color:#ffe08a;box-shadow:0 0 0 2px #081115,0 0 10px #ffcf6a99,0 3px 5px #000b}
+.skill.evolved:after{content:"";position:absolute;left:-4px;top:-4px;width:10px;height:10px;background:#ffe08a;border:1px solid #5b3d12;transform:rotate(45deg);box-shadow:0 0 6px #ffd76a}
+.key-line{margin:4px 0 6px;padding:5px 8px;border:1px solid #6f8b7a80;border-radius:6px;background:#12252a;color:#dff8ec;font:12px/1.5 "Microsoft YaHei",sans-serif;text-align:left}
+.tactic-next{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 8px}
+.tactic-next .tactic-pick{height:28px;padding:1px 11px;font-size:12px}
+.tactic-hint{grid-column:1/-1;display:flex;align-items:center;gap:5px;margin:0;text-align:left;font-size:11px;line-height:1.4;color:var(--mint)}
+.tactic-hint .glyph{width:12px;height:12px}
+.choice-mode{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 8px}
+.offer-note{color:#cfe9dd;border-color:#4d776e;background:#12221f}
+.shop-card.reserved{border-color:#e3bd73;box-shadow:inset 0 0 0 2px #6b4f29}
+.tactic-switch{display:inline-flex;align-items:center;gap:4px}
+.tactic-switch .glyph{width:16px;height:16px;color:var(--brass)}
+.tactic-pick{height:25px;padding:1px 9px;font-size:11px;border-radius:13px;background:#14232a;border-color:#6f7059;box-shadow:0 2px 4px #0004}
+.tactic-pick[aria-pressed=true]{border-color:var(--mint);background:#193a36;color:var(--mint)}
+/* 首领战接招条：状态文字 12px，锁定时整条按接招方式着色（接首招金、留给狂暴青）。 */
+.tactic-bar{position:absolute;top:102px;right:12px;display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px);padding:3px 7px;border:1px solid #726956;border-radius:16px;background:linear-gradient(90deg,#0f191df2,#131e23e8);box-shadow:0 3px 9px #0003;font-size:12px;color:#eadfc6}
+.tactic-bar[data-state=parry]{border-color:#e9c46a;color:#ffe9b0}
+.tactic-bar[data-state=reserve]{border-color:#6fc3e6;color:#cdefff}
+.tactic-bar[data-state=pending]{border-color:#c96a5a}
+.tactic-bar[data-state=passed]{color:var(--muted)}
+.tactic-bar[data-state=used]{opacity:.78}
+.tactic-bar .glyph{width:15px;height:15px;color:var(--brass)}
+.tactic-bar .tactic-status{white-space:nowrap}
+.tactic-bar .tactic-pick{height:24px;padding:0 8px;font-size:11px}
+.tactic-bar .tactic-pick:disabled{opacity:.5;cursor:default;filter:none}
+.tactic-bar .tactic-pick[aria-pressed=true]:disabled{opacity:.95}
+/* E16 轮换地脉与借招：战斗/准备时贴在英雄面板下；首领战有接招条时下移一行。 */
+.cycle-bar{position:absolute;top:102px;left:12px;z-index:2;display:flex;align-items:center;flex-wrap:wrap;gap:3px 9px;max-width:calc(100% - 24px);padding:3px 9px;border:1px solid #526a70;border-radius:15px;background:linear-gradient(90deg,#0f191df2,#131e23e8);box-shadow:0 3px 9px #0003;font-size:11.5px;line-height:1.4;color:#e7ddc7}
+.cycle-bar[hidden]{display:none}
+.cycle-bar .cycle-cond,.cycle-bar .cycle-borrow{display:inline-flex;align-items:baseline;gap:4px;min-width:0}
+.cycle-bar b{font-weight:bold;color:#b8e5e8;white-space:nowrap}
+.cycle-bar small{font-size:10.5px;color:#b7c6c7;white-space:nowrap}
+.cycle-bar .cycle-borrow b{color:#ffd68d}
+.hud[data-tactic=true] .cycle-bar{top:135px}
+/* E15 轮末休整：候选、换牌代价、补给、铭文与下轮接招在一张窄面板内滚动；离营按钮吸底。 */
+.camp{width:382px;max-height:510px;padding:13px 15px 10px;text-align:left}
+.camp h2{text-align:center}
+.camp .divider{margin:3px 0 6px}
+.camp .sub{text-align:center;margin:0 0 6px;font-size:11.5px}
+.camp-next{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;padding:4px 8px;border:1px solid #4e6570;border-radius:7px;background:#0e1b20a6}
+.camp-next small{flex:none;margin:0;font-size:10.5px;color:#b9c9ca}
+.camp-route{display:flex;align-items:center;justify-content:flex-end;flex:1;flex-wrap:wrap;gap:3px;font-size:11px;color:#e1cfae}
+.camp-route .glyph{width:9px;height:9px;color:#8f8268}
+.camp-route-node.boss{color:#ffd88a;font-weight:bold}
+.camp-cond-list{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 10px;padding-top:2px;border-top:1px dashed #3f5660;font-size:10.5px;line-height:1.45;color:#c6d3d0}
+.camp-cond-list>span{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:0 4px}
+.camp-cond-list em{font-style:normal;color:#d9b67d;white-space:nowrap}
+.camp-cond-list b{color:#c3e9ec;white-space:nowrap}
+.camp-borrows{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.camp-borrow-card{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;padding:5px 8px;text-align:left;border:1px solid #52636a;border-radius:7px;background:#112228;font-size:11px;line-height:1.35;color:#e9e3d2}
+.camp-borrow-card .camp-borrow-name{display:flex;flex-direction:column;gap:1px;min-width:0}
+.camp-borrow-card .camp-borrow-name{font-weight:bold;color:#f4e2bd}
+.camp-borrow-card small{display:block;margin:0;font-size:10px;line-height:1.35;font-weight:normal;color:#c5d0ca}
+.camp-borrow-card b{flex:none;font-size:10.5px;color:#ffe3ab}
+.camp-borrow-card.active{border-color:#e9c46a;background:#2a2418}
+.camp-borrow-cancel{text-align:right;margin-top:4px}
+.camp-sec{margin-top:7px}
+.camp-label{margin-bottom:3px;font:bold 11.5px/1.35 "Microsoft YaHei",sans-serif;letter-spacing:.4px;color:#d9b67d}
+.camp-gift{display:flex;align-items:flex-start;gap:9px;padding:6px 9px;border:1px solid #806a46;border-radius:8px;background:#132329b8}
+.camp-gift .item-icon{width:39px;height:39px;flex:none}
+.camp-gift-copy{flex:1;min-width:0}
+.camp-gift-copy small{display:block;margin:0;font-size:10px;line-height:1.35;color:var(--brass)}
+.camp-gift-copy strong{display:block;font:bold 15px/1.3 var(--serif);letter-spacing:1px;color:#ffe0aa;margin:1px 0 2px}
+.camp-gift-copy p{font-size:11.5px;line-height:1.45;color:#cdd6d6;margin:0;text-align:left}
+.camp-gift.taken{opacity:.84;border-color:#536970}
+.camp-gift-actions{margin-top:5px}
+.camp-gift-actions .gold{width:100%;padding:6px 14px;font-size:13px}
+.camp-done{margin:4px 0 0;font-size:11px;line-height:1.4;color:var(--mint);text-align:center}
+.camp-warn{margin:4px 0 3px;font-size:11px;line-height:1.4;color:#f2cf8e;text-align:left}
+.camp-swaps{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.camp-swap{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:4px 7px;text-align:left;border-radius:6px;background:#122229;border:1px solid #5c6a6f;font-size:11px;line-height:1.3}
+.camp-swap-name{font-weight:bold;font-size:11.5px;color:#f4e2bd}
+.camp-swap small{display:block;margin:0;font-size:10.5px;line-height:1.35;color:#cfd8d5}
+.camp-swap.loses{border-color:#b67962;background:#291b19}
+.camp-utility{display:grid;grid-template-columns:1fr;gap:4px;margin-top:6px}
+.camp-u{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:4px 8px;border:1px solid #465c61;border-radius:7px;background:#0d1a1e}
+.camp-u strong{display:block;font-size:12px;line-height:1.35;color:#f3e2c2}
+.camp-u small{display:block;margin:0;font-size:10px;line-height:1.35;color:var(--muted)}
+.camp-btn{font-size:11px;line-height:1.35;padding:4px 8px;white-space:nowrap;max-width:63%;border-radius:7px}
+.camp-btn:disabled,.camp-affix:disabled,.camp-swap:disabled,.camp-borrow-card:disabled{opacity:.5;cursor:default;filter:none;transform:none}
+.camp-borrow-card.active:disabled{opacity:1;filter:none}
+.camp-affixes{display:grid;grid-template-columns:1fr;gap:3px}
+.camp-affix{display:flex;align-items:center;gap:6px;width:100%;padding:3px 7px;text-align:left;border:1px solid #4d6067;border-radius:6px;background:#102026;font-size:11px;line-height:1.3}
+.camp-affix-name{font-weight:bold;color:#f1dfb9;white-space:nowrap;flex:none}
+.camp-affix small{flex:1;min-width:0;display:block;margin:0;font-size:10.5px;line-height:1.35;color:#c5d0ca}
+.camp-affix b{white-space:nowrap;font-size:10.5px;color:#ffe3ab;flex:none}
+.camp-affix.active{border-color:var(--mint);background:#173331}
+.camp-affix.active:disabled{opacity:1}
+.camp .tactic-next{margin-top:7px;padding:5px 8px;border:1px solid #576b56;border-radius:7px;background:#101f1d}
+.camp .camp-leave{position:sticky;bottom:-10px;z-index:1;margin-top:7px;padding:7px 0 3px;text-align:center;background:linear-gradient(transparent,#0f1b2080 36%,#101b20f5 72%)}
+.camp-leave{display:grid;grid-template-columns:auto 1fr;gap:6px}
+.camp-leave .gold{width:100%;padding:7px 14px;font-size:13px}
+.hud[data-showcase=true] :is(footer,.hero-info,.boss-info){visibility:hidden}
+/* 小窗口里根节点被等比缩小：按视口宽度把关键文字放大一档，保证 320 宽仍可读。 */
+@media (max-width:400px){
+  .tactic-bar{font-size:13px;gap:5px}
+  .tactic-bar .tactic-pick{font-size:12px;height:26px}
+  .cycle-bar{font-size:12.5px}
+  .cycle-bar small{font-size:11.5px}
+  .hud[data-tactic=true] .cycle-bar{top:162px}
+  .tactic-hint{font-size:12px}
+  .toast{font-size:13px}
+  .pack .item p,.pack .affix-chip small,.pack .muted,.pack .affix-chip strong{font-size:13px}
+  .evo-note{font-size:12px}
+  .tactic-next .tactic-pick{font-size:13px}
+  .camp{padding:10px 11px 8px}
+  .camp .sub{font-size:12.5px}
+  .camp-next small,.camp-route{font-size:12px}
+  .camp-cond-list,.camp-borrow-card,.camp-borrow-card small,.camp-borrow-card b{font-size:12px}
+  .camp-label{font-size:12.5px}
+  .camp-gift-copy small,.camp-u small{font-size:11.5px}
+  .camp-gift-copy p,.camp-warn,.camp-done,.camp-affix,.camp-affix small,.camp-affix b,.camp-swap small,.camp-btn,.camp-u strong{font-size:12px}
+  .camp-swap-name,.camp-affix-name{font-size:12.5px}
+  .camp-swap{padding:5px 7px}
+  .camp-affix{padding:4px 7px}
+  .camp-u{padding:5px 8px}
+}

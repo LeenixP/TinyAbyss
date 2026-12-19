@@ -1,7 +1,7 @@
-import { motions } from '../contracts/visual'
-import { affixes, boonCaps, classes, events, rewards, rooms, SLOTS } from '../content/dungeon'
+import { IMPACT, motions } from '../contracts/visual'
+import { affixes, boonCaps, borrowKinds, classes, events, LANTERN, rewards, rooms, SLOTS } from '../content/dungeon'
 import { outfits } from '../content/landscapes'
-import { CLASSIC_PLAN, cooldown, createRun, derivedStats, mod, ruleOf, setAffix, skillsFor, unit, upgrades, validPlan } from './run'
+import { CAMP, campBorrowOffer, CLASSIC_PLAN, cooldown, conditionForCycle, createRun, derivedStats, hasCycleRules, hasLantern, isCampEndless, latestRules, LEGACY_SHOP, mod, ownedUpgradeCount, ruleOf, setAffix, SHOP, shopPrice, skillsFor, unit, upgrades, validPlan, validRuleset } from './run'
 import type { Point, Run } from './types'
 
 function check(ok: unknown, field: string): asserts ok {
@@ -72,6 +72,27 @@ export function restore(json: string): Run {
   let r: Run
   try { r = JSON.parse(json) } catch { throw new Error('存档不是有效的 JSON') }
   check(r && r.version === 1, '版本')
+  if (r.ruleset === undefined) r.ruleset = 1
+  check(validRuleset(r.ruleset), '规则版本')
+  if (r.guard === undefined) r.guard = r.ruleset >= 2 ? { plan: 'first', used: false, lock: null, phase2Start: false, phase2Repeat: null } : null
+  if (r.guard && r.guard.phase2Repeat === undefined) r.guard.phase2Repeat = null
+  if (r.ruleset >= 2) {
+    const g = r.guard
+    check(g && (g.plan === 'first' || g.plan === 'second') && typeof g.used === 'boolean' &&
+      (g.lock === null || g.lock === 'parry' || g.lock === 'reserve') && typeof g.phase2Start === 'boolean' &&
+      (g.phase2Repeat === null || g.phase2Repeat === 'slam' || g.phase2Repeat === 'cone'), '接招')
+    if (!g.phase2Start) check(g.phase2Repeat === null, '接招')
+  } else check(r.guard === null, '接招')
+  if (r.keyResult === undefined) r.keyResult = null
+  if (r.ruleset < 2) check(r.keyResult === null, '关键结果')
+  else if (r.keyResult !== null) {
+    const k = r.keyResult
+    check(k && typeof k === 'object' && (k.phase === 1 || k.phase === 2), '关键结果')
+    if (k.kind === 'parry') check((k.move === 'slam' || k.move === 'cone') && integer(k.saved) && integer(k.counter) && typeof k.killed === 'boolean', '关键结果')
+    else if (k.kind === 'reserve') check((k.move === 'slam' || k.move === 'cone') && integer(k.damage) && integer(k.shield), '关键结果')
+    else if (k.kind === 'fatal') check(['slam', 'cone', 'basic'].includes(k.move) && (k.plan === 'first' || k.plan === 'second') && typeof k.used === 'boolean', '关键结果')
+    else check(false, '关键结果')
+  }
   if (r.affix === undefined) r.affix = null
   if (r.event === undefined) r.event = null
   if (r.outfit === undefined) r.outfit = 'default'
@@ -79,19 +100,49 @@ export function restore(json: string): Run {
   if (r.rule === undefined) r.rule = 'normal'
   if (r.endless === undefined) r.endless = false
   if (r.cycle === undefined) r.cycle = 0
+  if (r.endlessCamp === undefined) r.endlessCamp = false
+  if (r.camp === undefined) r.camp = null
+  const hadCycleFields = r.condition !== undefined && r.borrow !== undefined && r.borrowUsed !== undefined
+  const hadCampBorrow = r.phase === 'camp' && !!r.camp && typeof r.camp === 'object' && Object.hasOwn(r.camp, 'borrow')
+  if (r.condition === undefined) r.condition = null
+  if (r.borrow === undefined) r.borrow = null
+  if (r.borrowUsed === undefined) r.borrowUsed = false
+  if (r.lantern === undefined) r.lantern = null
+  if (r.visitShop === undefined) r.visitShop = true
+  if (r.spring === undefined) r.spring = false
+  if (r.reserve === undefined) r.reserve = null
+  check(typeof r.visitShop === 'boolean' && typeof r.spring === 'boolean' &&
+    (r.reserve === null || (typeof r.reserve === 'string' && rewards.some(x => x.id === r.reserve))), '关间安排')
+  if (!latestRules(r)) check(r.reserve === null && r.spring === false, '关间安排')
+  if (r.room > 1 || r.phase === 'ready') check(r.reserve === null, '关间安排')
+  if (!['choice', 'shop', 'event'].includes(r.phase)) check(r.spring === false, '关间安排')
   if (r.plan === undefined) r.plan = [...CLASSIC_PLAN]
   if (r.shop === undefined) r.shop = null
   check(validPlan(r.plan), '房间计划')
   check(r.rule === 'normal' || r.rule === 'hard', '规则')
   check(typeof r.endless === 'boolean' && integer(r.cycle, 9999) && (r.endless || r.cycle === 0), '轮次')
+  check(typeof r.endlessCamp === 'boolean' && (!r.endlessCamp || (r.endless && r.ruleset >= 3)), '无尽规则')
+  // E16 轮换条件、借用与已触发标记：仅 ruleset 4 的轮末休整无尽启用；旧规则不得携带。
+  const cycleRules = hasCycleRules(r)
+  if (r.ruleset >= 4) check(r.endlessCamp === r.endless, '无尽规则')
+  if (cycleRules) {
+    check(hadCycleFields, '轮换条件')
+    check(r.condition === conditionForCycle(r.cycle), '轮换条件')
+    check(r.borrow === null || (typeof r.borrow === 'string' && borrowKinds.includes(r.borrow)), '借招')
+    check(typeof r.borrowUsed === 'boolean', '借招')
+    if (r.borrow === null) check(r.borrowUsed === false, '借招')
+    else check((r.phase === 'battle' || r.phase === 'lost') && r.cycle > 0, '借招')
+  } else {
+    check(r.condition === null && r.borrow === null && r.borrowUsed === false, '轮换条件')
+  }
   check(r.affix === null || (typeof r.affix === 'string' && affixes.some(a => a.id === r.affix)), '词条')
   check(typeof r.outfit === 'string' && Object.hasOwn(outfits, r.outfit), '外观')
   check(integer(r.seed, 0xffffffff) && integer(r.rng, 0xffffffff), '种子')
   check(typeof r.classId === 'string' && classes.some(c => c.id === r.classId), '职业')
   check(integer(r.room, SLOTS - 1), '区域')
-  const bar = skillsFor(r.classId)
-  const initial = createRun(r.seed, r.classId, r.outfit, ruleOf(r.rule).id, r.endless, r.plan)
-  check(['ready', 'battle', 'choice', 'event', 'shop', 'won', 'lost'].includes(r.phase), '阶段')
+  const bar = skillsFor(r.classId, r.ruleset)
+  const initial = createRun(r.seed, r.classId, r.outfit, ruleOf(r.rule, r.ruleset).id, r.endless, r.plan, r.ruleset)
+  check(['ready', 'battle', 'choice', 'event', 'shop', 'camp', 'won', 'lost'].includes(r.phase), '阶段')
   check(r.event === null || (typeof r.event === 'string' && events.some(e => e.id === r.event)), '事件')
   if (r.phase !== 'event') check(r.event === null, '事件')
   check([1, 2].includes(r.bossPhase) && typeof r.auto === 'boolean' && typeof r.rewarded === 'boolean', '模式')
@@ -105,6 +156,18 @@ export function restore(json: string): Run {
     check(r.upgrades.length >= picked && r.upgrades.length <= 2 * picked && r.choices.length === (r.phase === 'choice' ? 3 : 0), '奖励数量')
     const ids = [...r.upgrades, ...r.choices]
     check(new Set(ids).size === ids.length && ids.every(id => rewards.some(x => x.id === id)), '奖励')
+  } else if (isCampEndless(r)) {
+    // E15 新无尽：只有常规强化、唯一持有、最多六件；不再出现永久余烬。
+    if (r.phase === 'choice' || r.phase === 'shop') check(r.cycle === 0 && r.room < SLOTS - 1, '休整')
+    check(r.phase !== 'event', '休整')
+    check(r.upgrades.length <= CAMP.upgradeLimit, '强化上限')
+    check(r.phase !== 'choice' || (r.cycle === 0 && r.choices.length >= 1 && r.choices.length <= 3), '奖励数量')
+    check(r.phase === 'choice' || r.choices.length === 0, '奖励数量')
+    const ids = [...r.upgrades, ...r.choices]
+    check(new Set(ids).size === ids.length && ids.every(id => rewards.some(x => x.id === id)), '奖励')
+    if (r.phase === 'choice') {
+      for (const id of r.choices) check(!r.upgrades.includes(id), '奖励')
+    }
   } else {
     // 无尽：标准强化唯一、余烬增益可重复但有层数上限，已领取数不超过已清房间数。
     check(r.upgrades.length <= 2 * (4 * r.cycle + r.room + (r.phase === 'shop' ? 1 : 0)) &&
@@ -115,24 +178,73 @@ export function restore(json: string): Run {
     for (const id of r.upgrades) counts[id] = (counts[id] ?? 0) + 1
     check(Object.entries(counts).every(([id, n]) => standard.has(id) ? n === 1 && !r.choices.includes(id) : n <= (boonCaps[id] ?? 0)), '奖励')
     check(new Set(r.choices).size === r.choices.length, '奖励')
+    if (latestRules(r)) {
+      // 新规则：待选卡也不能再提供已满层的余烬增益，或已拥有的常规强化。
+      const pending: Record<string, number> = {}
+      for (const id of r.choices) {
+        if (standard.has(id)) check(!r.upgrades.includes(id), '奖励')
+        else pending[id] = (pending[id] ?? 0) + 1
+      }
+      check(Object.entries(pending).every(([id, n]) => (counts[id] ?? 0) + n <= (boonCaps[id] ?? 0)), '奖励')
+    }
   }
+  // E15 轮末休整：仅新无尽首领房可进入；候选、领取、两项售出与售出后的词条状态需自洽。
+  if (r.phase === 'camp') {
+    const c = r.camp as any
+    if (c && c.borrow === undefined && r.ruleset < 4) c.borrow = null
+    check(isCampEndless(r) && r.room === SLOTS - 1, '休整')
+    check(c && typeof c === 'object' && typeof c.candidate === 'string' && rewards.some(x => x.id === c.candidate), '休整')
+    check(typeof c.rerolled === 'boolean' && typeof c.taken === 'boolean' && typeof c.healed === 'boolean' && typeof c.affixSold === 'boolean', '休整')
+    if (c.clearedBorrow === undefined) c.clearedBorrow = null
+    check(c.borrow === null || c.borrow === campBorrowOffer(r), '休整')
+    check(c.clearedBorrow === null || (cycleRules && r.cycle > 0 && borrowKinds.includes(c.clearedBorrow)), '休整')
+    if (cycleRules) check(hadCampBorrow, '休整')
+    if (!cycleRules) check(c.borrow === null, '休整')
+    check(c.taken === r.upgrades.includes(c.candidate), '休整')
+    check(!c.affixSold || r.affix !== null, '休整')
+    check(r.choices.length === 0 && r.shop === null && r.event === null && r.keyResult === null, '休整')
+    check(!r.guard || (!r.guard.used && r.guard.lock === null && !r.guard.phase2Start && r.guard.phase2Repeat === null), '休整')
+  } else check(r.camp === null, '休整')
   // 商店：只在 shop 阶段有货架；每类至多一件，价格合法，售出状态与已拥有的强化/词条一致。
   const inShop = r.phase === 'shop'
   check(inShop ? Array.isArray(r.shop) && r.shop.length >= 1 && r.shop.length <= 3 : r.shop === null, '商店')
   if (inShop) {
     const kinds = new Set<string>()
-    for (const o of r.shop!) {
+    for (const o of r.shop! as any[]) {
+      if (o && o.kind === 'heal' && o.spring === undefined) o.spring = false
+      if (o && (o.kind === 'upgrade' || o.kind === 'affix') && o.reserved === undefined) o.reserved = false
       check(o && ['heal', 'upgrade', 'affix'].includes(o.kind) && integer(o.cost, 200) && o.cost > 0 && typeof o.sold === 'boolean' && !kinds.has(o.kind), '商店')
       kinds.add(o.kind)
-      if (o.kind === 'upgrade') check(rewards.some(x => x.id === o.id) && r.upgrades.includes(o.id) === o.sold, '商店')
+      // 新规则：幽泉/药剂按自身价，首店预留强化按首店价，其余按当前房位严格验价；旧局沿用宽松校验。
+      if (latestRules(r)) {
+        if (o.kind === 'heal') {
+          check(typeof o.spring === 'boolean' && o.spring === r.spring, '商店')
+          check(o.cost === (o.spring ? events[0].cost : shopPrice(r, 'heal')), '商店')
+        } else if (o.kind === 'upgrade' && o.reserved === true) {
+          check(r.room === 1 && r.cycle === 0 && o.cost === (r.ruleset >= 3 ? SHOP.upgradeCost[0] : LEGACY_SHOP.upgradeCost[0]), '商店')
+        } else {
+          check(o.kind !== 'upgrade' || o.reserved !== true, '商店')
+          check(o.cost === shopPrice(r, o.kind), '商店')
+        }
+        if (o.kind !== 'heal') check(o.reserved !== true || o.kind === 'upgrade', '商店')
+      }
+      if (o.kind === 'upgrade') {
+        check(rewards.some(x => x.id === o.id) && r.upgrades.includes(o.id) === o.sold, '商店')
+        if (latestRules(r) && !o.sold) check(ownedUpgradeCount(r, o.id) < (Object.hasOwn(boonCaps, o.id) ? boonCaps[o.id] : 1), '商店')
+      }
       if (o.kind === 'affix') check(affixes.some(a => a.id === o.id) && (r.affix === o.id) === o.sold, '商店')
     }
   }
   check(r.queued === -1 || integer(r.queued, bar.length - 1), '待施放技能')
+  // E12 冷缩分流后每类技能的新上限不小于旧全技能叠加上限（旧规则 2 存档自然兼容）。
   check(Array.isArray(r.cooldowns) && r.cooldowns.length === bar.length &&
     r.cooldowns.every((c, i) => scalar(c, cooldown(r, i))), '冷却')
   check(Array.isArray(r.actors) && r.actors.length === rooms[r.plan[r.room]].spawns.length + 1, '单位数量')
   migrate(r)
+  // 旧档没有逐动作锁定阶段：按当前首领阶段补默认值，与旧行为一致。
+  if (r.actors.every((a: any) => a && typeof a === 'object')) {
+    for (const a of r.actors as any[]) if (a.phase === undefined) a.phase = r.bossPhase
+  }
   r.actors.forEach((a, id) => {
     const spec = unit(r, id)
     check(a && a.id === id && a.name === spec.name && a.model === spec.model, '单位身份')
@@ -141,7 +253,7 @@ export function restore(json: string): Run {
     check(a.maxHp === stats.maxHp && integer(a.hp, a.maxHp) && integer(a.shield), '生命')
     check(a.atk === stats.atk && a.def === stats.def && a.crit === stats.crit, '属性')
     check(motions.includes(a.motion) && (a.motion === 'death') === (a.hp === 0), '动作')
-    check(integer(a.turns) && integer(a.target, r.actors.length - 1) && scalar(a.chill) && scalar(a.cooldown), '行动')
+    check(integer(a.turns) && integer(a.target, r.actors.length - 1) && (a.phase === 1 || a.phase === 2) && scalar(a.chill) && scalar(a.cooldown), '行动')
     check(scalar(a.duration, 60, 0.001) && scalar(a.progress, 1), '动作计时')
     if (a.action) {
       const skill = bar.find(s => s.id === a.action)
@@ -153,7 +265,51 @@ export function restore(json: string): Run {
       check(id ? a.target === 0 : (a.target === 0) === (skill?.range === 0), '技能目标')
     } else check(a.action === '', '动作标记')
   })
+  // 接招状态语义：已用不可再锁定；锁定只能在首领预警未过 IMPACT 时；非首领房不得残留。
+  if (r.ruleset >= 2 && r.guard) {
+    const g = r.guard
+    check(!(g.used && g.lock !== null), '接招')
+    if (r.borrow) check(!g.used && g.lock === null, '接招')
+    const bossRoom = r.room === SLOTS - 1
+    if (!bossRoom) {
+      check(!g.used && g.lock === null && !g.phase2Start && g.phase2Repeat === null, '接招')
+      check(r.keyResult === null, '关键结果')
+    } else {
+      const boss = r.actors[1]
+      const parry = boss && boss.model === 'boss' ? unit(r, 1).boss?.parry : undefined
+      if (!parry) {
+        check(!g.used && g.lock === null && !g.phase2Start && g.phase2Repeat === null, '接招')
+        check(r.keyResult === null, '关键结果')
+      } else {
+        if (g.phase2Start) check(r.bossPhase === 2, '接招')
+        if (g.phase2Repeat !== null) check(g.phase2Start && r.bossPhase === 2 && g.phase2Repeat === parry.opening, '接招')
+        if (r.keyResult) {
+          if (r.keyResult.kind === 'parry' || r.keyResult.kind === 'reserve') check(g.used, '关键结果')
+          else check(r.keyResult.plan === g.plan && r.keyResult.used === g.used, '关键结果')
+        }
+        if (g.lock !== null) {
+          check(r.phase === 'battle' && r.clearedAt === null && !!boss && boss.hp > 0 && r.actors[0].hp > 0, '接招')
+          check((boss.action === 'slam' || boss.action === 'cone') && boss.progress < IMPACT, '接招')
+          check(!g.used, '接招')
+          if (g.lock === 'parry') check(g.plan === 'first', '接招')
+          if (g.lock === 'reserve') check(g.plan === 'second' && r.bossPhase === 2, '接招')
+        }
+      }
+    }
+  }
   const alive = r.actors[0].hp > 0
+  if (hasLantern(r) && r.room === 1) {
+    const lamp = r.actors[LANTERN.actor], l = r.lantern
+    const elapsed = r.clearedAt ?? r.roomTime
+    check(l && typeof l.chase === 'boolean' && typeof l.rerolled === 'boolean', '执灯者')
+    if (l.result === 'lit') check(lamp.hp > 0 && elapsed + 1e-9 < LANTERN.deadline, '执灯者')
+    else if (l.result === 'quenched') check(lamp.hp === 0, '执灯者')
+    else check(l.result === 'shielded' && elapsed + 1e-9 >= LANTERN.deadline, '执灯者')
+    if (l.rerolled) check(l.result === 'quenched' && (r.phase === 'choice' || r.phase === 'shop'), '执灯者换牌')
+  } else if (r.lantern !== null) {
+    check(hasLantern(r) && r.room === 0 && (r.phase === 'choice' || r.phase === 'shop') &&
+      typeof r.lantern.chase === 'boolean' && r.lantern.result === 'lit' && r.lantern.rerolled === false, '执灯者预设')
+  }
   const clear = r.actors.slice(1).every(a => a.hp === 0)
   check((r.clearedAt !== null) === (!alive || clear), '清场时刻')
   const count = (i: number) => rooms[i].spawns.length
@@ -162,13 +318,19 @@ export function restore(json: string): Run {
   const final = r.room === SLOTS - 1
   if (r.phase === 'ready') {
     initial.auto = r.auto
+    initial.endlessCamp = r.endlessCamp
+    initial.camp = null
     check(r.room === 0 && r.time === 0 && r.cycle === 0, '开局')
+    // 新规则的词条只能从行脚商购买，开局免费预装视为无效存档；旧档已有词条保留。
+    if (latestRules(r)) check(r.affix === null, '词条来源')
+    if (initial.guard && r.guard) initial.guard.plan = r.guard.plan
     if (r.affix) setAffix(initial, r.affix)
     return initial
   }
-  if (r.phase === 'choice') check((r.endless || !final) && clear && alive && r.event === null, '选择')
+  if (r.phase === 'choice') check((r.endless || !final) && clear && alive && r.event === null && (!isCampEndless(r) || r.cycle === 0), '选择')
   if (r.phase === 'event') check((r.endless || !final) && clear && alive && r.event !== null, '事件')
-  if (r.phase === 'shop') check((r.endless || !final) && clear && alive && r.event === null, '商店')
+  if (r.phase === 'shop') check((r.endless || !final) && clear && alive && r.event === null && (!isCampEndless(r) || r.cycle === 0), '商店')
+  if (r.phase === 'camp') check(isCampEndless(r) && final && clear && alive, '休整')
   if (r.phase === 'won') check(!r.endless && final && clear && alive, '胜利')
   if (r.phase === 'lost') check(!alive, '战败')
   return r

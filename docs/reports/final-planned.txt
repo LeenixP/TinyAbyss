@@ -1,0 +1,258 @@
+种子 1–300 · hard · 两职业 · 首项购物/首项无店 · 自动技能 · 按配装目标营地换牌
+每格依次为 进入/击败/普通房死亡/首领死亡/轮中停顿，首领后一次休整含在击败数中。
+
+knight 进店 接招
+1 首轮 300/161/2/137/1796 · 淘汰 46.3%
+2 枯泉 161/134/0/27/0 · 淘汰 16.8%
+3 护送 134/130/0/4/0 · 淘汰 3.0%
+4 枯泉 130/129/0/1/0 · 淘汰 0.8%
+5 护送 129/128/0/1/0 · 淘汰 0.8%
+6 枯泉 128/124/0/4/0 · 淘汰 3.1%
+7 护送 124/114/0/10/0 · 淘汰 8.1%
+8 枯泉 114/77/15/22/0 · 淘汰 32.5%
+9 护送 77/59/7/11/0 · 淘汰 23.4%
+10 枯泉 59/36/16/7/0 · 淘汰 39.0%
+11 护送 36/14/11/11/0 · 淘汰 61.1%
+12 枯泉 14/9/1/4/0 · 淘汰 35.7%
+13 护送 9/4/2/3/0 · 淘汰 55.6%
+14 枯泉 4/0/4/0/0 · 淘汰 100.0%
+20 枯泉 0/0/0/0/0 · 淘汰 —
+
+knight 进店 借招
+1 首轮 300/161/2/137/1796 · 淘汰 46.3%
+2 枯泉 161/146/0/15/0 · 淘汰 9.3%
+3 护送 146/143/0/3/0 · 淘汰 2.1%
+4 枯泉 143/142/0/1/0 · 淘汰 0.7%
+5 护送 142/132/0/10/0 · 淘汰 7.0%
+6 枯泉 132/119/0/13/0 · 淘汰 9.8%
+7 护送 119/99/0/20/0 · 淘汰 16.8%
+8 枯泉 99/63/4/32/0 · 淘汰 36.4%
+9 护送 63/43/5/15/0 · 淘汰 31.7%
+10 枯泉 43/25/5/13/0 · 淘汰 41.9%
+11 护送 25/18/1/6/0 · 淘汰 28.0%
+12 枯泉 18/9/2/7/0 · 淘汰 50.0%
+13 护送 9/2/6/1/0 · 淘汰 77.8%
+14 枯泉 2/0/1/1/0 · 淘汰 100.0%
+20 枯泉 0/0/0/0/0 · 淘汰 —
+
+knight 无店 接招
+1 首轮 300/35/99/166/799 · 淘汰 88.3%
+2 枯泉 35/32/0/3/0 · 淘汰 8.6%
+3 护送 32/31/0/1/0 · 淘汰 3.1%
+4 枯泉 31/31/0/0/0 · 淘汰 0.0%
+5 护送 31/31/0/0/0 · 淘汰 0.0%
+6 枯泉 31/28/0/3/0 · 淘汰 9.7%
+7 护送 28/25/0/3/0 · 淘汰 10.7%
+8 枯泉 25/13/3/9/0 · 淘汰 48.0%
+9 护送 13/7/3/3/0 · 淘汰 46.2%
+10 枯泉 7/2/3/2/0 · 淘汰 71.4%
+11 护送 2/2/0/0/0 · 淘汰 0.0%
+12 枯泉 2/2/0/0/0 · 淘汰 0.0%
+13 护送 2/0/2/0/0 · 淘汰 100.0%
+20 枯泉 0/0/0/0/0 · 淘汰 —
+
+knight 无店 借招
+1 首轮 300/35/99/166/799 · 淘汰 88.3%
+2 枯泉 35/33/0/2/0 · 淘汰 5.7%
+3 护送 33/33/0/0/0 · 淘汰 0.0%
+4 枯泉 33/32/0/1/0 · 淘汰 3.0%
+5 护送 32/31/0/1/0 · 淘汰 3.1%
+6 枯泉 31/30/0/1/0 · 淘汰 3.2%
+7 护送 30/23/0/7/0 · 淘汰 23.3%
+8 枯泉 23/10/2/11/0 · 淘汰 56.5%
+9 护送 10/8/0/2/0 · 淘汰 20.0%
+10 枯泉 8/4/1/3/0 · 淘汰 50.0%
+11 护送 4/0/0/4/0 · 淘汰 100.0%
+20 枯泉 0/0/0/0/0 · 淘汰 —
+
+priest 进店 接招
+1 首轮 300/153/17/130/1762 · 淘汰 49.0%
+2 枯泉 153/145/0/8/0 · 淘汰 5.2%
+3 护送 145/144/0/1/0 · 淘汰 0.7%
+4 枯泉 144/144/0/0/0 · 淘汰 0.0%
+5 护送 144/141/0/3/0 · 淘汰 2.1%
+6 枯泉 141/137/1/3/0 · 淘汰 2.8%
+7 护送 137/122/1/14/0 · 淘汰 10.9%
+8 枯泉 122/116/2/4/0 · 淘汰 4.9%
+9 护送 116/112/0/4/0 · 淘汰 3.4%
+10 枯泉 112/106/1/5/0 · 淘汰 5.4%
+11 护送 106/103/1/2/0 · 淘汰 2.8%
+12 枯泉 103/82/4/17/0 · 淘汰 20.4%
+13 护送 82/66/3/13/0 · 淘汰 19.5%
+14 枯泉 66/23/12/31/0 · 淘汰 65.2%
+15 护送 23/5/3/15/0 · 淘汰 78.3%
+16 枯泉 5/1/1/3/0 · 淘汰 80.0%
+17 护送 1/1/0/0/0 · 淘汰 0.0%
+18 枯泉 1/0/1/0/0 · 淘汰 100.0%
+20 枯泉 0/0/0/0/0 · 淘汰 —
+
+priest 进店 借招
+1 首轮 300/153/17/130/1762 · 淘汰 49.0%
+2 枯泉 153/132/0/21/0 · 淘汰 13.7%
+3 护送 132/130/0/2/0 · 淘汰 1.5%
+4 枯泉 130/128/0/2/0 · 淘汰 1.5%
+5 护送 128/124/0/4/0 · 淘汰 3.1%
+6 枯泉 124/119/0/5/0 · 淘汰 4.0%
+7 护送 119/113/0/6/0 · 淘汰 5.0%
+8 枯泉 113/88/2/23/0 · 淘汰 22.1%
+9 护送 88/83/0/5/0 · 淘汰 5.7%
+10 枯泉 83/69/1/13/0 · 淘汰 16.9%
+11 护送 69/60/0/9/0 · 淘汰 13.0%
+12 枯泉 60/35/2/23/0 · 淘汰 41.7%
+13 护送 35/19/3/13/0 · 淘汰 45.7%
+14 枯泉 19/6/3/10/0 · 淘汰 68.4%
+15 护送 6/3/0/3/0 · 淘汰 50.0%
+16 枯泉 3/1/0/2/0 · 淘汰 66.7%
+17 护送 1/1/0/0/0 · 淘汰 0.0%
+18 枯泉 1/0/0/1/0 · 淘汰 100.0%
+20 枯泉 0/0/0/0/0 · 淘汰 —
+risk 接招 12 5 49 116 1 tempo bloodedge,amber,echo,prism,hourglass,ruby
+risk 接招 12 6 43 101 1 tempo bloodedge,amber,echo,prism,hourglass,ruby
+risk 接招 12 7 31 103 1 tempo bloodedge,amber,echo,prism,hourglass,ruby
+risk 接招 12 8 7 65 1 tempo bloodedge,amber,echo,prism,spark,ruby
+risk 借招 12 5 26 125 1 tempo bloodedge,amber,echo,prism,hourglass,ruby
+risk 借招 12 6 17 122 1 tempo bloodedge,amber,echo,prism,hourglass,ruby
+risk 借招 12 7 17 109 1 tempo bloodedge,amber,echo,prism,hourglass,ruby
+risk 借招 12 8 54 88 1 tempo bloodedge,amber,echo,prism,spark,ruby
+risk 接招 35 5 83 148 1 tempo amber,plate,bloodedge,spark,ice,prism
+risk 接招 35 6 1 106 1 tempo amber,echo,bloodedge,spark,ice,prism
+risk 接招 35 7 0 128 0 tempo amber,echo,bloodedge,spark,ice,prism
+risk 借招 35 5 60 148 1 tempo amber,plate,bloodedge,spark,ice,prism
+risk 借招 35 6 29 104 1 tempo amber,echo,bloodedge,spark,ice,prism
+risk 借招 35 7 2 116 1 tempo amber,echo,bloodedge,spark,ice,prism
+risk 借招 35 8 0 119 0 tempo amber,echo,bloodedge,spark,ice,prism
+risk 接招 45 5 59 110 1 tempo bloodedge,spark,amber,ruby,blade,prism
+risk 接招 45 6 55 77 1 tempo bloodedge,spark,amber,ruby,blade,prism
+risk 接招 45 7 16 90 1 tempo bloodedge,spark,amber,ruby,blade,prism
+risk 接招 45 8 4 78 1 tempo bloodedge,spark,amber,ruby,blade,prism
+risk 借招 45 5 79 126 1 tempo bloodedge,spark,amber,ruby,blade,prism
+risk 借招 45 6 33 59 1 tempo bloodedge,spark,amber,ruby,blade,prism
+risk 借招 45 7 19 88 1 tempo bloodedge,spark,amber,ruby,blade,prism
+risk 借招 45 8 0 86 0 tempo bloodedge,spark,amber,ruby,blade,prism
+risk 接招 75 5 46 125 1 tempo bloodedge,ruby,amber,echo,ice,prism
+risk 接招 75 6 64 124 1 tempo bloodedge,ruby,amber,echo,ice,prism
+risk 接招 75 7 32 105 1 tempo bloodedge,ruby,amber,echo,spark,prism
+risk 接招 75 8 0 85 0 tempo bloodedge,ruby,amber,echo,spark,prism
+risk 借招 75 5 55 128 1 tempo bloodedge,ruby,amber,echo,ice,prism
+risk 借招 75 6 69 119 1 tempo bloodedge,ruby,amber,echo,ice,prism
+risk 借招 75 7 58 128 1 tempo bloodedge,ruby,amber,echo,spark,prism
+risk 借招 75 8 10 103 1 tempo bloodedge,ruby,amber,echo,spark,prism
+risk 接招 78 5 66 128 1 tempo bloodedge,amber,prism,ruby,spark,echo
+risk 接招 78 6 58 93 1 tempo bloodedge,amber,prism,ruby,spark,echo
+risk 接招 78 7 17 90 1 tempo bloodedge,amber,prism,ruby,spark,echo
+risk 接招 78 8 37 63 1 tempo bloodedge,amber,prism,ruby,spark,echo
+risk 借招 78 5 74 118 1 tempo bloodedge,amber,prism,ruby,spark,echo
+risk 借招 78 6 41 116 1 tempo bloodedge,amber,prism,ruby,spark,echo
+risk 借招 78 7 18 90 1 tempo bloodedge,amber,prism,ruby,spark,echo
+risk 借招 78 8 37 72 1 tempo bloodedge,amber,prism,ruby,spark,echo
+risk 接招 89 5 69 120 1 tempo bloodedge,prism,amber,ice,echo,spark
+risk 接招 89 6 41 128 1 tempo bloodedge,prism,amber,ice,echo,spark
+risk 接招 89 7 58 128 1 tempo bloodedge,prism,amber,ice,echo,spark
+risk 接招 89 8 26 122 1 tempo bloodedge,prism,amber,ice,echo,spark
+risk 借招 89 5 50 128 1 tempo bloodedge,prism,amber,ice,echo,spark
+risk 借招 89 6 49 124 1 tempo bloodedge,prism,amber,ice,echo,spark
+risk 借招 89 7 66 123 1 tempo bloodedge,prism,amber,ice,echo,spark
+risk 借招 89 8 15 104 1 tempo bloodedge,prism,amber,ice,echo,spark
+risk 接招 120 5 32 112 1 tempo amber,bloodedge,prism,echo,spark,blade
+risk 接招 120 6 42 98 1 tempo amber,bloodedge,prism,echo,spark,ruby
+risk 接招 120 7 26 102 1 tempo amber,bloodedge,prism,echo,spark,ruby
+risk 接招 120 8 49 99 1 tempo amber,bloodedge,prism,echo,spark,ruby
+risk 借招 120 5 51 128 1 tempo amber,bloodedge,prism,echo,spark,blade
+risk 借招 120 6 15 68 1 tempo amber,bloodedge,prism,echo,spark,ruby
+risk 借招 120 7 27 108 1 tempo amber,bloodedge,prism,echo,spark,ruby
+risk 借招 120 8 0 72 0 tempo amber,bloodedge,prism,echo,spark,ruby
+risk 接招 188 5 34 128 1 tempo bloodedge,spark,amber,prism,echo,blood
+risk 接招 188 6 29 119 1 tempo bloodedge,spark,amber,prism,echo,blood
+risk 接招 188 7 40 110 1 tempo bloodedge,spark,amber,prism,echo,ruby
+risk 接招 188 8 24 63 1 tempo bloodedge,spark,amber,prism,echo,ruby
+risk 借招 188 5 28 120 1 tempo bloodedge,spark,amber,prism,echo,blood
+risk 借招 188 6 60 128 1 tempo bloodedge,spark,amber,prism,echo,blood
+risk 借招 188 7 25 105 1 tempo bloodedge,spark,amber,prism,echo,ruby
+risk 借招 188 8 0 47 0 tempo bloodedge,spark,amber,prism,echo,ruby
+risk 接招 220 5 46 117 1 tempo ruby,bloodedge,amber,prism,echo,blade
+risk 接招 220 6 50 66 1 tempo ruby,bloodedge,amber,prism,echo,spark
+risk 接招 220 7 33 75 1 tempo ruby,bloodedge,amber,prism,echo,spark
+risk 接招 220 8 37 79 1 tempo ruby,bloodedge,amber,prism,echo,spark
+risk 借招 220 5 57 116 1 tempo ruby,bloodedge,amber,prism,echo,blade
+risk 借招 220 6 42 100 1 tempo ruby,bloodedge,amber,prism,echo,spark
+risk 借招 220 7 52 86 1 tempo ruby,bloodedge,amber,prism,echo,spark
+risk 借招 220 8 10 67 1 tempo ruby,bloodedge,amber,prism,echo,spark
+risk 接招 236 5 66 133 1 tempo bloodedge,amber,plate,echo,ruby,spark
+risk 接招 236 6 48 111 1 tempo bloodedge,amber,plate,echo,ruby,spark
+risk 接招 236 7 43 100 1 tempo bloodedge,amber,plate,echo,ruby,spark
+risk 接招 236 8 6 50 1 tempo bloodedge,amber,prism,echo,ruby,spark
+risk 借招 236 5 47 138 1 tempo bloodedge,amber,plate,echo,ruby,spark
+risk 借招 236 6 75 114 1 tempo bloodedge,amber,plate,echo,ruby,spark
+risk 借招 236 7 16 119 1 tempo bloodedge,amber,plate,echo,ruby,spark
+risk 借招 236 8 30 65 1 tempo bloodedge,amber,prism,echo,ruby,spark
+risk 接招 250 5 50 82 1 tempo bloodedge,spark,amber,echo,prism,ruby
+risk 接招 250 6 47 65 1 tempo bloodedge,spark,amber,echo,prism,ruby
+risk 接招 250 7 46 109 1 tempo bloodedge,spark,amber,echo,prism,ruby
+risk 接招 250 8 14 52 1 tempo bloodedge,spark,amber,echo,prism,ruby
+risk 借招 250 5 43 73 1 tempo bloodedge,spark,amber,echo,prism,ruby
+risk 借招 250 6 30 98 1 tempo bloodedge,spark,amber,echo,prism,ruby
+risk 借招 250 7 58 128 1 tempo bloodedge,spark,amber,echo,prism,ruby
+risk 借招 250 8 49 84 1 tempo bloodedge,spark,amber,echo,prism,ruby
+risk 接招 254 5 31 104 1 tempo amber,bloodedge,ruby,prism,echo,spark
+risk 接招 254 6 53 119 1 tempo amber,bloodedge,ruby,prism,echo,spark
+risk 接招 254 7 14 98 1 tempo amber,bloodedge,ruby,prism,echo,spark
+risk 接招 254 8 25 50 1 tempo amber,bloodedge,ruby,prism,echo,spark
+risk 借招 254 5 44 124 1 tempo amber,bloodedge,ruby,prism,echo,spark
+risk 借招 254 6 69 118 1 tempo amber,bloodedge,ruby,prism,echo,spark
+risk 借招 254 7 64 126 1 tempo amber,bloodedge,ruby,prism,echo,spark
+risk 借招 254 8 40 97 1 tempo amber,bloodedge,ruby,prism,echo,spark
+risk 接招 268 5 61 108 1 tempo bloodedge,amber,prism,spark,blade,ruby
+risk 接招 268 6 46 96 1 tempo bloodedge,amber,prism,spark,blade,ruby
+risk 接招 268 7 38 85 1 tempo bloodedge,amber,prism,spark,blade,ruby
+risk 接招 268 8 26 84 1 tempo bloodedge,amber,prism,spark,echo,ruby
+risk 借招 268 5 53 121 1 tempo bloodedge,amber,prism,spark,blade,ruby
+risk 借招 268 6 45 100 1 tempo bloodedge,amber,prism,spark,blade,ruby
+risk 借招 268 7 30 102 1 tempo bloodedge,amber,prism,spark,blade,ruby
+risk 借招 268 8 42 115 1 tempo bloodedge,amber,prism,spark,echo,ruby
+risk 接招 288 5 42 148 1 tempo plate,bloodedge,amber,echo,spark,prism
+risk 接招 288 6 13 97 1 tempo plate,bloodedge,amber,echo,spark,prism
+risk 接招 288 7 34 107 1 tempo ruby,bloodedge,amber,echo,spark,prism
+risk 接招 288 8 25 85 1 tempo ruby,bloodedge,amber,echo,spark,prism
+risk 借招 288 5 49 129 1 tempo plate,bloodedge,amber,echo,spark,prism
+risk 借招 288 6 36 115 1 tempo plate,bloodedge,amber,echo,spark,prism
+risk 借招 288 7 15 87 1 tempo ruby,bloodedge,amber,echo,spark,prism
+risk 借招 288 8 7 83 1 tempo ruby,bloodedge,amber,echo,spark,prism
+
+priest 无店 接招
+1 首轮 300/15/137/148/748 · 淘汰 95.0%
+2 枯泉 15/15/0/0/0 · 淘汰 0.0%
+3 护送 15/14/0/1/0 · 淘汰 6.7%
+4 枯泉 14/14/0/0/0 · 淘汰 0.0%
+5 护送 14/14/0/0/0 · 淘汰 0.0%
+6 枯泉 14/14/0/0/0 · 淘汰 0.0%
+7 护送 14/13/0/1/0 · 淘汰 7.1%
+8 枯泉 13/12/0/1/0 · 淘汰 7.7%
+9 护送 12/12/0/0/0 · 淘汰 0.0%
+10 枯泉 12/11/0/1/0 · 淘汰 8.3%
+11 护送 11/11/0/0/0 · 淘汰 0.0%
+12 枯泉 11/9/0/2/0 · 淘汰 18.2%
+13 护送 9/6/2/1/0 · 淘汰 33.3%
+14 枯泉 6/1/1/4/0 · 淘汰 83.3%
+15 护送 1/0/0/1/0 · 淘汰 100.0%
+20 枯泉 0/0/0/0/0 · 淘汰 —
+
+priest 无店 借招
+1 首轮 300/15/137/148/748 · 淘汰 95.0%
+2 枯泉 15/15/0/0/0 · 淘汰 0.0%
+3 护送 15/15/0/0/0 · 淘汰 0.0%
+4 枯泉 15/14/0/1/0 · 淘汰 6.7%
+5 护送 14/14/0/0/0 · 淘汰 0.0%
+6 枯泉 14/14/0/0/0 · 淘汰 0.0%
+7 护送 14/14/0/0/0 · 淘汰 0.0%
+8 枯泉 14/10/0/4/0 · 淘汰 28.6%
+9 护送 10/10/0/0/0 · 淘汰 0.0%
+10 枯泉 10/9/0/1/0 · 淘汰 10.0%
+11 护送 9/9/0/0/0 · 淘汰 0.0%
+12 枯泉 9/6/0/3/0 · 淘汰 33.3%
+13 护送 6/2/0/4/0 · 淘汰 66.7%
+14 枯泉 2/0/0/2/0 · 淘汰 100.0%
+20 枯泉 0/0/0/0/0 · 淘汰 —
+
+同档第二轮配对战例
+knight 种子 1 · 进店 · frost → forge（种子对应固定计划）：小怪出手 37 → 33，首领入场生命 110 → 145
+knight 种子 17 · 进店 · frost → forge（种子对应固定计划）：留接招胜，借招于首领房败，首领入场生命 125 → 113

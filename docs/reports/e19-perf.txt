@@ -1,0 +1,42 @@
+硬件 · 11th Gen Intel(R) Core(TM) i7-11700 @ 2.50GHz · 16 线程 · 32 GiB · ANGLE (Intel, Intel(R) UHD Graphics 750 (0x00004C8A) Direct3D11 vs_5_0 ps_5_0, D3D11) · Chrome 159.0.8154.108
+.tmp/e15-baseline/dist/index.html · 第 1 次 · 高画质 · CPU 8× · p50 28.6 ms · p95 57.2 ms · p99 77.5 ms
+.tmp/e15-baseline/dist/index.html · 第 1 次 · 低占用 · CPU 8× · p50 23.4 ms · p95 53.8 ms · p99 86.6 ms
+dist/index.html · 第 1 次 · 高画质 · CPU 8× · p50 26.1 ms · p95 48.5 ms · p99 69.6 ms
+dist/index.html · 第 1 次 · 低占用 · CPU 8× · p50 18.4 ms · p95 41.2 ms · p99 56.2 ms
+dist/index.html · 第 2 次 · 高画质 · CPU 8× · p50 24.2 ms · p95 48.1 ms · p99 74.7 ms
+dist/index.html · 第 2 次 · 低占用 · CPU 8× · p50 18.7 ms · p95 37.4 ms · p99 54.9 ms
+.tmp/e15-baseline/dist/index.html · 第 2 次 · 高画质 · CPU 8× · p50 24.3 ms · p95 50.3 ms · p99 65.9 ms
+.tmp/e15-baseline/dist/index.html · 第 2 次 · 低占用 · CPU 8× · p50 18.1 ms · p95 30.1 ms · p99 64.1 ms
+.tmp/e15-baseline/dist/index.html · 第 3 次 · 高画质 · CPU 8× · p50 24.6 ms · p95 47.4 ms · p99 70 ms
+.tmp/e15-baseline/dist/index.html · 第 3 次 · 低占用 · CPU 8× · p50 18.8 ms · p95 32.8 ms · p99 51.7 ms
+dist/index.html · 第 3 次 · 高画质 · CPU 8× · p50 23.8 ms · p95 42.8 ms · p99 60.6 ms
+dist/index.html · 第 3 次 · 低占用 · CPU 8× · p50 17.2 ms · p95 32.7 ms · p99 54 ms
+p95 三次中位值（高画质 / 低占用） · 50.3 / 32.8 → 48.1 / 37.4 ms
+p95 相对变化 · -4.4% / 14.0%
+换房 29 次 · 第二房采样 8 次
+第二房 geometries · 64 64 64 64 64 64 64 64
+第二房 textures · 4 4 4 4 4 4 4 4
+第二房 programs · 13 13 13 13 13 13 13 13
+持续增长 · 未发现（8 次第二房采样，后段最大值不超过前段）
+无尽种子 185 · 第 20 轮 camp · 79 次房间变化 · 同房位 GPU 资源样本 [{"geometries":63,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":67,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13}]
+硬件 · 11th Gen Intel(R) Core(TM) i7-11700 @ 2.50GHz · 16 线程 · 32 GiB · ANGLE (Intel, Intel(R) UHD Graphics 750 (0x00004C8A) Direct3D11 vs_5_0 ps_5_0, D3D11) · Chrome 159.0.8154.108
+.tmp/e15-baseline/dist/index.html · 第 1 次 · 高画质 · CPU 8× · p50 25.4 ms · p95 51.6 ms · p99 67.2 ms
+.tmp/e15-baseline/dist/index.html · 第 1 次 · 低占用 · CPU 8× · p50 22.3 ms · p95 50.7 ms · p99 67.5 ms
+dist/index.html · 第 1 次 · 高画质 · CPU 8× · p50 25.6 ms · p95 51.3 ms · p99 65.5 ms
+dist/index.html · 第 1 次 · 低占用 · CPU 8× · p50 19.2 ms · p95 36.9 ms · p99 64.8 ms
+dist/index.html · 第 2 次 · 高画质 · CPU 8× · p50 24.2 ms · p95 43.5 ms · p99 61.4 ms
+dist/index.html · 第 2 次 · 低占用 · CPU 8× · p50 18.1 ms · p95 30.2 ms · p99 54.9 ms
+.tmp/e15-baseline/dist/index.html · 第 2 次 · 高画质 · CPU 8× · p50 23.9 ms · p95 45.9 ms · p99 68.2 ms
+.tmp/e15-baseline/dist/index.html · 第 2 次 · 低占用 · CPU 8× · p50 18.2 ms · p95 33.7 ms · p99 66.6 ms
+.tmp/e15-baseline/dist/index.html · 第 3 次 · 高画质 · CPU 8× · p50 26.2 ms · p95 49.8 ms · p99 70.7 ms
+.tmp/e15-baseline/dist/index.html · 第 3 次 · 低占用 · CPU 8× · p50 27.1 ms · p95 53.2 ms · p99 78.9 ms
+dist/index.html · 第 3 次 · 高画质 · CPU 8× · p50 29.5 ms · p95 53.1 ms · p99 87.9 ms
+dist/index.html · 第 3 次 · 低占用 · CPU 8× · p50 26.3 ms · p95 41.6 ms · p99 86.2 ms
+p95 三次中位值（高画质 / 低占用） · 49.8 / 50.7 → 51.3 / 36.9 ms
+p95 相对变化 · 3.0% / -27.2%
+换房 29 次 · 第二房采样 8 次
+第二房 geometries · 64 64 64 64 64 64 64 64
+第二房 textures · 4 4 4 4 4 4 4 4
+第二房 programs · 13 13 13 13 13 13 13 13
+持续增长 · 未发现（8 次第二房采样，后段最大值不超过前段）
+无尽种子 185 · 第 20 轮 camp · 79 次房间变化 · 同房位 GPU 资源样本 [{"geometries":63,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":64,"textures":4,"programs":13},{"geometries":65,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13},{"geometries":67,"textures":4,"programs":13},{"geometries":66,"textures":4,"programs":13}]

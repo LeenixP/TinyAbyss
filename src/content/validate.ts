@@ -60,6 +60,10 @@ export function validate(custom: Partial<typeof catalog> = {}) {
           u.id + ' 首领锥形配置')
         check([0, 1].every(i => gcd(b.slam.every[i], c.every[i]) > 1), u.id + ' 首领招式周期冲突')
       }
+      if (b.parry) {
+        check(typeof b.parry === 'object' && ['slam', 'cone'].includes(b.parry.opening), u.id + ' 首领接招配置')
+        if (b.parry.opening === 'cone') check(!!b.cone, u.id + ' 首领接招开场')
+      }
     } else check(!b, u.id + ' 非首领不能携带首领配置')
   }
   for (const s of c.skills) {
@@ -104,6 +108,7 @@ export function validate(custom: Partial<typeof catalog> = {}) {
   for (const e of c.evolutions) {
     check(c.skills.some(s => s.id === e.skill) && e.requires.length === 2 && e.requires.every(id => c.rewards.some(r => r.id === id)) &&
       e.requires[0] !== e.requires[1] && e.description.trim() && positive(e.power) && e.decay > 0 && e.decay <= 1, e.id + ' 进化条件')
+    if (e.targets !== undefined) check(e.targets === 'chilled', e.id + ' 进化目标')
   }
   // 只统计单局最多能同时获得的增益。
   const sum = (stat: 'crit' | 'haste') => c.rewards.map(r => r.mods[stat] ?? 0).sort((a, b) => b - a)

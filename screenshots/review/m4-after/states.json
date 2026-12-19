@@ -1,0 +1,1531 @@
+{
+ "preset": {
+  "overlaps": [],
+  "phase": "choice",
+  "room": 3,
+  "time": 43.9,
+  "hero": [
+   70,
+   135,
+   24,
+   "",
+   1,
+   "victory"
+  ],
+  "boss": [
+   0,
+   "",
+   1,
+   "death",
+   8
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [],
+  "toast": "toast:",
+  "tactic": "",
+  "panel": {
+   "scroll": 328,
+   "client": 328
+  }
+ },
+ "warn-early": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 45.22,
+  "hero": [
+   154,
+   155,
+   0,
+   "cleave",
+   0.15,
+   "attack"
+  ],
+  "boss": [
+   624,
+   "slam",
+   0.2,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": "parry",
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "crit:-57"
+  ],
+  "toast": "toast:",
+  "tactic": "已锁定 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "warn-late": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 45.68,
+  "hero": [
+   155,
+   155,
+   0,
+   "cleave",
+   0.83,
+   "attack"
+  ],
+  "boss": [
+   591,
+   "slam",
+   0.4,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": "parry",
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "crit:-57",
+   "damage:-33"
+  ],
+  "toast": "toast:",
+  "tactic": "已锁定 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "parry-t00": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 45.8,
+  "hero": [
+   130,
+   155,
+   0,
+   "bastion",
+   0,
+   "block"
+  ],
+  "boss": [
+   572,
+   "slam",
+   0.45,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 24,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-33",
+   "status tag parry:接首招",
+   "damage hurt:-25",
+   "damage:-19"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "parry-t02": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 45.83,
+  "hero": [
+   130,
+   155,
+   0,
+   "bastion",
+   0.06,
+   "block"
+  ],
+  "boss": [
+   572,
+   "slam",
+   0.47,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 24,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-33",
+   "status tag parry:接首招",
+   "damage hurt:-25",
+   "damage:-19"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "parry-t05": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 45.88,
+  "hero": [
+   130,
+   155,
+   0,
+   "bastion",
+   0.16,
+   "block"
+  ],
+  "boss": [
+   572,
+   "slam",
+   0.49,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 24,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-33",
+   "status tag parry:接首招",
+   "damage hurt:-25",
+   "damage:-19"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "parry-t09": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 45.95,
+  "hero": [
+   130,
+   155,
+   0,
+   "bastion",
+   0.29,
+   "block"
+  ],
+  "boss": [
+   572,
+   "slam",
+   0.52,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 24,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-33",
+   "status tag parry:接首招",
+   "damage hurt:-25",
+   "damage:-19"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "parry-t14": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 46.03,
+  "hero": [
+   130,
+   155,
+   0,
+   "bastion",
+   0.45,
+   "block"
+  ],
+  "boss": [
+   572,
+   "slam",
+   0.55,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 24,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-33",
+   "status tag parry:接首招",
+   "damage hurt:-25",
+   "damage:-19"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "parry-t20": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 46.13,
+  "hero": [
+   130,
+   155,
+   24,
+   "bastion",
+   0.64,
+   "block"
+  ],
+  "boss": [
+   572,
+   "slam",
+   0.6,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 24,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-33",
+   "status tag parry:接首招",
+   "damage hurt:-25",
+   "damage:-19"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "bossbasic-t00": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 48.58,
+  "hero": [
+   136,
+   155,
+   0,
+   "cleave",
+   0.96,
+   "attack"
+  ],
+  "boss": [
+   480,
+   "basic",
+   0.46,
+   "attack",
+   2
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 24,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-33",
+   "damage hurt:-4"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "bossbasic-t03": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 48.63,
+  "hero": [
+   136,
+   155,
+   0,
+   "basic",
+   0.03,
+   "attack"
+  ],
+  "boss": [
+   480,
+   "basic",
+   0.51,
+   "attack",
+   2
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 24,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-33",
+   "damage hurt:-4"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "herobasic-t00": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 48.92,
+  "hero": [
+   138,
+   155,
+   0,
+   "basic",
+   0.48,
+   "attack"
+  ],
+  "boss": [
+   461,
+   "basic",
+   0.77,
+   "attack",
+   2
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 24,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-33",
+   "damage hurt:-4",
+   "damage:-19"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "herobasic-t03": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 48.97,
+  "hero": [
+   138,
+   155,
+   0,
+   "basic",
+   0.56,
+   "attack"
+  ],
+  "boss": [
+   461,
+   "basic",
+   0.82,
+   "attack",
+   2
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 24,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-33",
+   "damage hurt:-4",
+   "damage:-19"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "result-parry": {
+  "overlaps": [],
+  "phase": "won",
+  "room": 4,
+  "time": 65.13,
+  "hero": [
+   43,
+   155,
+   0,
+   "",
+   1,
+   "victory"
+  ],
+  "boss": [
+   0,
+   "",
+   1,
+   "death",
+   8
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": true
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 24,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [],
+  "toast": "toast:",
+  "tactic": "",
+  "panel": {
+   "scroll": 419,
+   "client": 419
+  }
+ },
+ "pause": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 45.42,
+  "hero": [
+   154,
+   155,
+   0,
+   "cleave",
+   0.44,
+   "attack"
+  ],
+  "boss": [
+   624,
+   "slam",
+   0.29,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "second",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "crit:-57"
+  ],
+  "toast": "toast:",
+  "tactic": "一阶段不接 · 留给狂暴 接首招 留给狂暴",
+  "panel": null
+ },
+ "slam-t00": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 45.8,
+  "hero": [
+   106,
+   155,
+   0,
+   "bastion",
+   0,
+   "block"
+  ],
+  "boss": [
+   591,
+   "slam",
+   0.45,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "second",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "damage:-33",
+   "damage hurt:-49"
+  ],
+  "toast": "toast:",
+  "tactic": "本招已过 · 下招留给狂暴 接首招 留给狂暴",
+  "panel": null
+ },
+ "slam-t02": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 45.83,
+  "hero": [
+   106,
+   155,
+   0,
+   "bastion",
+   0.06,
+   "block"
+  ],
+  "boss": [
+   591,
+   "slam",
+   0.47,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "second",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "damage:-33",
+   "damage hurt:-49"
+  ],
+  "toast": "toast:",
+  "tactic": "本招已过 · 下招留给狂暴 接首招 留给狂暴",
+  "panel": null
+ },
+ "slam-t06": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 45.9,
+  "hero": [
+   106,
+   155,
+   0,
+   "bastion",
+   0.19,
+   "block"
+  ],
+  "boss": [
+   591,
+   "slam",
+   0.5,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "second",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "damage:-33",
+   "damage hurt:-49"
+  ],
+  "toast": "toast:",
+  "tactic": "本招已过 · 下招留给狂暴 接首招 留给狂暴",
+  "panel": null
+ },
+ "slam-t12": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 46,
+  "hero": [
+   106,
+   155,
+   0,
+   "bastion",
+   0.38,
+   "block"
+  ],
+  "boss": [
+   591,
+   "slam",
+   0.54,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "second",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "damage:-33",
+   "damage hurt:-49"
+  ],
+  "toast": "toast:",
+  "tactic": "本招已过 · 下招留给狂暴 接首招 留给狂暴",
+  "panel": null
+ },
+ "reserve-t00": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 56.43,
+  "hero": [
+   115,
+   155,
+   0,
+   "basic",
+   0.71,
+   "attack"
+  ],
+  "boss": [
+   244,
+   "slam",
+   0.47,
+   "attack",
+   5
+  ],
+  "guard": {
+   "plan": "second",
+   "used": true,
+   "lock": null,
+   "phase2Start": true
+  },
+  "key": {
+   "kind": "reserve",
+   "move": "slam",
+   "phase": 2,
+   "damage": 59,
+   "shield": 0
+  },
+  "floats": [
+   "damage:-19",
+   "status tag reserve:留招截下"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 留给狂暴 接首招 留给狂暴",
+  "panel": null
+ },
+ "reserve-t02": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 56.47,
+  "hero": [
+   115,
+   155,
+   0,
+   "basic",
+   0.77,
+   "attack"
+  ],
+  "boss": [
+   244,
+   "slam",
+   0.49,
+   "attack",
+   5
+  ],
+  "guard": {
+   "plan": "second",
+   "used": true,
+   "lock": null,
+   "phase2Start": true
+  },
+  "key": {
+   "kind": "reserve",
+   "move": "slam",
+   "phase": 2,
+   "damage": 59,
+   "shield": 0
+  },
+  "floats": [
+   "damage:-19",
+   "status tag reserve:留招截下"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 留给狂暴 接首招 留给狂暴",
+  "panel": null
+ },
+ "reserve-t05": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 56.52,
+  "hero": [
+   115,
+   155,
+   0,
+   "basic",
+   0.85,
+   "attack"
+  ],
+  "boss": [
+   244,
+   "slam",
+   0.51,
+   "attack",
+   5
+  ],
+  "guard": {
+   "plan": "second",
+   "used": true,
+   "lock": null,
+   "phase2Start": true
+  },
+  "key": {
+   "kind": "reserve",
+   "move": "slam",
+   "phase": 2,
+   "damage": 59,
+   "shield": 0
+  },
+  "floats": [
+   "damage:-19",
+   "status tag reserve:留招截下"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 留给狂暴 接首招 留给狂暴",
+  "panel": null
+ },
+ "reserve-t09": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 56.58,
+  "hero": [
+   115,
+   155,
+   0,
+   "basic",
+   0.95,
+   "attack"
+  ],
+  "boss": [
+   244,
+   "slam",
+   0.55,
+   "attack",
+   5
+  ],
+  "guard": {
+   "plan": "second",
+   "used": true,
+   "lock": null,
+   "phase2Start": true
+  },
+  "key": {
+   "kind": "reserve",
+   "move": "slam",
+   "phase": 2,
+   "damage": 59,
+   "shield": 0
+  },
+  "floats": [
+   "damage:-19",
+   "status tag reserve:留招截下"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 留给狂暴 接首招 留给狂暴",
+  "panel": null
+ },
+ "reserve-t14": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 56.67,
+  "hero": [
+   115,
+   155,
+   0,
+   "cleave",
+   0.07,
+   "attack"
+  ],
+  "boss": [
+   244,
+   "slam",
+   0.6,
+   "attack",
+   5
+  ],
+  "guard": {
+   "plan": "second",
+   "used": true,
+   "lock": null,
+   "phase2Start": true
+  },
+  "key": {
+   "kind": "reserve",
+   "move": "slam",
+   "phase": 2,
+   "damage": 59,
+   "shield": 0
+  },
+  "floats": [
+   "damage:-19",
+   "status tag reserve:留招截下"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 留给狂暴 接首招 留给狂暴",
+  "panel": null
+ },
+ "result-reserve": {
+  "overlaps": [],
+  "phase": "won",
+  "room": 4,
+  "time": 65.13,
+  "hero": [
+   80,
+   155,
+   0,
+   "",
+   1,
+   "victory"
+  ],
+  "boss": [
+   0,
+   "",
+   1,
+   "death",
+   8
+  ],
+  "guard": {
+   "plan": "second",
+   "used": true,
+   "lock": null,
+   "phase2Start": true
+  },
+  "key": {
+   "kind": "reserve",
+   "move": "slam",
+   "phase": 2,
+   "damage": 59,
+   "shield": 0
+  },
+  "floats": [],
+  "toast": "toast:",
+  "tactic": "",
+  "panel": {
+   "scroll": 419,
+   "client": 419
+  }
+ },
+ "evo-choice": {
+  "overlaps": [],
+  "phase": "choice",
+  "room": 2,
+  "time": 24.6,
+  "hero": [
+   40,
+   135,
+   0,
+   "",
+   1,
+   "victory"
+  ],
+  "boss": [
+   0,
+   "",
+   1,
+   "death",
+   5
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [],
+  "toast": "toast:",
+  "tactic": "",
+  "panel": {
+   "scroll": 342,
+   "client": 342
+  }
+ },
+ "evo-picked": {
+  "overlaps": [],
+  "phase": "shop",
+  "room": 2,
+  "time": 24.6,
+  "hero": [
+   40,
+   135,
+   0,
+   "",
+   1,
+   "victory"
+  ],
+  "boss": [
+   0,
+   "",
+   1,
+   "death",
+   5
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [],
+  "toast": "toast visible:技能进化 · 天罚雷暴",
+  "tactic": "",
+  "panel": {
+   "scroll": 323,
+   "client": 323
+  }
+ },
+ "dense-182": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 3,
+  "time": 27.63,
+  "hero": [
+   115,
+   135,
+   24,
+   "basic",
+   0.95,
+   "attack"
+  ],
+  "boss": [
+   83,
+   "",
+   0,
+   "idle",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "damage:-22"
+  ],
+  "toast": "toast visible:技能进化 · 天罚雷暴",
+  "tactic": "",
+  "panel": null
+ },
+ "dense-262": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 3,
+  "time": 28.97,
+  "hero": [
+   120,
+   135,
+   11,
+   "cleave",
+   0.51,
+   "attack"
+  ],
+  "boss": [
+   49,
+   "basic",
+   0.42,
+   "attack",
+   2
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "damage:-21",
+   "status:格挡",
+   "damage:-34",
+   "damage:-34",
+   "damage:-35",
+   "damage:-36"
+  ],
+  "toast": "toast visible:技能进化 · 天罚雷暴",
+  "tactic": "",
+  "panel": null
+ },
+ "evolved-bolt-t00": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 3,
+  "time": 32.12,
+  "hero": [
+   72,
+   135,
+   0,
+   "arc",
+   0.46,
+   "cast"
+  ],
+  "boss": [
+   0,
+   "",
+   0.03,
+   "death",
+   3
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "damage hurt:-10",
+   "damage:-15",
+   "crit:-56",
+   "damage:-28",
+   "damage:-27",
+   "damage:-22"
+  ],
+  "toast": "toast:技能进化 · 天罚雷暴",
+  "tactic": "",
+  "panel": null
+ },
+ "evolved-bolt-t03": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 3,
+  "time": 32.17,
+  "hero": [
+   72,
+   135,
+   0,
+   "arc",
+   0.55,
+   "cast"
+  ],
+  "boss": [
+   0,
+   "",
+   0.11,
+   "death",
+   3
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "damage hurt:-10",
+   "damage:-15",
+   "crit:-56",
+   "damage:-28",
+   "damage:-27",
+   "damage:-22"
+  ],
+  "toast": "toast:技能进化 · 天罚雷暴",
+  "tactic": "",
+  "panel": null
+ },
+ "evo-shop": {
+  "overlaps": [],
+  "phase": "shop",
+  "room": 2,
+  "time": 28.83,
+  "hero": [
+   89,
+   155,
+   0,
+   "",
+   1,
+   "victory"
+  ],
+  "boss": [
+   0,
+   "",
+   1,
+   "death",
+   7
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [],
+  "toast": "toast:",
+  "tactic": "",
+  "panel": {
+   "scroll": 384,
+   "client": 384
+  }
+ },
+ "open": {
+  "overlaps": [],
+  "phase": "ready",
+  "room": 1,
+  "time": 0,
+  "hero": [
+   135,
+   135,
+   0,
+   "",
+   0,
+   "idle"
+  ],
+  "boss": [
+   131,
+   "",
+   0,
+   "idle",
+   0
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [],
+  "toast": "toast:",
+  "tactic": "",
+  "panel": null
+ },
+ "priest-warn": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 47.15,
+  "hero": [
+   128,
+   128,
+   0,
+   "frostburst",
+   0.56,
+   "cast"
+  ],
+  "boss": [
+   548,
+   "slam",
+   0.3,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": "parry",
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "damage:-25",
+   "damage:-25",
+   "crit:-53",
+   "damage:-30"
+  ],
+  "toast": "toast:",
+  "tactic": "已锁定 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "priest-parry-t00": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 47.5,
+  "hero": [
+   102,
+   128,
+   0,
+   "aegis",
+   0.13,
+   "block"
+  ],
+  "boss": [
+   529,
+   "slam",
+   0.45,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 25,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-30",
+   "status tag parry:接首招",
+   "damage hurt:-26",
+   "damage:-19"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "priest-parry-t05": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 47.58,
+  "hero": [
+   102,
+   128,
+   0,
+   "aegis",
+   0.3,
+   "block"
+  ],
+  "boss": [
+   529,
+   "slam",
+   0.49,
+   "attack",
+   1
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 25,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "damage:-30",
+   "status tag parry:接首招",
+   "damage hurt:-26",
+   "damage:-19"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "priest-enraged": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 53.28,
+  "hero": [
+   92,
+   128,
+   0,
+   "basic",
+   0.83,
+   "attack"
+  ],
+  "boss": [
+   287,
+   "",
+   0,
+   "idle",
+   3
+  ],
+  "guard": {
+   "plan": "first",
+   "used": true,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": {
+   "kind": "parry",
+   "move": "slam",
+   "phase": 1,
+   "saved": 25,
+   "counter": 19,
+   "killed": false
+  },
+  "floats": [
+   "status tag enrage:熔心暴怒",
+   "damage:-19"
+  ],
+  "toast": "toast:",
+  "tactic": "已用 · 接首招 接首招 留给狂暴",
+  "panel": null
+ },
+ "pack": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 41.77,
+  "hero": [
+   129,
+   135,
+   0,
+   "mend",
+   0.83,
+   "cast"
+  ],
+  "boss": [
+   681,
+   "",
+   0,
+   "walk",
+   0
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "heal:+28"
+  ],
+  "toast": "toast visible:技能进化 · 天罚雷暴",
+  "tactic": "安排：接首招 接首招 留给狂暴",
+  "panel": {
+   "scroll": 938,
+   "client": 508
+  }
+ },
+ "pack-bottom": {
+  "overlaps": [],
+  "phase": "battle",
+  "room": 4,
+  "time": 41.77,
+  "hero": [
+   129,
+   135,
+   0,
+   "mend",
+   0.83,
+   "cast"
+  ],
+  "boss": [
+   681,
+   "",
+   0,
+   "walk",
+   0
+  ],
+  "guard": {
+   "plan": "first",
+   "used": false,
+   "lock": null,
+   "phase2Start": false
+  },
+  "key": null,
+  "floats": [
+   "heal:+28"
+  ],
+  "toast": "toast visible:技能进化 · 天罚雷暴",
+  "tactic": "安排：接首招 接首招 留给狂暴",
+  "panel": {
+   "scroll": 938,
+   "client": 508
+  }
+ }
+}
