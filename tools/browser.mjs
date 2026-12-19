@@ -6,10 +6,15 @@ import assert from 'node:assert/strict'
 const visual=process.argv.includes('--visual')
 const screenshots=process.env.TINY_ABYSS_SCREENSHOTS||'.tmp/visual'
 const url=pathToFileURL('dist/index.html').href
+// Linux 无显卡的 CI 显式选用 Mesa lavapipe。保留 Chrome 默认的文件访问和 Web 安全限制。
+const mesa=process.platform==='linux' && process.env.TINY_ABYSS_MESA==='1'
 const browser=await chromium.launch({channel:'chrome',headless:true,
+  executablePath:process.env.TINY_ABYSS_CHROME,
+  args:mesa?['--enable-gpu','--use-angle=vulkan','--enable-features=Vulkan','--disable-vulkan-surface','--ignore-gpu-blocklist']:[],
   ignoreDefaultArgs:['--enable-unsafe-swiftshader','--allow-file-access-from-files','--disable-web-security']})
 const page=await browser.newPage({offline:true,acceptDownloads:true,viewport:{width:480,height:540}})
-page.setDefaultTimeout(8000)
+// 软件渲染在逐帧推进后可能仍有积压的绘制命令，只放宽驱动等待，保留真实时钟断言。
+page.setDefaultTimeout(mesa?60000:8000)
 const errors=[]
 page.on('pageerror',err=>errors.push(err.message))
 page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})

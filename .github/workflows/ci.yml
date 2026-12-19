@@ -1,0 +1,81 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 运行完整视觉回归与本地打包预演
+        type: boolean
+        default: false
+  workflow_call:
+    outputs:
+      prerelease:
+        value: ${{ jobs.check.outputs.prerelease }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify SHA-256 checkout
+        run: |
+          test "$(git rev-parse --show-object-format)" = sha256
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Check release metadata
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_EVENT_NAME" == push ]]; then
+            node --import tsx tools/release.ts metadata "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            node --import tsx tools/release.ts metadata
+          fi
+      - name: Prepare Chrome and Mesa WebGL 2
+        run: |
+          google-chrome --version
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk mesa-vulkan-drivers
+          drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          test -f "${drivers[0]}"
+          echo "VK_DRIVER_FILES=${drivers[0]}" >> "$GITHUB_ENV"
+          echo "TINY_ABYSS_MESA=1" >> "$GITHUB_ENV"
+          echo "LIBGL_ALWAYS_SOFTWARE=1" >> "$GITHUB_ENV"
+      - name: Verify and package
+        env:
+          FULL: ${{ inputs.full || github.ref_type == 'tag' }}
+        run: |
+          if [[ "$FULL" == true ]]; then
+            npm run release:check
+          else
+            npm run verify
+            npm run package
+          fi
+          git diff --exit-code HEAD
+      - name: Hand off verified release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.sha }}
+          path: .tmp/releases/${{ github.ref_name }}/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+          overwrite: true

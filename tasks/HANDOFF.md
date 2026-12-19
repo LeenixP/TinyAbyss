@@ -8,6 +8,10 @@
 
 工程版本以 package.json 为准，规则和存档字段独立。候选包在 .tmp/releases 下。标签与日志校验、缺失和损坏附件测试通过，打包复核通过，原 HTML 哈希未变。
 
+## 自动化验证
+
+CI 常规验证和标签发布共用只读检查。actionlint 1.7.12 通过，远程 Actions 尚未运行。Linux Chrome 159 无显卡使用 Mesa Vulkan，原 8 秒等待在无尽逐帧回放后超时。仅此环境主页面改为 60 秒，保留实时门槛，完整断网复跑通过。远端 main 的 hash-algorithm 接口和本地对象均为 sha256，首次推送后要实测托管检出和缓存。
+
 ## 候选版复验记录
 
 2026-12-19 · **工程候选版通过，等待真人验收。** 详见 [最终发布评审](../docs/reports/FINAL_RELEASE_REVIEW.md)、[平衡记录](../docs/reports/BALANCE.md)、[性能记录](../docs/reports/PERF.md)。E01–E19 已完成，原 [E19 评审](../docs/archive/QUALITY_REVIEW.md) 仅作历史基线。
