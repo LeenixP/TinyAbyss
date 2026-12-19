@@ -1,14 +1,10 @@
 # Tiny Abyss 开发入口
 
-全程中文对话。维护离线桌面微缩 3D Roguelike。先看 [当前任务](tasks/CURRENT.md) 和 [交接](tasks/HANDOFF.md)，按任务 ID 只读相关入口。不要扫描 node_modules、dist 或二进制素材。
+全程中文对话。每次在 Codex 中接手时先读 [当前任务](tasks/CURRENT.md) 与 [交接](tasks/HANDOFF.md)，核对分支、HEAD 和工作区，按任务 ID 定向读取。模型切换沿用同一队列。不要扫描依赖、构建目录或二进制素材。
 
-| 范围 | 文件 | 规则 |
-|---|---|---|
-| 稳定架构区 | src/contracts/、src/engine/、tools/build.mjs | 未经授权禁止破坏性重构。允许兼容修复，附复现与回归。新模型优先组合既有部件。 |
-| 受控开发区 | src/game/、src/ui/、src/main.ts、src/session.ts、tools/ 其余文件 | 遵守固定步进、存档校验、HUD 组件与命名契约。核心改动先写测试。 |
-| 自由扩展区 | src/content/、tests/、examples/、docs/、tasks/ | 按模板提交小批内容，保留 ID 和存档兼容性。基准图随已核验的视觉变化更新。 |
-
-- TypeScript、Three.js、esbuild。发布仍须 Chrome 双击单文件。禁止运行时 fetch、外部字体、CDN、外置模块、服务端和安全开关。第三方资源记录来源及许可。
-- 逻辑不读 DOM、系统时间或 Math.random。伤害只在模拟结算。渲染消费事件，不能反写数值。配置见 [内容指南](docs/CONTENT_GUIDE.md)，画面见 [美术指南](docs/ART_GUIDE.md)，接口见 [API](docs/API.md)。
-- 从干净源码先 `npm ci`。通常运行 `npm run check`、`npm run validate`、`npm test`、`npm run build`、`npm run test:offline`。涉及画面再跑 `npm run test:visual` 并看实拍。工坊用 `npm run studio`。详见 [TESTING](docs/TESTING.md)。
-- 每完成一个可验收阶段，更新 CURRENT 与 HANDOFF，检查差异后建立本地 Git 检查点。勿提交构建目录、私人存档或其他人的改动。只报告实际跑过的结果。
+- [架构](docs/architecture/ARCHITECTURE.md)和[接口](docs/architecture/API.md)约束 `src/contracts/`、`src/engine/` 与 `tools/build.mjs`。未经授权禁止破坏性重构。兼容修复需附复现和回归。新模型优先组合已有部件。
+- `src/game/`、`src/ui/`、主入口、会话和工具遵守固定步进、存档校验、HUD 组件与命名契约。核心变动先写测试。模拟不读 DOM、系统时间或 Math.random，独占伤害结算。渲染只消费事件。
+- 扩展按[内容](docs/development/CONTENT_GUIDE.md)和[美术](docs/development/ART_GUIDE.md)指南小批实施。保留 ID、规则分派与旧档。基准在 `tests/fixtures/`，确认变化后才更新。[普通截图和实验](docs/development/STORAGE.md)写入 `.tmp/`。
+- 必须保留 Chrome 双击单文件运行。禁止运行时 fetch、外部字体、CDN、外置模块、服务器依赖及安全开关。第三方素材记录来源与许可。
+- Node.js 24 下从干净源码 `npm ci`。依次执行 `npm run check`、`npm run validate`、`npm test`、`npm run examples`、`npm run build`、`npm run test:offline`。画面变动另跑 `npm run test:visual` 并看实拍。工坊用 `npm run studio`。详见[测试指南](docs/development/TESTING.md)。
+- 每阶段更新 CURRENT 与 HANDOFF，记录真实结果、风险和下一步。检查暂存差异与 `git diff --cached --check`，用简洁英文 `type(scope): verb …` 建立单一职责本地检查点并复核身份。不得混入私人存档、临时产物或他人改动。推送、打发布标签和发布需另行授权。

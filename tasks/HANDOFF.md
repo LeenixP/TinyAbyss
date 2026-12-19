@@ -1,25 +1,33 @@
-# Tiny Abyss 候选版交接
+# Tiny Abyss 交接
 
-2026-12-19 · **工程候选版通过，等待真人验收。** 详见 [最终发布评审](../FINAL_RELEASE_REVIEW.md)、[平衡记录](../docs/BALANCE.md)、[性能记录](../docs/PERF.md)。E01–E19 已完成，原 [E19 评审](../QUALITY_REVIEW.md) 仅作历史基线。
+## 仓库治理 · 2026-12-19
+
+从含 P01 的 `9c8e1eb` 建立 `codex/repository-release`，保留原分支。功能冻结，下一步见 [CURRENT](CURRENT.md)。[存储说明](../docs/development/STORAGE.md)记录原图查找与回退。旧截图已停止跟踪，本地原件保留，切回旧分支前先移开忽略目录。新测试继续写 `.tmp/visual`。下方是历史验证记录。
+
+## 候选版复验记录
+
+2026-12-19 · **工程候选版通过，等待真人验收。** 详见 [最终发布评审](../docs/reports/FINAL_RELEASE_REVIEW.md)、[平衡记录](../docs/reports/BALANCE.md)、[性能记录](../docs/reports/PERF.md)。E01–E19 已完成，原 [E19 评审](../docs/archive/QUALITY_REVIEW.md) 仅作历史基线。
 
 ## 本地检查点
 
 - `ab098d4` 为 E19 对照。原实现 `2751459`，借锤实拍 `b7e2b60`。
 - `338147d` 修复坏档确认、双窗冻结、预览与存档阶段校验，视觉实拍默认改写至独立目录。
 - `72b8192` 引入规则 6 的留招支援冷却并校正致死步统计。新规则不改变默认接首招，旧档与重试保留规则版本。沿用规则 5 的执灯者、4 的地脉借招、3 的平衡和营地及更旧的固定路线。
-- `1a5a764` 含最终源码、测试、性能工具和实拍。其后为文档和交接。未推送、未打标签。旧 22 张截图差异属于接手前工作区，请继续保留。
+- `1a5a764` 含最终源码、测试、性能工具和实拍。其后为文档和交接。未推送、未打标签。旧 22 张截图差异已单独保护。
 
 ## 复验入口
 
-1. 从锁文件安装并执行 [测试规范](../docs/TESTING.md)。Chrome 单文件 `dist/index.html` 长度 744,618 字节，SHA-256 为 `5502bcb4e669f4f666a6232e43b949a44d4be64769311942f65b914090e42688`。版本 6 标准 300 种子摘要 `7575ae2ee43f9153`。
+1. 从锁文件安装并执行 [测试规范](../docs/development/TESTING.md)。Chrome 单文件 `dist/index.html` 长度 744,618 字节，SHA-256 为 `5502bcb4e669f4f666a6232e43b949a44d4be64769311942f65b914090e42688`。版本 6 标准 300 种子摘要 `7575ae2ee43f9153`。
 2. `node --import tsx tools/release-pairs.ts` 比较同局接招，`node --import tsx tools/endless-balance.ts 300 hard --planned --risk` 检查无店幸存组。保留困难祭司对敌攻取整敏感的记录。技能命中在 `src/game/combat.ts`，存档版本在 `run.ts` 与 `save.ts`，会话保护在 `src/session.ts`。
 3. `node tools/release-probe.mjs` 验证群雷、模拟隐藏、离线合成电平。`node tools/realtime-soak.mjs` 走真实 3× 时钟。设置 `TINY_ABYSS_ENDLESS_CAPTURE=.tmp/soak` 后跑 `npm run perf`，检查第八轮六件背包和第二十轮营地。
 4. 正式放行仍需五位初玩者双局、真人试听、真实低端设备长局与最小化恢复验证。未测项目和 v1.1 待办在最终评审末尾。
 
 ## 2026-12-19 观战专项 · 仅设计探索
 
-本次 `main` 的 `8f12a81` 与历史 `a31b7d0` 文件树相同。见[体验诊断、两项对照和待选任务](../PLAY_EXPLORATION.md)。本机 `.tmp/experience-20261219/` 有原版实录索引 `evidence.html`、首房 `archer.html` 和灯台 `lantern.html`，均未入库。正式游戏未改。先确认方向，再按 P01–P03 做一房对照。射手会增加治疗次数，侧台追灯对祭司的死亡风险偏高，不能直接移植样片。
+本次 `main` 的 `8f12a81` 与历史 `a31b7d0` 文件树相同。见[体验诊断、两项对照和待选任务](../docs/design/PLAY_EXPLORATION.md)。本机 `.tmp/experience-20261219/` 有原版实录索引 `evidence.html`、首房 `archer.html` 和灯台 `lantern.html`，均未入库。正式游戏未改。先确认方向，再按 P01–P03 做一房对照。射手会增加治疗次数，侧台追灯对祭司的死亡风险偏高，不能直接移植样片。
 
 ## v1.1 P01 · 规则 6 基线
 
 分支从 9990710 建立，保留原 22 图。npm ci、类型检查和 P01 定向测试通过。运行 `node --import tsx tools/observe.ts` 写 .tmp/v11/r6-{1,101}.json，含动作、暴击随机流改变步、有效治疗帧、受伤、吸收、活目标切换和击杀后转向。两批各 600 普通房全部静止，同型开场 599 / 597，危险招 968 / 1006，均无落空。42、49、55、185 双职业已锁入 tests/observation.test.ts。复核旧 4 视频与两样片可在离线 Chrome 解码、打开，复算固定射手追击骑士治疗 44.03 → 66.97。下一步 P02 只消费观战事件，P03 独立试用入口。v1.0 原包另存 .tmp/v11/v1.html。
+
+治理首阶段已校验两套归档和 22 个本地差异；类型检查、64 项测试、140 处本地引用通过。用 node tools/check-docs.mjs 复核文档。
