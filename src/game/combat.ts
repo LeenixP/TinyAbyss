@@ -142,6 +142,14 @@ function hit(run: Run, out: GameEvent[], source: Actor, target: Actor, power: nu
   }
 }
 
+/** 单房实验的弩矢与近战共用防御、吸收、反伤、掉落及真实损失结算。 */
+export function resolveQuarrel(run: Run, out: GameEvent[], shooter: Actor, landed: boolean) {
+  const target = run.actors[0]
+  if (!target.hp) return
+  if (!landed) return miss(out, shooter.id, target.id, 'quarrel')
+  hit(run, out, shooter, target, 1, false, {move:'quarrel', retaliate:shooter.hp > 0})
+}
+
 function chain(run: Run, out: GameEvent[], source: Actor, first: Actor, power: number, jumps: number, effect: FxId, decay = 0.8) {
   const seen = new Set<Actor>()
   const extra = mod(run, 'chain')

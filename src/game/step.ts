@@ -121,7 +121,15 @@ function act(run: Run, a: Actor, target: Actor, out: GameEvent[], dt: number) {
   }
 }
 
-function tick(run: Run, a: Actor, out: GameEvent[]) {
+/** 显式注入的单房试验。正常 step、读取的存档和其他房位均不会创建它。 */
+export interface Encounter {
+  decide(actor: Actor, nearest: Actor, dt: number): Actor | null
+  pinned(actor: Actor): boolean
+  strike(actor: Actor, out: GameEvent[]): boolean
+  flight(out: GameEvent[]): void
+}
+
+function tick(run: Run, a: Actor, out: GameEvent[], encounter?: Encounter) {
   if (a.hp === 0) {
     a.progress = Math.min(1, a.progress + DT / a.duration)
     return
@@ -140,7 +148,7 @@ function tick(run: Run, a: Actor, out: GameEvent[]) {
   if (a.action || a.motion === 'hit') {
     const before = a.progress
     a.progress = Math.min(1, a.progress + dt / a.duration)
-    if (a.action && before < IMPACT && a.progress >= IMPACT) impact(run, out, a)
+    if (a.action && before < IMPACT && a.progress >= IMPACT && !encounter?.strike(a, out)) impact(run, out, a)
     if (a.progress < 1 || !a.hp) return
     if (a.action === 'basic' || a.action === 'slam' || a.action === 'cone') {
       a.cooldown = spec.recovery * (boss && run.bossPhase === 2 ? boss.slam.recovery : 1)
@@ -154,7 +162,10 @@ function tick(run: Run, a: Actor, out: GameEvent[]) {
     .sort((b, c) => distance(a, b) - distance(a, c))[0]
   // 已排队的手动技能保留近敌规则，追灯只引导其余自动行动。
   const target = lamp?.hp && run.queued < 0 ? lamp : nearest
-  if (target?.hp) act(run, a, target, out, dt)
+  if (!target?.hp) return
+  const next = encounter && (a.id || run.queued < 0) && !lamp?.hp && !run.guard?.lock
+    ? encounter.decide(a, target, dt) : target
+  if (next?.hp) act(run, a, next, out, dt)
 }
 
 /** 命中已结算，卡在第六秒杀灯也算及时。 */
@@ -177,10 +188,11 @@ export function tickLantern(run: Run, elapsed: number, out: GameEvent[] = []) {
 }
 
 /** 让近战怪沿圆周散开。只旋转相对位置，不让分离推力把已经就位的怪推出攻击范围。 */
-function separate(actors: Actor[]) {
+function separate(actors: Actor[], encounter?: Encounter) {
   const clamp = (v: number) => Math.max(-3.8, Math.min(3.8, v))
   const hero=actors[0]
   function orbit(actor:Actor,angle:number) {
+    if (encounter?.pinned(actor)) return
     const x=actor.x-hero.x,z=actor.z-hero.z
     actor.x=clamp(hero.x+x*Math.cos(angle)-z*Math.sin(angle))
     actor.z=clamp(hero.z+x*Math.sin(angle)+z*Math.cos(angle))
@@ -204,14 +216,20 @@ function separate(actors: Actor[]) {
 
 /** 一次只推进 1 个固定帧。局外阶段保持静止，不产生事件。 */
 export function step(run: Run): GameEvent[] {
+  return advanceBattle(run)
+}
+
+export function advanceBattle(run: Run, trial?: Encounter): GameEvent[] {
+  const encounter = trial && run.ruleset === 6 && !run.room && !run.cycle && !run.endless ? trial : undefined
   const out: GameEvent[] = []
   if (run.phase !== 'battle') return out
   run.time += DT
   run.roomTime += DT
   run.cooldowns = run.cooldowns.map(c => Math.max(0, c - DT))
-  for (const a of run.actors) tick(run, a, out)
+  for (const a of run.actors) tick(run, a, out, encounter)
+  if (encounter && run.clearedAt === null) encounter.flight(out)
   if (run.clearedAt === null) tickLantern(run, run.roomTime, out)
-  separate(run.actors)
+  separate(run.actors, encounter)
   const hero = run.actors[0]
   if (run.clearedAt === null && (!hero.hp || run.actors.slice(1).every(a => !a.hp))) {
     run.queued = -1
