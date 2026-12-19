@@ -2,7 +2,14 @@
 
 ## 仓库治理 · 2026-12-19
 
-从含 P01 的 `9c8e1eb` 建立 `codex/repository-release`，保留原分支。功能冻结，下一步见 [CURRENT](CURRENT.md)。[存储说明](../docs/development/STORAGE.md)记录原图查找与回退。旧截图已停止跟踪，本地原件保留，切回旧分支前先移开忽略目录。新测试继续写 `.tmp/visual`。下方是历史验证记录。
+从含 P01 的 `9c8e1eb` 建立 `codex/repository-release`，保留原分支。功能冻结，下一步见 [CURRENT](CURRENT.md)。[存储说明](../docs/development/STORAGE.md)记录原图查找与回退。旧截图已停止跟踪，本地原件保留，切回旧分支前先移开忽略目录。新测试继续写 `.tmp/visual`。原图两套均已核对 SHA-256，22 张差异未写入提交。
+
+### 本轮验收
+
+- 在独立浅克隆 `7168b7e` 执行 `npm ci`、`npm run release:check`。类型、内容、示例、67 项单测、构建、Windows Chrome 159 断网与视觉验证通过，104 张实拍只写临时目录，工作树干净。重新解压源码 ZIP 在 Linux 打包，附件清单逐字节一致。
+- `TinyAbyss.html`、版本化 HTML 和解压后的 `index.html` 均已在 Chrome 断网进入战斗，长度与哈希同下方候选基线。ZIP 的 SHA-256 为 `87bc86c0af510ba91635eec54c5713bf6d5dd4a1a28d5d99e4a5dfc278d7c704`。复验见[发版流程](../docs/development/RELEASE.md)。
+- 以模拟命令核对候选版与正式版的发布参数，拦截标签漂移与错误的候选标记。没有调用真实发布接口。33 个历史图片路径已按目标提交检查。实机短片 `.tmp/videos/TinyAbyss-demo.mp4` 用种子 32 的天罚雷暴和 14 的接首招，每两模拟步采样一帧，20 fps 慢放，仅本地保留。
+- 旧平衡数据、性能和长局记录来自历史候选评审。本轮未重跑这些实验，真人与低端机放行条件仍未满足。
 
 ## 发行工具
 
@@ -20,7 +27,7 @@ CI 常规验证和标签发布共用只读检查。actionlint 1.7.12 通过，�
 
 THIRD_PARTY.md 的分隔标记前保留完整运行时声明，新增运行时许可也放在此处。后段说明工具、美术来源与授权范围，随 ZIP 提供。打包时校验上游许可与 HTML。项目自身许可未指定。
 
-## 候选版复验记录
+## 历史候选版复验记录
 
 2026-12-19 · **工程候选版通过，等待真人验收。** 详见 [最终发布评审](../docs/reports/FINAL_RELEASE_REVIEW.md)、[平衡记录](../docs/reports/BALANCE.md)、[性能记录](../docs/reports/PERF.md)。E01–E19 已完成，原 [E19 评审](../docs/archive/QUALITY_REVIEW.md) 仅作历史基线。
 
@@ -44,6 +51,4 @@ THIRD_PARTY.md 的分隔标记前保留完整运行时声明，新增运行时�
 
 ## v1.1 P01 · 规则 6 基线
 
-分支从 9990710 建立，保留原 22 图。npm ci、类型检查和 P01 定向测试通过。运行 `node --import tsx tools/observe.ts` 写 .tmp/v11/r6-{1,101}.json，含动作、暴击随机流改变步、有效治疗帧、受伤、吸收、活目标切换和击杀后转向。两批各 600 普通房全部静止，同型开场 599 / 597，危险招 968 / 1006，均无落空。42、49、55、185 双职业已锁入 tests/observation.test.ts。复核旧 4 视频与两样片可在离线 Chrome 解码、打开，复算固定射手追击骑士治疗 44.03 → 66.97。下一步 P02 只消费观战事件，P03 独立试用入口。v1.0 原包另存 .tmp/v11/v1.html。
-
-治理首阶段已校验两套归档和 22 个本地差异；类型检查、64 项测试、140 处本地引用通过。用 node tools/check-docs.mjs 复核文档。
+分支从 9990710 建立，保留原 22 图。npm ci、类型检查和 P01 定向测试通过。运行 `node --import tsx tools/observe.ts` 写 .tmp/v11/r6-{1,101}.json，含动作、暴击随机流改变步、有效治疗帧、受伤、吸收、活目标切换和击杀后转向。两批各 600 普通房全部静止，同型开场 599 / 597，危险招 968 / 1006，均无落空。42、49、55、185 双职业已锁入 tests/observation.test.ts。复核旧 4 视频与两样片可在离线 Chrome 解码、打开，复算固定射手追击骑士治疗 44.03 → 66.97。恢复后 P02 只消费观战事件，P03 独立试用入口。v1.0 原包另存 .tmp/v11/v1.html。
