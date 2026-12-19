@@ -15,3 +15,7 @@
 2. `node --import tsx tools/release-pairs.ts` 比较同局接招，`node --import tsx tools/endless-balance.ts 300 hard --planned --risk` 检查无店幸存组。保留困难祭司对敌攻取整敏感的记录。技能命中在 `src/game/combat.ts`，存档版本在 `run.ts` 与 `save.ts`，会话保护在 `src/session.ts`。
 3. `node tools/release-probe.mjs` 验证群雷、模拟隐藏、离线合成电平。`node tools/realtime-soak.mjs` 走真实 3× 时钟。设置 `TINY_ABYSS_ENDLESS_CAPTURE=.tmp/soak` 后跑 `npm run perf`，检查第八轮六件背包和第二十轮营地。
 4. 正式放行仍需五位初玩者双局、真人试听、真实低端设备长局与最小化恢复验证。未测项目和 v1.1 待办在最终评审末尾。
+
+## 2026-12-19 观战专项 · 仅设计探索
+
+本次 `main` 的 `8f12a81` 与历史 `a31b7d0` 文件树相同。见[体验诊断、两项对照和待选任务](../PLAY_EXPLORATION.md)。本机 `.tmp/experience-20261219/` 有原版实录索引 `evidence.html`、首房 `archer.html` 和灯台 `lantern.html`，均未入库。正式游戏未改。先确认方向，再按 P01–P03 做一房对照。射手会增加治疗次数，侧台追灯对祭司的死亡风险偏高，不能直接移植样片。
