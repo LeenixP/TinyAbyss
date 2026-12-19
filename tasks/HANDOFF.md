@@ -12,6 +12,10 @@
 
 CI 常规验证和标签发布共用只读检查。actionlint 1.7.12 通过，远程 Actions 尚未运行。Linux Chrome 159 无显卡使用 Mesa Vulkan，原 8 秒等待在无尽逐帧回放后超时。仅此环境主页面改为 60 秒，保留实时门槛，完整断网复跑通过。远端 main 的 hash-algorithm 接口和本地对象均为 sha256，首次推送后要实测托管检出和缓存。
 
+## 主页与实拍
+
+候选版未发布，README 的发行列表需要仓库访问权限。首个正式版发布后按发行指南更新稳定下载入口。使用本地 cmark-gfm 和 Chrome 预验深浅色 320/390/768/1280 宽度，检查图片、画廊、锚点和两处折叠；线上 GitHub 渲染未测。Linux Chrome 视觉回归另通过，输出 104 图。
+
 ## 候选版复验记录
 
 2026-12-19 · **工程候选版通过，等待真人验收。** 详见 [最终发布评审](../docs/reports/FINAL_RELEASE_REVIEW.md)、[平衡记录](../docs/reports/BALANCE.md)、[性能记录](../docs/reports/PERF.md)。E01–E19 已完成，原 [E19 评审](../docs/archive/QUALITY_REVIEW.md) 仅作历史基线。

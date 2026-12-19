@@ -6,6 +6,18 @@
 - 主页精选图放在 `docs/images`。保留真实比例、明确区分宣传画与实拍，优先 WebP 和 SVG，目标合计不超过 2 MiB。历史证据用提交链接，阶段结果只保留能解释决策的文本和可复现数据。
 - `git ls-tree -rl HEAD` 查看版本大小，`git count-objects -vH` 看本地对象占用。提交前检查 `git status --short` 和 `git diff --cached --stat`。未配置 export-ignore，`git archive` 可用于完整源码复建。
 
+## 主页图源
+
+横幅为本项目制作的宣传插画，星门徽记和平台图标为本地 SVG。五张实拍来自整理前的截图目录，按原尺寸转为 WebP。更新实拍时先按场景核验对应的模拟状态与 HUD。
+
+| 主页文件 | 归档内相对截图目录的来源 |
+| --- | --- |
+| thunderstorm.webp | final/after-arc-25.png |
+| priest.webp | 13-priest.png |
+| lantern.webp | e18-480-lantern-battle.png |
+| forge-king.webp | evolution/e07-480-warning.png |
+| frost-guardian.webp | evolution/e08-480-frost-rebound.png |
+
 ## 原图与回退
 
 2026-12-19 整理前的 `9c8e1eb` 与 [main 的原图树](https://github.com/LeenixP/TinyAbyss/tree/9990710dfc5b4b458c41d03af822a8d617bf4f809892a1809fc11474f4bfc0be/screenshots)一致。私有链接需仓库读取权限。截图根目录 65 项，evolution 43 项，final 19 项，review 131 项（含前后对比的两份 JSON，另保留在 `docs/reports/m4-*.json`）。共 256 张 PNG，10 个重复副本。未将 22 张本地修改写入提交。

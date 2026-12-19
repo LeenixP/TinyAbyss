@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Tiny Abyss 星门">
+  <defs>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff1b8"/><stop offset="1" stop-color="#d18b39"/>
+    </linearGradient>
+    <radialGradient id="gate">
+      <stop stop-color="#177e85"/><stop offset="1" stop-color="#091d2c"/>
+    </radialGradient>
+  </defs>
+  <path fill="#0e2836" stroke="#b4884b" stroke-width="2" d="M50 2 92 22v42L50 98 8 64V22Z"/>
+  <path fill="url(#gate)" d="M50 12 83 27v34L50 87 17 61V27Z"/>
+  <path fill="url(#gold)" d="m15 24 15 7-2 7 13-5 9-21 9 21 13 5-2-7 15-7-8 28v9l-9 7V54a18 18 0 0 0-36 0v14l-9-7v-9Z"/>
+  <path fill="#8c572f" d="m15 24 8 28 9 2Zm70 0-8 28-9 2Z"/>
+  <path fill="#91fff8" d="m50 41 3 11 9 4-9 3-3 12-3-12-9-3 9-4Z"/>
+  <path fill="#fffbd2" d="m50 41-3 11-9 4h12l3 3 9-3H50Z"/>
+  <path fill="url(#gold)" d="M34 71h32l-5 4H39Zm8 7h16l-8 7Z"/>
+</svg>
