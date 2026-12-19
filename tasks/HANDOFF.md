@@ -1,5 +1,13 @@
 # Tiny Abyss 交接
 
+## main 合并与实机复验 · 2026-12-19
+
+- main 从 `9990710` 快进到治理分支的 `ce654e8`。合并时用了独立工作树，核对 258 个本地文件与归档相同。`src/` 与 `tests/fixtures/` 无改动。
+- 重新执行 `npm ci`、`npm run package`、`npm run verify`。类型、内容、示例、67 项单测和断网浏览器回归通过，两个 HTML 及 ZIP 与下方验收哈希一致。
+- Windows、Chrome 159.0.8154.108 有界面、Intel UHD 750、WebGL 2、480 × 540。临时浏览器资料断网打开候选附件，普通入口手动施法、暂停、关页后重开与续玩通过。实际切换标签和最小化各约 2.7 秒，隐藏前后模拟时间未变，恢复正常。
+- 使用 `?seed=` 固定路线，按真实时钟操作，未使用逐帧推进。种子 6 两职业 3× 击败锻王，种子 2 骑士 2× 留招挡下冰扇并胜利，种子 4 骑士 3× 倒在锻王重锤，重试回到首房。未捕获脚本异常或外部请求。另用 `node tools/realtime-soak.mjs` 复验 320 宽低占用 3× 无尽连续三轮和营地重载。
+- 本机证据位于 `.tmp/main-check-ce654e8/`。以上为自动化实机操作，五人双局、主观试听和真实低端机长测仍待完成。
+
 ## 仓库治理 · 2026-12-19
 
 从含 P01 的 `9c8e1eb` 建立 `codex/repository-release`，保留原分支。功能冻结，下一步见 [CURRENT](CURRENT.md)。[存储说明](../docs/development/STORAGE.md)记录原图查找与回退。旧截图已停止跟踪，本地原件保留，切回旧分支前先移开忽略目录。新测试继续写 `.tmp/visual`。原图两套均已核对 SHA-256，22 张差异未写入提交。
@@ -17,11 +25,11 @@
 
 ## 自动化验证
 
-CI 常规验证和标签发布共用只读检查。actionlint 1.7.12 通过，远程 Actions 尚未运行。Linux Chrome 159 无显卡使用 Mesa Vulkan，原 8 秒等待在无尽逐帧回放后超时。仅此环境主页面改为 60 秒，保留实时门槛，完整断网复跑通过。远端 main 的 hash-algorithm 接口和本地对象均为 sha256，首次推送后要实测托管检出和缓存。
+CI 常规验证和标签发布共用只读检查。actionlint 1.7.12 和[治理分支首次远端 CI](https://github.com/LeenixP/TinyAbyss/actions/runs/50478290235)通过。Linux Chrome 159 无显卡使用 Mesa Vulkan，原 8 秒等待在无尽逐帧回放后超时。仅此环境主页面改为 60 秒，保留实时门槛，完整断网复跑通过。远端 main 的 hash-algorithm 接口和本地对象均为 sha256，已验证托管检出、依赖安装与打包。发布任务未触发。
 
 ## 主页与实拍
 
-候选版未发布，README 的发行列表需要仓库访问权限。首个正式版发布后按发行指南更新稳定下载入口。使用本地 cmark-gfm 和 Chrome 预验深浅色 320/390/768/1280 宽度，检查图片、画廊、锚点和两处折叠；线上 GitHub 渲染未测。Linux Chrome 视觉回归另通过，输出 104 图。
+候选版未发布，README 的发行列表需要仓库访问权限。首个正式版发布后按发行指南更新稳定下载入口。使用本地 cmark-gfm 和 Chrome 预验深浅色 320/390/768/1280 宽度，检查图片、画廊、锚点和两处折叠；GitHub README 渲染接口保留 8 张图和 2 处折叠，线上页面未另做屏幕检查。Linux Chrome 视觉回归另通过，输出 104 图。
 
 ## 授权声明
 
@@ -43,7 +51,7 @@ THIRD_PARTY.md 的分隔标记前保留完整运行时声明，新增运行时�
 1. 从锁文件安装并执行 [测试规范](../docs/development/TESTING.md)。Chrome 单文件 `dist/index.html` 长度 744,618 字节，SHA-256 为 `5502bcb4e669f4f666a6232e43b949a44d4be64769311942f65b914090e42688`。版本 6 标准 300 种子摘要 `7575ae2ee43f9153`。
 2. `node --import tsx tools/release-pairs.ts` 比较同局接招，`node --import tsx tools/endless-balance.ts 300 hard --planned --risk` 检查无店幸存组。保留困难祭司对敌攻取整敏感的记录。技能命中在 `src/game/combat.ts`，存档版本在 `run.ts` 与 `save.ts`，会话保护在 `src/session.ts`。
 3. `node tools/release-probe.mjs` 验证群雷、模拟隐藏、离线合成电平。`node tools/realtime-soak.mjs` 走真实 3× 时钟。设置 `TINY_ABYSS_ENDLESS_CAPTURE=.tmp/soak` 后跑 `npm run perf`，检查第八轮六件背包和第二十轮营地。
-4. 正式放行仍需五位初玩者双局、真人试听、真实低端设备长局与最小化恢复验证。未测项目和 v1.1 待办在最终评审末尾。
+4. 本机最小化恢复已验证，正式放行仍需五位初玩者双局、真人试听和真实低端设备长局与恢复验证。未测项目和 v1.1 待办在最终评审末尾。
 
 ## 2026-12-19 观战专项 · 仅设计探索
 

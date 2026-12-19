@@ -4,12 +4,13 @@
 
 - [x] 资源归档、目录和文档分层。
 - [x] 候选版本与本地发行包。
-- [x] [自动化工作流](../docs/development/RELEASE.md)与本地预演。远程运行待授权。
+- [x] [自动化工作流](../docs/development/RELEASE.md)与本地预演。治理分支首次远程 CI 通过。
 - [x] 主页与实机画廊。
 - [x] 核对运行时声明与打包许可。
 - [x] 独立 SHA-256 克隆完整预演、源码归档复建、离线附件验证。
+- [x] main 快进合并与 Windows 实机回归，见[交接](HANDOFF.md)。
 
-**当前停在候选版。** 本地包见 `.tmp/releases/v1.0.0-rc.1/assets/`。没有推送、远程标签或发行。下一步沿用[真人放行条件](../docs/reports/FINAL_RELEASE_REVIEW.md)，项目自身许可和对外发布由所有者决定。恢复功能开发需明确安排。
+**当前停在候选版。** 本地包见 `.tmp/releases/v1.0.0-rc.1/assets/`。尚未创建发行标签或 Release。下一步沿用[真人放行条件](../docs/reports/FINAL_RELEASE_REVIEW.md)，项目自身许可和对外发布由所有者决定。恢复功能开发需明确安排。
 
 ## 暂停的 v1.1 首房验证
 
