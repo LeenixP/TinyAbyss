@@ -68,6 +68,7 @@ function command(key:string){
   const {w,land}=game
   sound.play('click')
   if(key.startsWith('to-')) destination(Number(key.slice(3)))
+  else if(key.startsWith('watch-')){view.watch(Number(key.slice(6)));close()}
   else switch(key){
     case 'settings':case 'plan':case 'home':case 'pack':case 'log':panel(key);break
     case 'close':close();break
@@ -156,9 +157,12 @@ field.addEventListener('pointerup',e=>{
   if(!clicked)return
   const picked=view.pick(e.clientX,e.clientY,game.w)
   if(!picked||!game.w.hero.hp)return
+  if(game.w.actors[picked.target-1]?.kind==='deer'){
+    view.watch(picked.target);dirty=true;return
+  }
   el('hint').hidden=true
   go(game.w,game.land,picked.p,picked.site,picked.target)
-  if(view.mode==='atlas'||view.mode==='home')view.focus('follow')
+  if(view.mode==='atlas'||view.mode==='home'||view.mode==='watch')view.focus('follow')
   sound.play('pick');dirty=true;save()
 })
 field.addEventListener('wheel',e=>{
@@ -185,7 +189,7 @@ let settling=0
 function draw(dt:number){
   const start=performance.now()
   view.render(game,dt,low)
-  update(game,capture?'ok':session.status,paused,view.mode)
+  update(game,capture?'ok':session.status,paused,view.mode,view.watchId)
   if(probe){
     samples.push(performance.now()-start)
     if(samples.length>1000)samples.shift()

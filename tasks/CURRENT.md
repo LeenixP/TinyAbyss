@@ -2,7 +2,7 @@
 
 ## v2.0 松灯谷 · 2026-12-21
 
-本轮队列为 [连续世界原型](../docs/design/LIVING_WORLD.md)，分支 `feature/v2.0-living-world`。W01–W03 已在 Chrome 离线走通。运行 `npm run world` 后直接打开 `.tmp/v2/index.html`。W04 正在进行长观战与干净复建。以下为 v1 历史记录。
+本轮队列为 [连续世界原型](../docs/design/LIVING_WORLD.md)，分支 `feature/v2.0-living-world`。W01–W03 已在 Chrome 离线走通。运行 `npm run world` 后直接打开 `.tmp/v2/index.html`。W04 已补跟拍与宽屏拖动，待完成观战、复建与报告。以下为 v1 历史记录。
 
 ---
 **v1.1 单房验证 · 2026-12-21** · 复用 `feature/v1.1-dynamic-combat`，main 和远程 main 仍为 `66e28e1`。仅授权 P02、P03、同房 P04 和 P08，等待本人体验后再决定扩大范围。

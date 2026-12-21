@@ -9,7 +9,7 @@ const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(x,max))
 const offset=new T.Vector3(.36,1.18,1).normalize().multiplyScalar(68)
 const dayGold=new T.Color(0xffedd2),nightBlue=new T.Color(0xb1caff)
 const sky=new T.Color(0xfff9e6),moon=new T.Color(0xadc8fc)
-type Mode='follow'|'home'|'free'|'atlas'
+type Mode='follow'|'home'|'free'|'atlas'|'watch'
 export class View {
   readonly renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
   private scene=new T.Scene()
@@ -29,6 +29,7 @@ export class View {
   private H=0
   private labels:{x:number,y:number,id:number}[]=[]
   private showHero=0
+  watchId=0
   mode:Mode='follow'
   constructor(private land:Land,hero:Point){
     const root=document.querySelector('#field')!
@@ -61,13 +62,19 @@ export class View {
     this.mode=mode
     if(mode==='follow')this.showHero=1
   }
+  watch(id:number){
+    this.watchId=id
+    this.zoom=10
+    this.mode='watch'
+  }
+  private get aspectFactor(){return Math.max(1,this.W/this.H*.83)}
   wheel(delta:number){
-    if(this.mode==='atlas'){this.mode='free';this.zoom=this.width}
+    if(this.mode==='atlas'){this.mode='free';this.zoom=this.width/this.aspectFactor}
     this.zoom=clamp(this.zoom*Math.exp(clamp(delta,-180,180)*.002),7,62)
   }
   drag(dx:number,dy:number){
     this.mode='free'
-    this.zoom=this.width
+    this.zoom=this.width/this.aspectFactor
     const a=this.unproject(0,0,0),b=this.unproject(dx,dy,0)
     this.dest.copy(this.center)
     this.dest.x=clamp(this.dest.x+a.x-b.x,-23,23)
@@ -90,7 +97,7 @@ export class View {
     }
     if(site<0){
       for(const a of w.actors){
-        if(!a.hp||a.kind==='deer')continue
+        if(!a.hp)continue
         const p=this.project(a,.77),t=Math.hypot(p.x-x,p.y-y)
         if(t<Math.max(11,.8*this.W/this.width)&&t<d){d=t;target=a.id}
       }
@@ -119,8 +126,10 @@ export class View {
     const scale=1-Math.exp(-delta*9)
     const overview=this.mode==='atlas'
     const frame=Math.min(90,Math.max(61,43*W/Math.max(200,H-154)))
-    this.width+=((overview?frame:this.zoom*Math.max(1,W/H*.83))-this.width)*scale
-    const target=this.mode==='follow'?w.hero:this.mode==='home'?this.land.sites[0]:null
+    this.width+=((overview?frame:this.zoom*this.aspectFactor)-this.width)*scale
+    const watched=this.mode==='watch'?w.actors[this.watchId-1]:null
+    if(watched&&!watched.hp&&w.time-watched.since>1.5)this.mode='free'
+    const target=this.mode==='follow'?w.hero:this.mode==='home'?this.land.sites[0]:watched
     if(target)this.dest.set(target.x,height(this.land,target.x,target.z)+.44,target.z)
     if(overview)this.dest.set(0,0,0)
     this.center.lerp(this.dest,scale)

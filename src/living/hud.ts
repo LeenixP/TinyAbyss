@@ -1,5 +1,5 @@
 import { art } from '../ui/art'
-import { capacity, cost, load, type Stock, type World } from './adventure'
+import { capacity, cost, load, type Stock, type Actor } from './adventure'
 import type { Loaded, Session } from './save'
 
 const paths={
@@ -54,7 +54,12 @@ const stock=(s:Stock)=>`<div class="row resources">${keys.map(k=>`<span>${icon(k
 const choice=(id:string,name:string,on=false,disabled=false)=>`<button id="${id}" class="${on?'on':''}" ${disabled?'disabled':''}>${name}</button>`
 const days=(t:number)=>`第 ${Math.floor(t/150)+1} 天`
 export const danger={ok:'',conflict:'另一窗口已写入，暂停保存 · 请导出或重载',broken:'原档损坏，已保护 · 可导入备份',disabled:'无法保存 · 请手动导出'}
-export function update({w,known}:Loaded,status:Session['status'],pause:boolean,mode:string){
+const wildlife={hero:'洛安',deer:'林鹿',wolf:'灰狼',goblin:'哥布林',archer:'弓手'}
+function sighting(a:Actor){
+  const action=a.action
+  return wildlife[a.kind]+' · '+(a.hp===0?'倒下':a.target>=0?'交战中':action==='run'?'奔跑中':action==='walk'?'巡视中':'停留中')
+}
+export function update({w,known}:Loaded,status:Session['status'],pause:boolean,mode:string,watchId:number){
   const health=w.hero.hp/w.hero.maxHp
   text('hp',Math.ceil(w.hero.hp)+' / '+w.hero.maxHp)
   text('rank','Lv.'+w.rank)
@@ -75,7 +80,7 @@ export function update({w,known}:Loaded,status:Session['status'],pause:boolean,m
   text('intent',w.intent)
   const note=w.log[0]
   text('recent',note&&w.time-note.time<5?note.text:`行囊 ${load(w)}/${capacity(w)}　·　已归家 ${w.trips} 次`)
-  const tip=danger[status]||(pause?'已暂停':mode==='atlas'?`已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/384)}%　·　点选目的地`:mode==='free'?'自由观察　·　点击地面前往':'')
+  const tip=danger[status]||(pause?'已暂停':mode==='atlas'?`已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/384)}%　·　点选目的地`:mode==='free'?'自由观察　·　点击地面前往':mode==='watch'?'跟拍 '+sighting(w.actors[watchId-1]):'')
   el('notice').hidden=!tip;text('notice',tip)
 }
 export type Tab='plan'|'pack'|'home'|'log'|'settings'
@@ -110,7 +115,13 @@ export function contents(tab:Tab,{w,land}:Loaded,low:boolean,audio:boolean,statu
       <div class="row">${choice('showhome','查看家园')}${choice('return','让洛安回家')}</div>`
   }
   if(tab==='log'){
-    body.innerHTML=`<b>归家 ${w.trips}　胜敌 ${w.kills}　负伤 ${w.falls}</b><p>最近发生在松灯谷的事</p>`+
+    const living=w.actors.filter(a=>a.hp>0)
+    const actors=(['wolf','deer','goblin','archer'] as const).flatMap(kind=>{
+      const group=living.filter(a=>a.kind===kind)
+      const a=group.find(a=>a.target>=0||a.action==='run')??group[0]
+      return a?[choice('watch-'+a.id,sighting(a))]:[]
+    })
+    body.innerHTML=`<b>跟拍生灵</b><div class="dest">${actors.join('')}</div><p>镜头跟随所选生灵，洛安照常行动。点击头像回到他身边。</p><b>归家 ${w.trips}　胜敌 ${w.kills}　负伤 ${w.falls}</b><p>最近发生在松灯谷的事</p>`+
       (w.log.map(v=>`<div class="entry"><small>${days(v.time)} · ${Math.floor(v.time%150)}s</small>${v.text}</div>`).join('')||'<p>洛安正在准备第一次出行。</p>')
   }
   if(tab==='settings'){
