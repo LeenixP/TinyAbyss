@@ -38,6 +38,11 @@ const roleOf=new Map<number,typeof TRIBE_SLOTS[number]>(TRIBE_SLOTS.map(s=>[s.id
 export const tribeRoleOf=(id:number)=>roleOf.get(id)?.role
 export const tribeRoleName=(id:number)=>roleOf.get(id)?.name??'黑牙成员'
 export const tribeIsMember=(id:number)=>roleOf.has(id)
+export function tribeCrisis(w:World){
+  const t=w.tribe
+  if(!t||t.collapsed)return false
+  return aliveMembers(w).length>0&&(t.facilities.hut<=20||t.facilities.store<=20||t.food===0)
+}
 export function aliveMembers(w:World){
   const list:Actor[]=[]
   for(const slot of TRIBE_SLOTS){
@@ -79,6 +84,7 @@ export function note(w:World,text:string){
 export function damageTribe(w:World,l:Land,p:Point,radius:number,amount:number){
   const t=w.tribe
   if(!t||t.collapsed||amount<=0)return 0
+  const wasCrisis=tribeCrisis(w)
   let total=0
   const camp=campPoint(l),storeBefore=t.facilities.store
   for(const kind of TRIBE_FACILITIES){
@@ -102,6 +108,7 @@ export function damageTribe(w:World,l:Land,p:Point,radius:number,amount:number){
       t.food=Math.min(t.food,caps.food);t.wood=Math.min(t.wood,caps.wood);t.ore=Math.min(t.ore,caps.ore)
     }
   }
+  if(!wasCrisis&&tribeCrisis(w))note(w,'黑牙部落的设施被毁，陷入资源危机')
   return total
 }
 export function validTribe(w:World,l:Land,base:TribeState){

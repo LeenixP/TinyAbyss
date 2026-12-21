@@ -1,4 +1,4 @@
-import {block,clearLine,dist,editedNear,ground,refreshLand,river,roadDistance,route,walkable,type Land,type Point} from './map'
+import {block,clearLine,dist,editedNear,ground,isWater,refreshLand,river,roadDistance,route,walkable,type Land,type Point} from './map'
 import type {World} from './adventure'
 import {door,type Kind,type Plot} from './village-types'
 
@@ -37,6 +37,19 @@ const slope=(l:Land,p:Point)=>{
   const h=[-1.15,0,1.15].flatMap(x=>[-1.15,0,1.15].map(z=>ground(l,p.x+x,p.z+z)))
   return Math.max(...h)-Math.min(...h)
 }
+// 未改地时保持原来的河道距离；出现药泉或深谷积水后，把最近的水源也计入麦田选址。
+function waterDistance(l:Land,p:Point){
+  let best=Math.abs(p.x-river(l,p.z))
+  if(!(l.strokes?.length||l.earth.some(e=>e.kind==='pond')))return best
+  const pond=(q:Point)=>l.earth.some(e=>e.kind==='pond'&&dist(e,q)<=e.radius)
+  for(let ring=1;ring<=8;ring++){
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,q={x:p.x+Math.cos(a)*ring,z:p.z+Math.sin(a)*ring}
+      if(isWater(l,q.x,q.z)||pond(q)){const d=dist(p,q);if(d<best)best=d}
+    }
+  }
+  return best
+}
 export function legalPlot(l:Land,p:Point,others:Point[]){
   const {x,z}=p,d=door(p)
   if(!Number.isInteger(x*2)||!Number.isInteger(z*2)||x< -20||x> -5||z< -8||z>12||
@@ -66,7 +79,7 @@ export function place(w:World,l:Land,kind:Kind):Plot|undefined{
     const market=kind==='market'?dist(p,{x:-11,z:6})*.56+roadDistance(l,x,z)*.63:0
     const score=market+dist(p,home)*.7+dist(house,p)*.28+fell*1.3+margin+slope(l,p)*5+
       risk*(kind==='tower'?-.5:1.4-w.mind.traits.courage/100)+
-      (kind==='field'?Math.abs(x-river(l,z))*.8:freight*(kind==='store'?.48:.14))
+      (kind==='field'?waterDistance(l,p)*.8:freight*(kind==='store'?.48:.14))
     best.push({p,score})
   }
   const shortlist=best.sort((a,b)=>a.score-b.score).slice(0,12)

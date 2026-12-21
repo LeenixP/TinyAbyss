@@ -1,10 +1,10 @@
 import type {Actor,World} from './adventure'
-import {dist,fordSite,insideWorld,isStrokeKind,river,route,setFords,walkable,WORLD,MAX_STROKE_POINTS,strokeRadiusOK,strokeStrengthOK,type Land,type Point,type TerrainStroke,type TerrainUndo} from './map'
+import {clearLine,dist,fordSite,insideWorld,isStrokeKind,river,route,setFords,walkable,WORLD,MAX_STROKE_POINTS,strokeRadiusOK,strokeStrengthOK,type Land,type Point,type TerrainStroke,type TerrainUndo} from './map'
 import {ask,mood,record,remember,type InputRecord} from './mind'
-import {merchantWitness} from './society'
+import {merchantWitness,merchantDetour,pathLength} from './society'
 import {villageMiracle,recordDay} from './village-effects'
 import {damageTribe} from './tribe'
-import {damageCity,bumpFavor,changeRelation,CITY_CENTER} from './city'
+import {damageCity,bumpFavor,changeRelation,cityNote,CITY_CENTER} from './city'
 import {aimStroke,brush,brushError,sculpt,sculptStroke,sizeOK,strokeError,undoTerrain,type Brush} from './earth'
 export {aimStroke}
 import {editedNear,type Earth} from './map'
@@ -235,10 +235,14 @@ function observe(w:World,event:Event,text:string,heroLine:string,merchantLine:st
   const sight=violent?7:5
   if(!event.hero&&h.hp&&dist(h,event)<=sight){
     event.hero=true
-    const alarm=violent&&dist(h,event)<3&&!blessed(w)
-    mood(w,alarm?'紧张':(k==='heal'||k==='bless')?'感激':'惊讶',alarm?20:15)
+    const near=dist(h,event)
+    const alarm=violent&&near<3&&!blessed(w)
+    if(violent)mood(w,'紧张',alarm?28:20)
+    else mood(w,(k==='heal'||k==='bless')?'感激':'惊讶',15)
     remember(w,'miracle',heroLine,5)
     if(alarm)ask(w,'天火落得这么近，我该先撤到安全的地方吗？')
+    else if(violent)ask(w,'守护神的力量也能落到谷里……我该离这些天火远一点吗？')
+    if(violent&&dist(w.village.npc,event)<=sight)remember(w,'lesson','禾音就在天火边上，我得想想怎样用这股力量',5)
   }
   if(!event.merchant&&dist(w.society.merchant,event)<=sight){
     event.merchant=true
@@ -265,13 +269,35 @@ function input(w:World,a:Miracle){
   if(!('points' in a)&&'radius' in a)plan.push(String(a.radius))
   record(w,{task:'input',actor:'guardian',goal:'miracle-'+a.kind,plan,options:[],message:'',thought:''})
 }
+function cityWitness(w:World,l:Land,p:Point,kind:string){
+  if(!['heal','bless','shower','grove','forest','vein'].includes(kind))return
+  if(dist(p,CITY_CENTER)>16)return
+  const sees=(test:(a:Actor)=>boolean)=>w.actors.some(a=>a.hp&&test(a)&&dist(a,p)<=7&&clearLine(l,a,p))
+  if(sees(a=>a.kind==='guard')){
+    const before=w.city.favor.city
+    bumpFavor(w,'city',1,'望河城守卫亲眼看见守护神相助')
+    if(before===0&&w.city.favor.city>0)cityNote(w,'望河城守卫看见守护神的神迹，对洛安多了几分信任')
+  }
+  if(sees(a=>a.kind==='neutral')){
+    const before=w.city.favor.free
+    bumpFavor(w,'free',1,'旅人亲眼看见守护神相助')
+    if(before===0&&w.city.favor.free>0)cityNote(w,'城里的旅人看见守护神的神迹，对洛安多了几分信任')
+  }
+}
 export function cast(w:World,l:Land,a:Miracle){
   if(invalidTarget(w,l,a))return false
   const d=w.divine,h=w.hero,k=a.kind
   if(k==='creative'){d.creative=a.enabled;input(w,a);return true}
+  const changesTerrain=brush(k)||isStrokeKind(k)||k==='undo'
+  const merchant=w.society.merchant
+  const oldPath=changesTerrain&&merchant.route.length?pathLength(merchant,merchant.route):0
   if(brush(k)&&!sculpt(w,l,a as Brush))return false
   if(isStrokeKind(k)&&!sculptStroke(w,l,a as TerrainStroke))return false
   if(k==='undo'&&!undoTerrain(w,l))return false
+  if(oldPath>0&&merchant.route.length){
+    const longer=pathLength(merchant,merchant.route)
+    if(longer>oldPath+.4)merchantDetour(w,k==='canyon'?'裂谷':k==='ridge'||k==='hill'?'山脊':'地形变化')
+  }
   const p=centerOf(w,l,a)
   const spot={...p,start:w.time}
   const event:Event={...p,kind:k,time:w.time,hero:false,merchant:false,affected:0,kills:0,camp:false}
@@ -372,6 +398,7 @@ export function cast(w:World,l:Land,a:Miracle){
       break
     }
   }
+  if(!['rain','bolt','undo'].includes(k))cityWitness(w,l,p,k)
   return true
 }
 export function miracleInput(r:InputRecord):Miracle|null{

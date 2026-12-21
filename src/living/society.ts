@@ -44,6 +44,23 @@ function record(w:World,text:string){
   w.log.unshift({time:w.time,text})
   w.log.length=Math.min(w.log.length,20)
 }
+export function pathLength(from:Point,path:Point[]){
+  let total=0,last=from
+  for(const p of path){total+=dist(last,p);last=p}
+  return total
+}
+// 未改地时沿用直线距离，保住旧谷原有随机与节奏；有山脊/裂谷/土丘后按真实绕路长度估价。
+export function merchantTravelDistance(l:Land,from:Point,dest:Point){
+  if(!(l.strokes?.length||l.earth?.length))return dist(from,dest)
+  const path=route(l,from,dest)
+  return path.length?pathLength(from,path):Infinity
+}
+export function merchantDetour(w:World,what:string){
+  const s=w.society
+  const line=what+'挡在前面，去货站只能绕远路'
+  if(s.memory.some(e=>e.text===line))return
+  remember(w,line,'miracle')
+}
 function remember(w:World,text:string,event?:MerchantEvent,site=-1){
   const s=w.society
   if(event)keepMerchant(w,event,text,site)
@@ -106,22 +123,40 @@ export function merchantIntent(w:World,l:Land){
   if(s.phase==='market')return s.plan?'准备去'+l.sites[stop[s.plan]].name:s.stocked?'摆摊出售'+names[s.cargo]:'在小筑歇脚'
   return s.returning?'运送'+names[s.cargo]+'回小筑':'去'+l.sites[stop[s.cargo]].name+'进货'
 }
+export function cargoScore(w:World,l:Land,k:Cargo){
+  const s=w.society,dest=l.sites[stop[k]],terrain=!!(l.strokes?.length||l.earth?.length)
+  const travel=merchantTravelDistance(l,s.merchant,dest)
+  if(!Number.isFinite(travel))return null
+  // 近期危险解除后，丢过货的路仍稍有顾虑，紧缺的委托可以盖过这点犹豫；改地后更看重实际绕路脚程。
+  return (k===s.cargo?-4:0)+(k===s.demand?6:0)-Math.max(0,s.danger[k]-w.time)
+    -Math.min(3,routeLosses(w,stop[k]))*(s.personality==='谨慎'?.8:.4)
+    -travel*(terrain?(s.personality==='谨慎'?.22:.1):(s.personality==='谨慎'?.14:.03))
+    +(k===goods[(w.seed+s.revision)%3]?2:0)
+}
 function depart(w:World,l:Land){
   const s=w.society
-  let next=s.plan
-  if(!next){
-    let best=-Infinity
-    for(const k of goods){
-      const dest=l.sites[stop[k]]
-      // 近期危险解除后，丢过货的路仍稍有顾虑，紧缺的委托可以盖过这点犹豫。
-      const score=(k===s.cargo?-4:0)+(k===s.demand?6:0)-Math.max(0,s.danger[k]-w.time)
-        -Math.min(3,routeLosses(w,stop[k]))*(s.personality==='谨慎'?.8:.4)
-        -dist(dest,s.merchant)*(s.personality==='谨慎'?.14:.03)
-        +(k===goods[(w.seed+s.revision)%3]?2:0)
-      if(score>best){best=score;next=k}
-    }
+  let next:Cargo|null=s.plan
+  const terrain=!!(l.strokes?.length||l.earth?.length)
+  if(next&&terrain&&!route(l,s.merchant,l.sites[stop[next]]).length){
+    remember(w,'原定的货站被改道阻断，只好另选一趟')
+    next=null
   }
-  s.cargo=next!
+  if(!next){
+    let best=-Infinity,pick:Cargo|null=null
+    for(const k of goods){
+      const score=cargoScore(w,l,k)
+      if(score===null)continue
+      if(score>best){best=score;pick=k}
+    }
+    if(!pick){
+      s.plan=null
+      s.deadline=w.time+15
+      remember(w,'山脊或深谷把去货站的路都隔断了，只好留在谷里等路通')
+      return
+    }
+    next=pick
+  }
+  s.cargo=next
   s.plan=null
   s.returning=s.stocked=false
   s.phase='travel'

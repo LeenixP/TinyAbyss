@@ -29,20 +29,38 @@ export function recall(w:World,text:string){
 export function use(w:World,p:Plot){
   p.uses++;p.usedAt=w.time
 }
+const gentle=['heal','bless','shower','grove','forest','vein']
 export function villageMiracle(w:World,k:string,p:Point,radius:number){
   const v=w.village,n=v.npc
   const violent=k==='rain'||k==='bolt'
-  const close=dist(w.hero,p)<=(violent?7:5)
+  const sight=violent?7:5
+  const close=dist(w.hero,p)<=sight
+  const sees=dist(n,p)<=sight
   if(k==='ford'||k==='sink')recordDay(w,'守护神改变了河上的通路')
-  if(dist(n,p)<=(violent?7:5)){
-    recall(w,violent?'天上有火落下来，得先躲开。':k==='shower'?'雨来得正好，省得我去挑水了。':
-      k==='forest'||k==='vein'?'刚才还空着，转眼就长满了。':'那边亮了一下，像是守护神的手笔。')
+  if(sees){
+    const words:Record<string,string>={
+      rain:'天上有火落下来，得先躲开。',
+      bolt:'一道雷劈在近处，大地都在抖，得先躲开。',
+      shower:'雨来得正好，省得我去挑水了，守护神听见了我们的难处。',
+      heal:'那道圣光把伤口合上了，守护神真的在照看谷里。',
+      bless:'金色的星灯罩住了洛安，守护神在护着他。',
+      grove:'路边开出了能治伤的灵药花，是守护神的恩赐。',
+      forest:'刚才还空着，转眼就长满了，守护神让山林缓过来了。',
+      vein:'山石里亮起了晶簇，守护神给谷里添了矿脉。'
+    }
+    recall(w,words[k]??(violent?'天上有火落下来，得先躲开。':'那边亮了一下，像是守护神的手笔。'))
     if(violent)n.fearUntil=w.time+(n.trait==='谨慎'?14:7)
+    if(!violent&&gentle.includes(k))recordDay(w,'禾音亲眼看见守护神的神迹，对守护神有了新的认识')
   }
   if(close&&violent)v.fear=Math.min(100,v.fear+6)
-  if(close&&!violent&&['heal','bless','shower','grove','forest','vein'].includes(k)){
-    v.faith=Math.min(100,v.faith+(k==='heal'?18:11))
-    v.fear=Math.max(0,v.fear-5)
+  if(!violent&&gentle.includes(k)){
+    if(close){
+      v.faith=Math.min(100,v.faith+(k==='heal'?18:11))
+      v.fear=Math.max(0,v.fear-5)
+    }else if(sees){
+      v.faith=Math.min(100,v.faith+(k==='heal'?10:7))
+      v.fear=Math.max(0,v.fear-3)
+    }
   }
   for(const a of v.plots){
     if(dist(a,p)>radius+.65)continue

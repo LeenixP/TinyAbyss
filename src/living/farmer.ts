@@ -21,6 +21,15 @@ function travel(w:World,l:Land,p:Point,intent:string,action:Motion='walk'){
   motion(w,action,intent)
   return true
 }
+function shareObservation(w:World,l:Land){
+  const n=w.village.npc,h=w.hero
+  if(!h.hp||n.bond<=0||dist(n,h)>2.1||!clearLine(l,n,h))return
+  const seen=n.memory.find(e=>/守护神|天上有火|雷劈/.test(e.text))
+  if(!seen)return
+  const text='听禾音说起：'+seen.text
+  if(w.mind.memories.some(e=>e.text===text))return
+  remember(w,'friend',text,5)
+}
 function rememberMeeting(w:World,l:Land){
   const n=w.village.npc
   if(!w.hero.hp||w.restUntil&&!w.trips||dist(n,w.hero)>1.9||!clearLine(l,n,w.hero))return
@@ -79,6 +88,17 @@ function conclude(w:World,l:Land){
     }else if(dist(n,hut)<.1){
       if(n.bond>=15&&n.herb&&w.stock.herb<stockCapacity(w)){n.herb--;w.stock.herb++;n.helps++}
       if(n.wood&&!w.village.project&&w.stock.wood<stockCapacity(w)){n.wood--;w.stock.wood++;n.helps++}
+    }
+  }else if(n.action==='pray'){
+    const shrine=usable(w,'shrine')
+    if(shrine&&dist(n,door(shrine))<.1){
+      use(w,shrine)
+      if(n.food>3)n.food--
+      v.faith=Math.min(100,v.faith+2)
+      v.fear=Math.max(0,v.fear-4)
+      n.bond=Math.min(100,n.bond+1)
+      recall(w,'在星愿龛前供上新麦，愿守护神继续照看松灯谷。')
+      recordDay(w,'禾音在星愿龛前献上新麦，感谢守护神照看谷地')
     }
   }else if(n.action==='sleep'||n.action==='rest'){
     n.fatigue=Math.max(0,n.fatigue-(n.action==='sleep'?78:40))
@@ -158,6 +178,16 @@ function choose(w:World,l:Land){
     if(!travel(w,l,hut,'把木料背回小筑','carry'))motion(w,'drop','卸下木料',1.2)
     return
   }
+  const shrine=usable(w,'shrine')
+  if(shrine&&v.faith>=18&&v.faith>v.fear+4&&shrine.uses>0&&w.time-shrine.finished>=60&&w.time-shrine.usedAt>=85&&n.food>=2){
+    n.goal='去星愿龛前供一把新麦'
+    n.thought='守护神照看谷里这么久，我也该去龛前添点香火。'
+    if(!travel(w,l,door(shrine),'去星愿龛')){
+      n.facing=Math.PI
+      motion(w,'pray','献上新麦，低声祝祷',4)
+    }
+    return
+  }
   const wild=n.food<2||(!f&&n.food<=4)
   if(wild||help){
     const kind=wild?'herb':'wood'
@@ -192,6 +222,7 @@ export function farmer(w:World,l:Land){
   n.hunger=Math.min(100,n.hunger+DT*.52)
   n.fatigue=Math.min(100,n.fatigue+DT*(n.route.length?.72:.35))
   rememberMeeting(w,l)
+  shareObservation(w,l)
   if(w.time>=n.fearUntil&&dist(n,home)>2.5&&w.actors.some(a=>a.hp&&a.kind!=='deer'&&a.kind!=='guard'&&a.kind!=='neutral'&&
     dist(a,n)<(n.trait==='谨慎'?4:2.9)&&clearLine(l,n,a))){
     n.fearUntil=w.time+12

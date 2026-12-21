@@ -9,7 +9,7 @@ import { plotName, type Plot } from './village-types'
 import { bill, projectSteps, stockCapacity, villageReason, villageTitle } from './village-plan'
 import type { Loaded, Session } from './save'
 import { KNOWN_CELLS, knownCell, regionAt } from './map'
-import { FACILITY_NAMES, TRIBE_FACILITIES, aliveMembers, tribeCaps, tribeRoleName, tribeRoleOf } from './tribe'
+import { FACILITY_NAMES, TRIBE_FACILITIES, aliveMembers, tribeCaps, tribeCrisis, tribeRoleName, tribeRoleOf } from './tribe'
 import { CITY_FACILITIES, CITY_FACILITY_NAMES, cityCaps, cityHousing, guardIsMember, guardName, neutralIsMember, neutralRoleName, relationBetween, type Faction } from './city'
 
 const paths={
@@ -283,6 +283,7 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
       ${path(npc.goal,[npc.intent])}
       <div class="row">${choice('watch-'+npc.id,'跟随禾音')}${choice('home','查看家园')}</div>
       ${bars([['饥饿',npc.hunger],['疲劳',npc.fatigue]])}
+      <p>对守护神　信仰 ${Math.round(v.faith)}　畏惧 ${Math.round(v.fear)}</p>
       <b>随身物资</b>
       <p>食物 ${npc.food}　草药 ${npc.herb}　木材 ${npc.wood}　钱 ${npc.coins}<br>干粮 ${npc.bread} 份　·　已给商队送去 ${npc.parcels} 份</p>
       <b>收获 ${npc.harvests} 回　·　交换 ${npc.exchanges} 回　·　帮工 ${npc.helps} 回</b>
@@ -320,8 +321,8 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
         return choice('region-'+r.id,`${seen?r.name:'未探明地域'}<small>${seen?'危险 '+r.danger+' · '+r.note:'雾中尚未探明'}</small>`)
       }).join('')}</div></details>
       ${(()=>{
-        const t=w.tribe,caps=tribeCaps(t),pop=aliveMembers(w).length
-        return `<details ${t.alert>0||t.collapsed?'open':''}><summary>黑牙部落 · ${t.collapsed?'已溃散':'存活 '+pop+'/8 · 警戒 '+Math.round(t.alert)}</summary>
+        const t=w.tribe,caps=tribeCaps(t),pop=aliveMembers(w).length,crisis=tribeCrisis(w)
+        return `<details ${t.alert>0||t.collapsed||crisis?'open':''}><summary>黑牙部落 · ${t.collapsed?'已溃散':'存活 '+pop+'/8 · 警戒 '+Math.round(t.alert)+(crisis?' · 资源危机':'')}</summary>
           <p>储备　食物 ${t.food}/${caps.food}　木材 ${t.wood}/${caps.wood}　矿石 ${t.ore}/${caps.ore}<br>
           设施　${TRIBE_FACILITIES.map(k=>FACILITY_NAMES[k]+' '+Math.ceil(t.facilities[k])+'%').join('　')}<br>
           采集 ${t.gathered}　修复 ${t.repairs}　补员 ${t.spawned}　倒下 ${t.deaths}　击退 ${t.repels}</p></details>`

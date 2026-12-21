@@ -8,7 +8,7 @@ import { farmer } from './farmer'
 import { needs, pauseJob, villageStep, lookout } from './village'
 import { stockCapacity } from './village-plan'
 import { clearLine, dist, LEGACY_BOUNDS, nearestLand, route, siteYield, walkable, type Land, type Point } from './map'
-import {newTribe,aliveMembers,campPoint,facilityPoint,detectRadius,FACILITY_NAMES,TRIBE_FACILITIES,TRIBE_GUARDS,TRIBE_NODES,TRIBE_PATROL,TRIBE_SLOTS,TRIBE_CAMP_SITE,tribeCaps,tribeIsMember,tribeRoleName,tribeRoleOf,type TribeState} from './tribe'
+import {newTribe,aliveMembers,campPoint,facilityPoint,detectRadius,FACILITY_NAMES,TRIBE_FACILITIES,TRIBE_GUARDS,TRIBE_NODES,TRIBE_PATROL,TRIBE_SLOTS,TRIBE_CAMP_SITE,tribeCaps,tribeCrisis,tribeIsMember,tribeRoleName,tribeRoleOf,type TribeState} from './tribe'
 import {newCity,CITY_FACILITIES,CITY_FACILITY_NAMES,cityPoint,qimuPoint,cityFacilityPoint,cityCaps,cityHousing,qimuDemand,guardPostOf,guardName,guardIsMember,neutralIsMember,neutralRoleOf,neutralRoleName,relationBetween,changeRelation,bumpFavor,cityNote,CITY_CENTER,type CityState} from './city'
 
 import { createSociety, stockLimit, type Society } from './society'
@@ -426,12 +426,12 @@ function gatherTargets(t:TribeState,members:number){
   }
 }
 function chooseGather(w:World,a:Actor,t:TribeState):'food'|'wood'|'ore'|null{
-  const members=aliveMembers(w).length,targets=gatherTargets(t,members)
+  const members=aliveMembers(w).length,targets=gatherTargets(t,members),crisis=tribeCrisis(w)
   const urgent=t.food<Math.max(4,members*1.5)?2.6:1
   const list:[('food'|'wood'|'ore'),number][]=[
-    ['food',(targets.food-t.food)*urgent*(a.id===33?.85:1.08)],
-    ['wood',(targets.wood-t.wood)*(a.id===33?1.15:.9)],
-    ['ore',(targets.ore-t.ore)*(a.id===34?.8:1)]
+    ['food',(targets.food-t.food)*urgent*(a.id===33?.85:1.08)*(crisis?1.35:1)],
+    ['wood',(targets.wood-t.wood)*(a.id===33?1.15:.9)*(crisis&&t.wood<6?1.6:1)],
+    ['ore',(targets.ore-t.ore)*(a.id===34?.8:1)*(crisis&&t.ore<2?1.4:1)]
   ]
   const best=list.filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1])[0]
   return best?best[0]:null
@@ -467,9 +467,10 @@ function tribeTurn(w:World,l:Land){
     t.nextMeal=w.time+75
     if(t.food>=members.length)t.food-=members.length
     else{
-      const short=members.length-t.food
+      const short=members.length-t.food,had=t.food>0
       t.food=0
       note(w,'黑牙部落断粮，成员开始衰弱')
+      if(had)note(w,'黑牙部落断粮，陷入资源危机')
       for(const a of members.slice(0,short))applyDamage(w,a,6)
     }
   }
@@ -576,7 +577,17 @@ function tribeActor(w:World,l:Land,all:Actor[],a:Actor){
     return
   }
   if(role==='chief'&&!alarm){
-    const damaged=TRIBE_FACILITIES.map(k=>({k,hp:t.facilities[k]})).filter(x=>x.hp<100).sort((x,y)=>x.hp-y.hp)[0]
+    const crisis=tribeCrisis(w),rank=(k:string)=>k==='hut'?0:k==='store'?1:k==='palisade'?2:3
+    const critical=(x:{k:string,hp:number})=>x.k==='hut'&&x.hp<=35?0:x.k==='store'&&x.hp<=35?1:2
+    const damaged=TRIBE_FACILITIES.map(k=>({k,hp:t.facilities[k]})).filter(x=>x.hp<100).sort((x,y)=>{
+      if(crisis){
+        const d=critical(x)-critical(y)
+        if(d)return d
+        const r=rank(x.k)-rank(y.k)
+        if(r)return r
+      }
+      return x.hp-y.hp
+    })[0]
     if(damaged){
       const cost=damaged.k==='watch'?{wood:2,ore:1}:{wood:2,ore:0}
       if(t.wood>=cost.wood&&t.ore>=cost.ore){

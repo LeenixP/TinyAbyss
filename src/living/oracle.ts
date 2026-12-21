@@ -99,10 +99,12 @@ export function answer(w:World,l:Land,id:string){
     const aggressive=key==='bold'||key==='relic'||key==='help'||key==='vigil'
     const g:Goal=key==='help'?'rescue':key==='bold'?(availableGoals(w,l).includes('survey')?'survey':'watch'):
       key==='safe'?m.goal:key
-    const caution=dangerAt(w,-1)*3+(1-h.hp/h.maxHp)*80+lingeringDoubt(w,key)
+    const shock=w.divine.events.some(e=>(e.kind==='rain'||e.kind==='bolt')&&e.hero&&w.time-e.time<50)
+    const caution=dangerAt(w,-1)*3+(1-h.hp/h.maxHp)*80+lingeringDoubt(w,key)+(shock?38:0)
     const resolve=m.trust+t.courage*.45-t.independence*.4+(g==='rescue'?w.society.bond*.6:0)
     if(!h.hp||aggressive&&(h.hp<h.maxHp*.48||resolve<caution)){
       mood(w,'紧张')
+      if(h.hp>=h.maxHp*.48&&shock&&aggressive&&resolve<caution)return '刚才的天火还在眼前，我得先缓一缓。'
       return h.hp<h.maxHp*.48?'我还带着伤，不能冒这个险。先缓一缓。':'我记得上次吃过的苦，这个险我不想再冒。'
     }
     if(g!==m.goal&&m.goal==='rescue'&&merchantGoal(w,l)==='rescue'&&t.kindness+w.society.bond>48)

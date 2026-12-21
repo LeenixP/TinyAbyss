@@ -1,11 +1,11 @@
 # 当前任务
 
-## 松灯谷 v2.0 · S06 多角色自主生活与聚落发展完成 · 2026-12-21
+## 松灯谷 v2.0 · S07 神力、神谕与世界认知完成 · 2026-12-21
 
-- 本地分支 `feature/v2.0-living-world`。S05 基线 `49aea94`，本轮检查点看 `git log -1 --oneline`。先读[交接](HANDOFF.md)。
-- Chrome 双击 `.tmp/v2/index.html`（约 914.9 KiB），跳过模型设置即可离线玩。Node.js 24 下用 `npm run world` 重建。若要移动文件，先导出 JSON。
-- 已完成：W17 地图底层；S02 连续地形神力；S03 区域活动与跨区踏勘；S04 黑牙敌对部落；S05 望河城（9 类设施、城墙城门、3 名守卫、7 类中立单位、关系/好感/互助/护送/迁居、存档版本 11、44 名角色）；S06 多角色长期自主与聚落发展（望河城风雨损耗/工匠维护/人口增至 8/市场商税与栖木集货物金币循环/行商按需运输/满仓不计无效入库/流浪者滞回迁居；禾音避险与意图稳定、收割不卡麦、烤饼至 2 份、木料归库；洛安家园目标收尾；黑牙种子初始差异、按缺口采集、满仓停采、持续修缮；无新增存档字段，版本保持 11）。
-- 验证：`npm run check`、`npm test`（247 项）、`npm run check:docs`、`npm run world:community`（Chrome 480×540/320×360 推进 1150 秒实拍）、`npm run world:community:soak`（42/7/123 三种子 × 30 分钟）、`npm run world:city:soak`、`npm run world:tribe:soak`、`npm run world:soak`（20 种子 × 30 分钟）通过；报告与实拍在 `.tmp/v2/`（`community-browser.json`、`community-soak.json`、`screenshots/community-*.png` 等）。
-- **尚未实现**：S07 神力、神谕与世界认知联动；S08 完整回归链与最终交付（离线 HTML、源码 ZIP、完整回归报告、美术优化清单、最终交接）。
-- 下一步：先做 S07（山脉/深渊改道商路、地形/水域影响选址、流星雨毁设施后的资源危机、帮助后居民新认识、英雄对危险神迹的畏惧/质疑、长期保护后的神龛祭祀；必须基于真实观察/交流/经历，保持本地模拟与模型解耦），再做 S08。
+- 本地分支 `feature/v2.0-living-world`。S06 基线 `d5baa22`，本轮检查点看 `git log -1 --oneline`。先读[交接](HANDOFF.md)。
+- Chrome 双击 `.tmp/v2/index.html`（约 919 KB，919478 字节），跳过模型设置即可离线玩。Node.js 24 下用 `npm run world` 重建。若要移动文件，先导出 JSON。
+- 已完成：W17 地图底层；S02 连续地形神力；S03 区域活动与跨区踏勘；S04 黑牙敌对部落；S05 望河城与中立势力；S06 多角色自主生活与聚落发展；S07 神力/神谕与世界认知联动（山脉与深渊改道后的商路绕远与重估、药泉/深谷积水影响麦田选址、部落粮仓被毁后的资源危机与优先修复、禾音真实目击后的信仰/见闻与转述交流、望河城守卫/旅人目击温和神迹的好感、英雄目睹危险神迹后的紧张与神谕质疑、长期守护后的星愿龛献麦祭祀；存档保持版本 11）。
+- 验证：`npm run check`、`npm test`（253 项）、`npm run world:cognition`（Chrome 480×540/320×360 真实按钮施法实拍）、`npm run world:cognition:soak`（42/7/123 三种子 × 900 秒剧本 + 改道/水域/质疑校验）、`npm run world:community`、`npm run world:city` 通过；旧谷 `world:soak` 20 种子 × 30 分钟在 S07 后复跑（见 HANDOFF）。报告与实拍在 `.tmp/v2/`（`cognition-browser.json`、`cognition-soak.json`、`screenshots/cognition-*.png` 等）。
+- **尚未实现**：S08 完整回归链与最终交付（离线 HTML、源码 ZIP、完整回归报告、美术体验优化清单、已知问题与最终交接）。
+- 下一步：S08 完整回归与交付：依次跑 `check`/`check:docs`/`validate`/`examples`/`test`/`build`/`test:offline`/`test:visual`/`world:api`/`world:vault`/`world:economy`/`world:powers`/`world:fords`/`world:soak`/`world:growth`/`world:community`/`world:cognition`/`balance`/`perf` 等，整理多种子报告、性能/内存对照、代表性事件、实拍汇总、美术优化清单、已知问题、离线 HTML 与源码 ZIP，更新交接并建立最终本地检查点。
 - 未推送、合并或发布。`tools/living-blessings.mjs` 仍是未跟踪草稿，勿提交。

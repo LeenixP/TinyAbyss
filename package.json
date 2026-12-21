@@ -19,6 +19,8 @@
     "world:city:soak": "tsx tools/living-city-soak.ts",
     "world:community": "npm run world && node tools/living-community-check.mjs",
     "world:community:soak": "tsx tools/living-community-soak.ts",
+    "world:cognition": "npm run world && node tools/living-cognition-check.mjs",
+    "world:cognition:soak": "tsx tools/living-cognition-soak.ts",
     "world:vault": "npm run world && node tools/living-vault-check.mjs",
     "world:economy": "node --import tsx tools/living-economy.mjs",
     "world:watch": "npm run world && node tools/living-watch.mjs",
