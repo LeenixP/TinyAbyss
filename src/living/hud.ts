@@ -1,5 +1,6 @@
 import { art } from '../ui/art'
 import { archiveRows } from './chronicle'
+import { feedback,powerLog,powerMenu,powerMeter,rune } from './powers-ui'
 import { capacity, cost, load, type Stock, type Actor, type World } from './adventure'
 import { goalTitle, lampCost, reflection } from './mind'
 import { oracle } from './oracle'
@@ -16,6 +17,8 @@ const paths={
   atlas:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15',
   home:'M2 11 12 3l10 8m-17-1v10h14V10M10 20v-6h4v6M16 6V4h3v5',
   mind:'M2 12Q12-3 22 12Q12 27 2 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2',
+  speech:'M5 3h14l3 3v9l-3 3h-8l-6 4v-4l-3-3V6zM7 9h10M7 13h6',
+  purse:'M9 8 6 3h12l-3 5m-8 0h10M9 8Q-5 21 12 21T15 8M12 12l2 2-2 2-2-2z',
   north:'M3 21 9 9l12-6-6 12zM9 9l6 6',
   book:'M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14',
   oracle:'M12 1C13.5 9 15 10.5 23 12 15 13.5 13.5 15 12 23 10.5 15 9 13.5 1 12 9 10.5 10.5 9 12 1ZM4 2v4M2 4h4m14 14v4m-2-2h4',
@@ -30,6 +33,13 @@ type Icon=keyof typeof paths
 export const icon=(k:Icon)=>`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k==='pause'?3.4:1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
 const btn=(key:string,name:string,symbol:Icon|null,body='')=>`<button id="${key}" title="${name}" aria-label="${name}">${symbol?icon(symbol):''}${body}</button>`
 const face=()=>`<span class="face">${art('portrait')}</span>`
+const voices={
+  guardian:['oracle','守护神 · 你'],luoan:['speech','洛安'],inner:['mind','洛安 · 心声'],
+  trader:['purse','绮罗 · 行商'],worldEvent:['world','世界']
+} as const
+type Voice=keyof typeof voices
+const badge=(v:Voice)=>`<b class="signature">${icon(voices[v][0])}${voices[v][1]}</b>`
+const line=(v:Voice,body:string)=>`<div class="utterance ${v}">${badge(v)}${body}</div>`
 export function setup(){
   document.getElementById('hud')!.innerHTML=`
     <header>
@@ -39,14 +49,19 @@ export function setup(){
       <button class="time" id="intelligence"><span><span id="daylight"></span><span id="day"></span></span><small id="intelligence-label">本地</small></button>
       <div class="control">${btn('pause','暂停或继续','pause')}${btn('speed','切换倍速',null,'1×')}${btn('settings','设置与存档','settings')}</div>
     </header>
-    <div id="notice" hidden></div>
+    <div id="notice" hidden><span id="notice-badge"></span><span id="notice-text"></span></div>
     <aside>${btn('atlas','查看全图','atlas')}${btn('hero','跟随洛安','hero')}${btn('locate','定位家园','home')}</aside>
     <div id="hint" role="status" hidden></div>
+    <section id="targeting" hidden>
+      <button id="choose-power" title="切换神力"><span id="aim-rune"></span><span id="aim-name"></span></button>
+      <span id="aim-hint"></span><button id="repeat" aria-pressed="false">连施</button>
+      ${btn('cancel-aim','取消施放','close')}
+    </section>
     <footer>
-      <button id="call" hidden>${icon('oracle')}<span id="invite"></span><b>回应</b></button>
-      <button id="overview" title="查看洛安的目标和计划">${icon('north')}
+      <button id="call" class="luoan" hidden>${badge('luoan')}<span id="invite"></span><b>回应</b></button>
+      <div class="status-row"><button id="overview" title="查看洛安的目标和计划">${icon('north')}
         <span class="intent"><b id="goal"></b><span id="intent"></span></span><small id="mood"></small>
-      </button>
+      </button><button id="powers" title="打开守护神力">${rune('light')}<span><b>神力</b><small id="light"></small></span></button></div>
       <nav>${btn('mind','意识','mind','意识')}${btn('memory','记忆','book','记忆')}${btn('oracle','神谕','oracle','神谕')}${btn('home','家园','home','家园')}${btn('log','世界','world','世界')}</nav>
     </footer>
     <dialog aria-labelledby="title"><div class="title"><h2 id="title"></h2><small id="state"></small>${btn('close','关闭','close')}<button id="llm-skip" hidden>暂时跳过</button></div><article></article></dialog>
@@ -72,6 +87,7 @@ export function update({w,land,known}:Loaded,status:Session['status'],pause:bool
   const health=w.hero.hp/w.hero.maxHp
   text('hp',Math.ceil(w.hero.hp)+' / '+w.hero.maxHp)
   text('rank','Lv.'+w.rank)
+  text('light',powerMeter(w))
   el('life').style.width=health*100+'%'
   el('life').style.background=health>.35?'#8bdfab':'#ff835f'
   text('day',days(w.time))
@@ -90,13 +106,25 @@ export function update({w,land,known}:Loaded,status:Session['status'],pause:bool
   if(mind.question&&notify)text('invite',mind.question.text)
   el('oracle').classList.toggle('ready',notify&&mind.unread>0)
   const event=mind.memories[0]
-  const tip=danger[status]||(pause?'已暂停':mode==='atlas'?`已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/384)}%　·　点标记查看`:mode==='free'?'自由观察　·　拖动平移，滚轮缩放':mode==='watch'?
-    watchId===w.society.merchant.id?'绮罗 · '+merchantIntent(w,land):'跟拍 '+sighting(w.actors[watchId-1]):
-    notify&&!mind.question&&event&&event.importance>=3&&w.time-event.time<4?event.text:'')
-  el('notice').hidden=!tip;text('notice',tip)
+  let source:Voice|''=''
+  let tip=danger[status]||(pause?'已暂停':mode==='atlas'?`已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/384)}%　·　点标记查看`:mode==='free'?'自由观察　·　拖动平移，滚轮缩放':'')
+  const outcome=feedback(w)
+  if(outcome&&!danger[status]&&!pause){source='worldEvent';tip=outcome}
+  else if(!tip&&mode==='watch'){
+    if(watchId===w.society.merchant.id){source='trader';tip=merchantIntent(w,land)}
+    else {source='worldEvent';tip='跟拍 '+sighting(w.actors[watchId-1])}
+  }else if(!tip&&notify&&!mind.question&&event&&event.importance>=3&&w.time-event.time<4){
+    source='inner';tip=event.text
+  }
+  const notice=el('notice')
+  if(notice.className!==source){
+    notice.className=source
+    el('notice-badge').innerHTML=source?badge(source):''
+  }
+  notice.hidden=!tip;text('notice-text',tip)
 }
-export type Tab='profile'|'mind'|'memory'|'oracle'|'home'|'log'|'settings'|'welcome'|'wisdom'|'backup'
-const titles={profile:'英雄',mind:'意识',memory:'记忆',oracle:'神谕',home:'松灯小筑',log:'松灯谷',settings:'设置与存档',welcome:'松灯谷',wisdom:'智慧与认知',backup:'本地存档与迁移'}
+export type Tab='profile'|'mind'|'memory'|'oracle'|'home'|'log'|'settings'|'welcome'|'wisdom'|'backup'|'powers'
+const titles={profile:'英雄',mind:'意识',memory:'记忆',oracle:'神谕',home:'松灯小筑',log:'松灯谷',settings:'设置与存档',welcome:'松灯谷',wisdom:'智慧与认知',backup:'本地存档与迁移',powers:'守护神力'}
 const channels={often:'常问',normal:'适中',major:'仅大事',silent:'静默一天',auto:'全自主'}
 export const frequency=(v:string):v is World['mind']['frequency']=>Object.hasOwn(channels,v)
 function bars(entries:[string,number][]){
@@ -116,8 +144,14 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
   // 模型台词、存档和日志均只通过 textContent 显示。
   const labels:string[]=[]
   const slot=(value:string)=>`<span data-label="${labels.push(value)-1}"></span>`
-  const list=(entries:{time:number,text:string}[])=>entries.map(e=>`<div class="entry"><small>${when(e.time)}</small>${slot(e.text)}</div>`).join('')
+  // 依据事件来源署名。来源不明的旧日志只标作世界记录。
+  const list=(entries:{time:number,text:string}[],source?:Voice)=>entries.map(e=>{
+    const v=source??(e.text.startsWith('绮罗 · ')?'trader':m.memories.some(a=>a.text===e.text&&a.time===e.time)?'inner':'worldEvent')
+    const content=v==='trader'?e.text.replace(/^绮罗 · /,''):e.text
+    return `<div class="entry ${v}"><small>${badge(v)}${when(e.time)}</small>${slot(content)}</div>`
+  }).join('')
   const plan=()=>`<div class="path"><b>${slot(goalTitle(w))}</b><ol>${m.plan.map(t=>`<li>${slot(t)}</li>`).join('')}</ol></div>`
+  if(tab==='powers')body.innerHTML=powerMenu(w)
   if(tab==='profile'){
     const t=m.traits
     body.innerHTML=`<div class="lead">${face()}<div><b>洛安 · 游侠　Lv.${w.rank}</b><br><small>生命 ${Math.ceil(w.hero.hp)} / ${w.hero.maxHp}　·　${w.rank===6?'满级':'经验 '+w.xp+' / '+w.rank*10}</small></div></div>
@@ -130,32 +164,49 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
   }
   if(tab==='mind'){
     const n=m.needs
-    body.innerHTML=`<b>洛安 · ${slot(m.mood)}</b><blockquote>${slot(reflection(w))}</blockquote>
+    body.innerHTML=`<b>洛安 · ${slot(m.mood)}</b>${line('inner',slot(reflection(w)))}
+      ${reactionVoice(w)?line('luoan',slot(m.voice)):''}
       <p>此刻　${slot(w.intent)}</p>
       ${plan()}<b>他现在看重什么</b>
       ${bars([['安全',n.safety],['家园',n.home],['探索',n.discovery],['友谊',n.friendship]])}
-      ${list(m.memories.slice(0,2))}
+      ${list(m.memories.slice(0,2),'inner')}
       <div class="row">${choice('profile','查看英雄')}${choice('talk','传达神谕')}</div>`
   }
   if(tab==='memory'){
-    const life=(actor:'hero'|'guardian'|'merchant',name:string)=>{
+    const life=(actor:'hero'|'merchant',name:string)=>{
       const entries=archiveRows(w,actor)
-      return '<h3>'+name+'</h3>'+(list(entries)||'<small>尚无记录</small>')
+      return '<h3>'+name+'</h3>'+(list(entries,actor==='merchant'?'trader':'inner')||'<small>尚无记录</small>')
     }
+    const exchange=(e:typeof m.history[number])=>`<div class="exchange">
+      <small>${when(e.time)}</small>
+      ${e.question==='守护者轻声询问'?'':line('luoan',slot(e.question))}
+      ${e.choice==='未回应'?line('worldEvent',slot('未回应　·　后来 '+e.reply)):
+        line('guardian',slot(e.choice))+line('luoan',slot(e.reply))}
+    </div>`
+    const exchanges=w.chronicle.guardian.slice().sort((a,b)=>b.recent.time-a.recent.time).map(e=>`
+      ${exchange(e.recent)}
+      ${e.count>1?`<details><summary>共 ${e.count} 次 · 查看最初对话</summary>${exchange(e.original)}</details>`:''}
+      ${e.helped||e.hurt?`<small>履约 ${e.helped} 次　伤退 ${e.hurt} 次</small>`:''}`).join('')
     body.innerHTML=`<b>达成心愿 ${m.completed}　归家 ${w.trips}　胜敌 ${w.kills}　倒下 ${w.falls}</b>
-      <p>对守护者的信任 ${Math.round(m.trust)}${s.met?'　·　与绮罗的交情 '+Math.round(s.bond):''}</p>
+      <p>对守护神的信任 ${Math.round(m.trust)}${s.met?'　·　与绮罗的交情 '+Math.round(s.bond):''}</p>
       <div class="row">${choice('journal','导出档案 .md')}${choice('backup','存档与迁移')}</div>
       <details id="lifetime"><summary>人生档案　·　长期记忆</summary>
       <p>相似经历合并，保留首次、最近时间和次数。只记录回应过的神谕。${w.chronicle.since?'旧档仅能补记迁入时仍有的往事。':''}</p>
-      ${life('guardian','守护者的承诺与回应')}${life('merchant','绮罗的商路')}${life('hero','洛安的旅途')}</details>
-      ${m.summary?`<b>洛安的回忆随笔</b><blockquote>${slot(m.summary)}</blockquote>`:''}
+      <h3>守护神的神谕与洛安的回应</h3>${exchanges||'<small>尚无记录</small>'}
+      ${life('merchant','绮罗的商路')}${life('hero','洛安的旅途')}</details>
+      ${m.summary?`<b>洛安的回忆随笔</b>${line('inner',slot(m.summary))}`:''}
       <details ${m.history[0]&&m.history[0].choice!=='未回应'?'open':''}><summary>神谕往来　${m.history.length}</summary>
-      ${m.history.map(e=>`<div class="exchange"><small>${when(e.time)}</small> ${slot(e.question)}<div>你　${slot(e.choice)}</div>${e.choice==='未回应'?'后来':'洛安'}　${slot(e.reply)}</div>`).join('')||'<p>你还没有传达过神谕。</p>'}</details>
-      <details open><summary>旅行印记　·　近期记忆</summary>${list(m.memories)||'<p>刚刚启程，故事还在路上。</p>'}</details>`
+      ${m.history.map(exchange).join('')||'<p>你还没有传达过神谕。</p>'}</details>
+      <details open><summary>旅行印记　·　近期记忆</summary>${list(m.memories,'inner')||'<p>刚刚启程，故事还在路上。</p>'}</details>`
   }
   if(tab==='oracle'){
-    body.innerHTML=`<div class="speech"><p id="message"></p><p id="reply" aria-live="polite" hidden></p><p id="voice" aria-live="polite" hidden></p></div>
-      <div id="options"></div><div id="replied" class="row" hidden>${choice('again','再聊几句')}${choice('leave','继续观察')}</div>`
+    body.innerHTML=`<div class="speech">
+        <div class="utterance guardian" id="guardian-line" hidden>${badge('guardian')}<span id="message"></span></div>
+        <div class="utterance luoan" id="hero-line">${badge('luoan')}<span id="reply" aria-live="polite"></span></div>
+        <small id="stale" role="status" hidden></small>
+      </div>
+      <div id="oracle-choices" class="guardian">${badge('guardian')}<div id="options"></div></div>
+      <div id="replied" class="row" hidden>${choice('again','再聊几句')}${choice('leave','继续观察')}</div>`
   }
   if(tab==='home'){
     const c=cost(w),next=nextFacility(w)
@@ -177,17 +228,17 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
     })
     body.innerHTML=`<b>${when(w.time)}　·　已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/384)}%</b>
       <div class="row">${choice('showmap','查看全图')}${choice('follow','跟随洛安')}</div>
-      <div class="place"><b>绮罗 · 流浪商人</b><small>${s.met?'交情 '+Math.round(s.bond):'尚未结识'}</small></div>
-      <p>${slot(merchantIntent(w,land))}　·　${slot(s.personality)}<br>交易 ${s.trades}　获救 ${s.rescues}　损失 ${s.losses}　赠礼 ${s.gifts}</p>
+      ${line('trader',slot(merchantIntent(w,land)))}
+      <p>${slot(s.personality)}　·　${s.met?'交情 '+Math.round(s.bond):'尚未结识'}<br>交易 ${s.trades}　获救 ${s.rescues}　损失 ${s.losses}　赠礼 ${s.gifts}</p>
       <div class="row">${choice('watch-merchant','跟随绮罗')}</div>
-      <details><summary>绮罗的见闻</summary>${list(s.memory)||'<p>还没有留下见闻。</p>'}</details>
+      <details><summary>绮罗的见闻</summary>${list(s.memory,'trader')||'<p>还没有留下见闻。</p>'}</details>
       <b>跟拍生灵</b><div class="dest">${actors.join('')}</div>
       <details><summary>谷地地标</summary><div class="dest">${land.sites.map(p=>{
         const k=p.kind,site=w.sites[p.id]
         const tag=k==='camp'?'哨营':k==='ruin'?'遗迹':k==='home'?'家园':names[k]
         return choice('focus-'+p.id,`${site.seen?p.name:'未知地点'}<small>${!site.seen?p.x>0?'东岸':'西岸':site.readyAt>w.time?Math.ceil(site.readyAt-w.time)+' 秒':tag}</small>`)
       }).join('')}</div></details>
-      <b>世界事件</b>${list(w.log)||'<p>洛安正在准备第一次出行。</p>'}`
+      ${powerLog(w)}<b>世界事件</b>${list(w.log)||'<p>洛安正在准备第一次出行。</p>'}`
   }
   if(tab==='settings'){
     body.innerHTML=`<b>松灯谷　·　种子 ${w.seed}</b>
@@ -221,23 +272,38 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
   body.querySelectorAll<HTMLElement>('[data-label]').forEach(node=>node.textContent=labels[Number(node.dataset.label)])
 }
 
+// 早期存档将对话和事件放在同一字段。仅展示有对应事件记录的外部发言。
+function reactionVoice(w:World){
+  const m=w.mind
+  return !!m.voice&&m.records.some(r=>r.actor==='hero'&&r.task==='reaction'&&r.message===m.voice&&
+    Math.abs(r.tick/30+22-m.voiceUntil)<.04)
+}
 // 选项集只有在情境改变时才更新，不打断正在点击的按钮。
 export function refreshOracle({w,land}:Loaded,paused:boolean,reply:string){
   const m=w.mind,q=m.question
   text('state',paused?'已暂停':!reply&&q?Math.max(0,Math.ceil(q.until-w.time))+' 秒后自行决定':'时光流逝中')
-  text('voice',m.voice)
-  el('voice').hidden=!m.voice||!reply&&!q
-  text('reply',reply)
-  el('reply').hidden=!reply
   el('replied').hidden=!reply
+  el('oracle-choices').hidden=!!reply
   const box=el('options')
-  box.hidden=!!reply
+  const voice=reactionVoice(w)?m.voice:''
+  const tone=reply||q||voice?'luoan':'inner'
+  const hero=el('hero-line')
+  if(!hero.classList.contains(tone)){
+    hero.className='utterance '+tone
+    hero.querySelector('.signature')!.outerHTML=badge(tone)
+  }
   if(reply){
-    const last=m.history.find(h=>h.reply===reply)
-    if(last)text('message','你 · '+last.choice)
+    // 当前轮只更新同一句答复。稍后的事件感想、下一次提问不会插进已完成的往来。
+    const last=m.history.find(h=>h.choice!=='未回应'&&h.reply.startsWith(reply))
+    el('guardian-line').hidden=el('hero-line').hidden=!last
+    el('stale').hidden=!!last
+    if(last){
+      text('message',last.choice)
+      text('reply',last.reply)
+    }else text('stale',reply)
     return
   }
-  text('message',q?.text||reflection(w))
+  text('reply',q?.text||voice||reflection(w))
   const options=oracle(w,land)
   const signature=JSON.stringify(options)
   if(box.dataset.options===signature)return

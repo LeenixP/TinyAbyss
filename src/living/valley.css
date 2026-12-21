@@ -43,6 +43,34 @@ aside button{height:34px;width:34px}
 footer{bottom:var(--pad);max-width:525px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 #overview{max-width:100%;gap:10px;padding:6px 13px 6px 10px;text-align:left}
 #overview .i{color:var(--gold);width:22px;height:22px}
+.status-row{display:flex;align-items:stretch;justify-content:space-between;gap:5px;width:100%}
+#overview{min-width:0}
+#powers{background:linear-gradient(130deg,#564022,#302832);border:1px solid #ffdc8c;border-radius:12px;box-shadow:var(--shell);padding:5px 13px;flex:none;gap:9px;color:#ffdfa1}
+#powers:hover{background:#684b23}
+#powers span{display:grid;text-align:left}
+#powers small{color:#fff3ca;font:11px/1.4 "Microsoft YaHei",sans-serif}
+#powers svg{width:23px;height:23px;fill:#ffce614a;filter:drop-shadow(0 0 4px #fda843)}
+dialog[data-tab=powers] article{padding:10px 14px 12px;line-height:1.35}
+.starhead{display:flex;align-items:center;gap:9px;color:var(--gold);margin-bottom:7px}
+.starhead button{margin-left:auto;color:var(--mint);font-size:12px}
+#creative[aria-pressed=true],#repeat[aria-pressed=true]{background:#356852;color:#e9ffde;border-color:#b3e4bc}
+.school{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.school button{display:grid;grid-template-columns:34px 1fr;align-items:center;text-align:left;gap:4px 8px;padding:7px 9px;background:linear-gradient(120deg,#ffffff0e,#0002);border:1px solid #b3ccba39}
+.school button:not(:disabled):hover{border-color:var(--spell);background:#27494b}
+.school b{color:var(--spell);font-size:14px}
+.school small{display:block;color:#e2d8be}
+.school .explain{grid-column:1/-1;align-self:start;color:#d7e6de;font-size:11px;line-height:1.35}
+.school .brief{display:none}
+.glyph{display:grid;place-items:center;border:1px solid;border-radius:50%;height:34px;background:#0f272c;color:var(--spell)}
+.glyph svg,#aim-rune svg{height:21px;width:21px}
+body.aiming #field{cursor:crosshair}
+body.aiming footer,body.aiming #notice{display:none}
+#targeting{position:absolute;bottom:var(--pad);left:50%;transform:translateX(-50%);display:flex;align-items:center;width:min(430px,96vw);border:1px solid var(--spell);background:var(--ink);box-shadow:var(--shell);border-radius:13px;padding:7px;gap:7px}
+#targeting button{padding:5px 7px;background:#fff1;font-size:12px}
+#choose-power{color:var(--spell);font-weight:bold}
+#aim-rune{display:flex}
+#aim-hint{flex:1;font-size:12px;text-align:center;line-height:1.5;white-space:pre-line}
+#aim-hint.bad{color:#ffae92}
 #overview:hover,#call:hover,#portrait:hover{background:#284a49}
 .intent{display:grid;min-width:0;line-height:1.48}
 #goal{letter-spacing:.4px;color:#ffe09c}
@@ -51,7 +79,7 @@ footer{bottom:var(--pad);max-width:525px;display:flex;flex-direction:column;alig
 #mood{flex:none;font-size:11px;background:#9dfadd19;color:var(--mint);padding:3px 7px;border-radius:6px}
 #call{gap:7px;max-width:100%;padding:6px 11px;border-color:#edcc86;color:#ffefcb;background:#193d3af2;font-size:12px}
 #call b{flex:none;color:var(--mint)}
-#call .i{color:var(--gold)}
+#call .signature{flex:none}
 nav{display:flex;justify-content:space-between;align-items:center;gap:3px;padding:4px;width:100%}
 nav button{flex:1;flex-direction:column;height:49px;font-size:12px;gap:3px}
 nav .i{color:var(--gold);width:21px;height:21px}
@@ -92,8 +120,8 @@ article p{font-size:12px;color:#bfd6cf;margin:9px 0 15px}
 .vault-card .row,dialog[data-tab=backup] .row{margin:7px 0}
 dialog[data-tab=backup] p{margin:6px 0 8px}
 #save-now,#bind-folder{background:#306052;color:var(--mint)}
-.entry{display:flex;gap:10px;padding:7px 0;border-top:1px solid #fff1;font-size:12px}
-.entry small{flex:none}
+.entry{display:grid;gap:3px;padding:7px 0;border-top:1px solid #fff1;font-size:12px}
+.entry small{display:flex;align-items:center;justify-content:space-between;gap:4px}
 .lead,.place{display:flex;align-items:center;gap:10px}
 .place{justify-content:space-between}
 .place small{color:var(--mint)}
@@ -111,16 +139,32 @@ blockquote,.path{margin:9px 0 15px;border-left:2px solid var(--gold);padding:10p
 .path li+li:before{content:' › ';color:var(--gold)}
 .exchange{border-top:1px solid #fff1;padding:8px 0;font-size:12px}
 .exchange small{display:block}
-.exchange div{margin:3px 0;color:var(--mint)}
+.exchange>div{margin:5px 0}
 article>details{margin:8px 0 12px}
 summary{color:var(--gold);cursor:pointer;padding:6px 0}
 .frequency{gap:4px;flex-wrap:wrap}
 .frequency button{padding:5px;font-size:12px;flex:1 0 auto}
-.speech p{font-size:13px;color:#fff1cf;margin:0 0 10px}
-#reply,#voice{color:var(--mint);border-left:2px solid #88d7ae;padding-left:10px}
-#options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-#options button{padding:9px 10px;color:#e6f6e6;background:#315252;font-size:12px}
-#options button:hover{background:#417163}
+.speech{display:grid;gap:7px}
+.luoan{--accent:#9be6c3;--paper:#122f30;--words:#c6ffe0;--copy:400 13px/1.6 "Microsoft YaHei","PingFang SC",sans-serif}
+.guardian{--accent:#ffda8b;--paper:#3c3930;--words:#ffe5ad;--copy:600 14px/1.46 "KaiTi","STKaiti","FangSong","SimSun","Songti SC",serif}
+.inner{--accent:#c5b8fa;--paper:#303044;--words:#e6dfff;--copy:400 14px/1.52 "Songti SC","SimSun",serif}
+.trader{--accent:#8cdaef;--paper:#173441;--words:#d0f5ff;--copy:600 14px/1.52 "FangSong","STFangsong","SimSun",serif}
+.worldEvent{--accent:#aec2ce;--paper:#19303b;--words:#d9e6eb;--copy:400 12px/1.55 "Microsoft YaHei","PingFang SC",sans-serif}
+.utterance{border-left:3px solid var(--accent);background:var(--paper);border-radius:0 8px 8px 0;padding:7px 10px}
+.utterance.inner{border-left-style:dashed}
+.utterance.trader{border-left:0;border-right:3px solid var(--accent);border-radius:8px 0 0 8px}
+article>.utterance{margin:7px 0}
+.signature,#call .signature{display:flex;align-items:center;gap:5px;font:600 11px/1.45 "Microsoft YaHei",sans-serif;letter-spacing:.08em;color:var(--accent);white-space:nowrap}
+.signature svg,#call .signature .i{width:15px;height:15px}
+.utterance .signature{margin-bottom:2px}
+.utterance>span,.entry>span,#options button,#notice[class]:not([class=""]) #notice-text{font:var(--copy);color:var(--words)}
+#notice[class]:not([class=""]){display:flex;gap:8px;align-items:center;max-width:min(94vw,510px)}
+#notice[class]:not([class=""]) #notice-text{font-size:12px}
+#call #invite{color:var(--words)}
+#oracle-choices{margin-top:10px;color:var(--gold)}
+#options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:5px}
+#options button{padding:8px;background:#373c32;border-color:#edc67d70}
+#options button:hover{background:#56513c}
 #options button:last-child:nth-child(odd){grid-column:1/-1}
 #wisdom,#llm-apply{background:#326457;border-color:#92bf91aa}
 #wisdom .i{color:var(--gold)}
@@ -184,6 +228,21 @@ footer{gap:4px}
 #call{padding:4px 7px;font-size:11px;gap:4px}
 #intent{font-size:11px}
 #overview .i{width:19px;height:19px}
+#powers{padding:4px 8px;gap:5px}
+#powers svg{width:17px;height:17px}
+#powers b{font-size:12px}
+.school{gap:5px}
+dialog[data-tab=powers] article{padding:6px 9px 8px}
+.school button{grid-template-columns:24px 1fr;padding:6px 5px;gap:3px 5px}
+.school small,.school .explain{font-size:10.5px}
+.school b{font-size:12px}
+.starhead{gap:6px;flex-wrap:wrap}
+.starhead button{padding:5px}
+.glyph{height:24px}
+.glyph svg,#aim-rune svg{width:16px;height:16px}
+#targeting{gap:4px;padding:5px}
+#targeting button{padding:4px 5px;font-size:11px}
+#aim-hint{font-size:11px}
 article{padding:12px}
 .title{padding:4px 7px 4px 12px}
 .dest button,#options button{padding:6px}
@@ -197,6 +256,14 @@ article{padding:12px}
 .actions button{padding-inline:2px}
 }
 @media(max-height:430px){
+dialog[data-tab=powers] article{padding-block:4px}
+dialog[data-tab=powers] .title{padding-block:1px}
+.school{gap:4px;margin-bottom:5px}
+.school .explain{display:none}
+.school .brief{display:block;grid-column:1/-1;font-size:11px;color:#d7e6de}
+.school button{padding:3px 5px;row-gap:2px}
+.starhead{margin-bottom:4px}
+.starhead button{min-height:25px;padding:2px 6px}
 dialog[data-tab=welcome] article{padding:3px 10px 10px}
 [data-tab=welcome] .title{padding:0 9px 0 12px}
 .lantern,.endpoint label small{display:none}

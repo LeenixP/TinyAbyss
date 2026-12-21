@@ -6,6 +6,8 @@ import { ground, type Land } from './map'
 import { beam, bridge, camp, cottage, resource, ruins } from './scenery-kit'
 import { details, meadow, nightLights, partition, stream, woods } from './scenery-land'
 import { workshops } from './scenery-workshops'
+import { divineFx } from './divine-fx'
+import { causeways } from './causeways'
 
 function homestead(land:Land, m:Masonry, glow:Masonry, root:T.Group){
   const {x,z}=land.sites[0]
@@ -72,6 +74,7 @@ export function createScenery(scene:T.Scene, land:Land){
   for(const b of land.bridges)bridge(decor,lights,b.x,b.z)
   const fire=homestead(land,decor,lights,root)
   const grow=workshops(root,land)
+  const wonders=divineFx(root,land),terrain=causeways(root,land)
   const ruin=land.sites[2]
   ruins(decor,lights,ruin.x,ground(land,ruin.x,ruin.z-2.15),ruin.z-2.15)
   partition(root,decor.mesh())
@@ -124,6 +127,8 @@ export function createScenery(scene:T.Scene, land:Land){
       wind.value=low?0:w.time
       fire(w,low,day)
       grow(w)
+      terrain(w,low)
+      wonders(w,low)
       for(let i=0;i<variants.length;i++){
         const visible=i===0 ? w.level-1 : Number(w.sites[i].readyAt>w.time)
         for(let j=0;j<variants[i].length;j++)variants[i][j].visible=visible===j

@@ -10,13 +10,14 @@ test('旧版 JSON 迁移关系与既有记忆，新版带长期档案和独立�
   const legacy=JSON.parse(encode({w,known}))
   legacy.version=2
   delete legacy.w.chronicle
+  delete legacy.w.divine
   const migrated=restore(JSON.stringify(legacy))
   assert.deepEqual(migrated.w.society,w.society)
   assert.deepEqual(migrated.w.mind,w.mind)
   assert.ok(migrated.w.chronicle)
   const id='cbfd1881-d598-4a70-b4c1-aaa1095ae567'
   const data=JSON.parse(encode({...migrated,id}))
-  assert.equal(data.version,3)
+  assert.equal(data.version,4)
   const copy=restore(JSON.stringify(data))
   assert.equal(copy.id,id)
   assert.deepEqual(copy.w,migrated.w)

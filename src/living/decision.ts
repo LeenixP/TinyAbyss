@@ -13,7 +13,7 @@ type Common={
 export type Strategy={task:'strategy',availableGoals:string[],plans:Record<string,string[]>,currentGoal:string}
 export type DecisionRequest=Common&(
   Strategy|
-  {task:'dialogue',exchange:string,reply:string}|
+  {task:'dialogue',heroAsked?:string,guardianSaid?:string,reply:string}|
   {task:'options',availableOptions:string[],labels:Record<string,string>}|
   {task:'reaction',incident:string}|
   {task:'summary',episodes:string[]}
@@ -31,6 +31,22 @@ export const clean=(s:unknown):s is string=>typeof s==='string'&&s.length>0&&s.l
 function exactly(o:object,fields:string[]){
   return Object.keys(o).length===fields.length&&fields.every(k=>Object.hasOwn(o,k))
 }
+// 神谕先有本地答复。只接收洛安本人的一句补充，杜绝第二个说话人冒充守护者。
+function heroDetail(r:Extract<DecisionRequest,{task:'dialogue'}>,line:string){
+  if(!r.guardianSaid)return line===r.reply
+  if(line.length>40||r.reply.length+line.length>86||!line.includes('我')||
+    /[你您：:]|洛安|玩家|神谕|(?:我是|作为|身为)守护[者神]|我(?:改变主意|反悔)/.test(line))return false
+  // 这句只用于当下的语气。战果、物品和旧事由本地答复及事件记录提供。
+  if(/击败|打败|杀死|获得|捡到|带回了|曾经|上次|昨天|去年|\d/.test(line))return false
+  const traits=r.perception.personality
+  if(typeof traits!=='string'&&traits.courage<40&&/无所畏惧|毫不害怕|不怕死/.test(line))return false
+  const normalize=(s:string)=>s.replace(/[\p{P}\s]/gu,'')
+  const detail=normalize(line.replace(/^守护者[，,]\s*/,'')),words=normalize(r.guardianSaid+r.reply)
+  if(detail.length<3||words.includes(detail)||detail.includes(normalize(r.reply)))return false
+  // 例如「我会自己判断」后不能再拼上「我不会自己判断」。
+  if(/我不/.test(detail)&&words.includes(detail.replace('我不','我')))return false
+  return true
+}
 export function validResult(r:DecisionRequest,d:DecisionResult){
   if(!d||d.task!==r.task)return false
   switch(d.task){
@@ -46,6 +62,8 @@ export function validResult(r:DecisionRequest,d:DecisionResult){
       d.options.length>=3&&d.options.length<=4&&new Set(d.options).size===d.options.length&&
       d.options.every(k=>r.availableOptions.includes(k))
     case 'summary':return exactly(d,['task','summary'])&&clean(d.summary)
+    case 'dialogue':return r.task==='dialogue'&&exactly(d,['task','message'])&&clean(d.message)&&
+      (d.message===r.reply||heroDetail(r,d.message))
     default:return exactly(d,['task','message'])&&clean(d.message)
   }
 }

@@ -10,7 +10,7 @@ export const goals={
   rescue:'接应遇险商人', trade:'互通有无', vigil:'点燃守夜星灯'
 }
 export type Goal=keyof typeof goals
-export const kinds=['danger','discovery','promise','achievement','friend','fall','lesson','gift'] as const
+export const kinds=['danger','discovery','promise','achievement','friend','fall','lesson','gift','miracle'] as const
 type Memory={time:number,text:string,kind:typeof kinds[number],importance:number,site:number}
 export const adviceIds=['pledge','home','bold','safe','help','trust','news','wish','survey','relic','watch','vigil','trade'] as const
 export type Advice=typeof adviceIds[number]
@@ -105,7 +105,8 @@ export function goalTitle(w:World){
 export function reflection(w:World){
   const m=w.mind
   if(!w.hero.hp)return '得等人来接我了。下回出门，我想多带一包药。'
-  if(m.voice)return m.voice
+  const recent=m.memories[0]
+  if(recent?.kind==='miracle'&&w.time-recent.time<9)return recent.text+'。'
   if(m.needs.safety>68)return w.bag.herb?'先把伤包扎好，再走下一段。':'身上没有药了，不能再硬撑。'
   if(m.returning)return '这一路有了收获，先把它平安带回去。'
   if(w.restUntil&&m.memories.length)return '坐在火边，又想起了那一刻。'+m.memories[0].text

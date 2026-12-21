@@ -3,7 +3,7 @@ import { adviceIds,goals,kinds,type Advice,type Mind } from './mind'
 
 type Memory=Mind['memories'][number]
 type Conversation=Mind['history'][number]
-const merchantEvents=['meet','rescue','gift','loss','trade','lamp','legacy'] as const
+const merchantEvents=['meet','rescue','gift','loss','trade','lamp','legacy','miracle'] as const
 export type MerchantEvent=typeof merchantEvents[number]
 type Entry<K>={kind:K,site:number,text:string,first:number,last:number,count:number}
 type Exchange={

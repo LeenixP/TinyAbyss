@@ -3,7 +3,7 @@ import { validResult,type DecisionProvider,type DecisionRequest,type DecisionRes
 
 const formats={
   strategy:'从 availableGoals 选一项，逐字保留 plans[goal] 全部步骤，仅筹集顺序可调。{"goal":"…","plan":["…"],"thought":"一句角色独白"}',
-  dialogue:'回应神谕，尊重 reply 的决定。{"message":"…"}',
+  dialogue:'guardianSaid 是守护者对你说的话，heroDecision 是你已给出的答复。按人格、情绪与已知经历，用第一人称「我」只补一句当下感受。不改决定、不复述、不添人名地点或往事、不用第二人称。{"message":"…"}',
   options:'从 availableOptions 选择三至四个不同 ID。{"options":["…"]}',
   reaction:'回应 incident。{"message":"…"}',
   summary:'把 episodes 浓缩成一句回忆。{"summary":"…"}'
@@ -25,7 +25,7 @@ function contextFor(req:DecisionRequest){
   const exclude=req.task==='reaction'?req.incident:req.task==='dialogue'?req.reply:null
   const memories=p.memories.length?p.memories.filter(t=>t!==exclude):undefined
   if(req.task==='reaction')return {...social,memories,incident:req.incident}
-  if(req.task==='dialogue')return {...social,memories,exchange:req.exchange,reply:req.reply}
+  if(req.task==='dialogue')return {...social,memories,heroAsked:req.heroAsked,guardianSaid:req.guardianSaid,heroDecision:req.reply}
   const goals={currentGoal:req.currentGoal,availableGoals:req.availableGoals}
   if(actor==='merchant')return {...situation,...goals,memories}
   const stock=(s?:Record<string,number>)=>s&&{wood:s.wood,ore:s.ore,herb:s.herb,gold:s.gold}

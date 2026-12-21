@@ -64,7 +64,14 @@ try{
   const responded=await read(capture)
   assert.equal(responded.w.mind.history.length,1)
   assert.equal(responded.w.mind.goal,'survey')
-  assert.equal(await capture.textContent('#message'),'你 · '+responded.w.mind.history[0].choice)
+  assert.equal(await capture.textContent('#message'),responded.w.mind.history[0].choice)
+  assert.equal(await capture.textContent('#reply'),responded.w.mind.history[0].reply)
+  assert.equal(await capture.locator('.speech .guardian b').textContent(),'守护神 · 你')
+  assert.equal(await capture.locator('.speech .luoan b').textContent(),'洛安')
+  assert.ok(await capture.evaluate(()=>{
+    const style=id=>getComputedStyle(document.getElementById(id))
+    return style('reply').fontFamily!==style('message').fontFamily&&style('reply').color!==style('message').color
+  }))
   await snap(capture,'oracle-answer')
   await click(capture,'leave')
   await advance(90)
@@ -104,7 +111,7 @@ try{
   await snap(capture,'journey')
   await advance(30*480)
   const built=await read(capture)
-  assert.equal(built.version,3)
+  assert.equal(built.version,4)
   assert.ok(built.w.chronicle.hero.length&&built.w.chronicle.merchant.length)
   assert.ok(built.w.trips>2&&built.w.bow&&built.w.kills>0&&built.w.level===3)
   assert.ok(built.w.society.built.beacon&&built.w.society.rescues&&built.w.society.gifts)
@@ -114,6 +121,11 @@ try{
   await snap(capture,'lodge-complete')
   for(const tab of ['portrait','mind','memory','home','log']){
     await click(capture,tab)
+    if(tab==='mind')assert.match(await capture.textContent('article .inner .signature'),/心声/)
+    if(tab==='log'){
+      assert.match(await capture.textContent('article .trader .signature'),/绮罗/)
+      assert.match(await capture.textContent('article .worldEvent .signature'),/世界/)
+    }
     await snap(capture,'valley-'+tab)
     await click(capture,'close')
   }

@@ -49,6 +49,14 @@ function remember(w:World,text:string,event?:MerchantEvent,site=-1){
   s.revision++
   record(w,'绮罗 · '+text)
 }
+export function merchantWitness(w:World,text:string,violent:boolean){
+  const s=w.society
+  if(violent){
+    s.danger[s.cargo]=Math.max(s.danger[s.cargo],w.time+45)
+    if(s.plan===s.cargo)s.plan=null
+  }
+  remember(w,text,'miracle')
+}
 export function nextFacility(w:World){
   if(w.level<3)return null
   return facilities.find(f=>!w.society.built[f.id])??null

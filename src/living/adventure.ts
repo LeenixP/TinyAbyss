@@ -3,6 +3,7 @@ import { clearLine, dist, route, walkable, type Land, type Point } from './map'
 
 import { createSociety, stockLimit, type Society } from './society'
 import { createChronicle, type Chronicle } from './chronicle'
+import { advanceDivine, blessed, fleeFire, newDivine, type Divine } from './divine'
 import { ask, building, decide, discovered, finish, injured, newMind, observeRoad, remember, riskThreshold, upkeep, type Mind } from './mind'
 import { choose,homecoming,prepare,returnHome,socialStep,wayfarer } from './expedition'
 
@@ -17,7 +18,7 @@ export type Stock={wood:number,ore:number,herb:number,gold:number}
 export type World={
   seed:number,time:number,hero:Actor,actors:Actor[],level:number,
   sites:{seen:boolean,readyAt:number}[],arrows:(Point & {from:Point,to:Point,owner:number})[],rng:number,
-  mind:Mind,society:Society,chronicle:Chronicle,stance:'safe'|'bold'|'balanced',weapon:Weapon,bow:boolean,rank:number,xp:number,
+  mind:Mind,society:Society,chronicle:Chronicle,divine:Divine,stance:'safe'|'bold'|'balanced',weapon:Weapon,bow:boolean,rank:number,xp:number,
   bag:Stock,stock:Stock,trips:number,kills:number,falls:number,goal:Point|null,site:number,
   intent:string,log:{time:number,text:string}[],restUntil:number
 }
@@ -44,7 +45,7 @@ export function createWorld(l:Land):World {
   const forest=l.sites.find(s=>s.kind==='wood' && s.x<0)!
   const w:World={seed:l.seed,time:0,hero:actor(0,'hero',home),actors:[],level:1,
     sites:l.sites.map(s=>({seen:dist(s,home)<5,readyAt:0})),arrows:[],rng:l.seed,
-    mind:newMind(l.seed),society:createSociety(l),chronicle:createChronicle(),
+    mind:newMind(l.seed),society:createSociety(l),chronicle:createChronicle(),divine:newDivine(),
     stance:'balanced',weapon:'sword',bow:false,rank:1,xp:0,bag:empty(),stock:empty(),
     trips:0,kills:0,falls:0,goal:null,site:-1,intent:'在炉火边整装',log:[],restUntil:1.5}
   const add=(kind:Actor['kind'],x:number,z:number)=>{
@@ -167,6 +168,12 @@ function harm(w:World,a:Actor,b:Actor){
     power=Math.max(1,power-7)
   }
   if(!b.id && w.weapon==='sword') power-=3
+  if(!b.id && blessed(w))power=Math.ceil(power/2)
+  applyDamage(w,b,power,a)
+}
+// 世界伤害与普通攻击共享死亡、在途箭及再生规则，神迹不代领英雄战利品。
+function applyDamage(w:World,b:Actor,power:number,a?:Actor){
+  if(!b.hp)return
   b.hp=Math.max(0,b.hp-Math.max(1,power))
   b.hitAt=w.time
   if(b.hp) return
@@ -180,7 +187,8 @@ function harm(w:World,a:Actor,b:Actor){
     for(const key of keys) w.bag[key]=Math.floor(w.bag[key]/2)
     note(w,'负伤倒下，遗失半包行囊')
     w.intent='负伤 · 等待救援'
-  }else if(!a.id){
+  }else if(!a)return
+  else if(!a.id){
     w.kills++
     const n=1+Math.floor(chance(w)*3)
     w.bag.gold+=n
@@ -259,6 +267,7 @@ function fight(w:World,l:Land,a:Actor,b:Actor){
 }
 function wild(w:World,l:Land,all:Actor[],a:Actor){
   const cfg=stats[a.kind],deer=a.kind==='deer'
+  if(fleeFire(w,l,a)){advance(w,a,cfg.speed,true);return}
   const hurt=a.kind==='goblin' && a.hp<=10
   const fromSpawn=dist(a,a.spawn)
   // 脱战后整段回防，防止在追击边界每帧转向。
@@ -382,7 +391,11 @@ function adventure(w:World,l:Land){
   }
   if(h.target>=0){h.route=[];h.target=-1}
   if(h.action==='gather'){
-    if(w.time-h.since>=1.7) collect(w,l)
+    // 天火可能在采集动作中烧掉资源，结算前复核。
+    if(w.sites[w.site].readyAt>w.time){
+      clearGoal(w);act(w,h,'idle')
+      w.intent='资源受损，重新打算'
+    }else if(w.time-h.since>=1.7)collect(w,l)
     return
   }
   if(!w.goal)choose(w,l)
@@ -409,6 +422,7 @@ function adventure(w:World,l:Land){
 
 export function step(w:World,l:Land){
   w.time+=DT
+  advanceDivine(w,l,applyDamage)
   upkeep(w)
   const before=w.falls
   const all=[w.hero,...w.actors]

@@ -1,5 +1,6 @@
 import { createWorld, capacity, load, type World, type Actor } from './adventure'
-import { makeLand, type Point, type Land, dist } from './map'
+import { makeLand, setFords, type Point, type Land, dist } from './map'
+import { fordMask, miracleInput, newDivine, validDivine } from './divine'
 
 import { validSociety } from './society'
 import { goals,kinds,adviceIds,type Mind } from './mind'
@@ -18,7 +19,7 @@ export function chart(known:number[],p:Point){
       if((i*2-23-p.x)**2+(j*2-15-p.z)**2<29)known[j*24+i]=1
 }
 export function encode({w,known,id}:Journey){
-  return JSON.stringify({format:'TinyAbyss/Living',version:3,id,w,known})
+  return JSON.stringify({format:'TinyAbyss/Living',version:4,id,w,known})
 }
 const uint=(n:number,max=0xffffffff,min=0)=>Number.isInteger(n)&&n>=min&&n<=max
 const real=(n:number,min=0,max=1e10)=>Number.isFinite(n)&&n>=min&&n<=max
@@ -64,7 +65,7 @@ function validateMind(w:World){
     ['hero','merchant','guardian','frequency'].includes(r.actor)&&
     ['strategy','dialogue','reaction','options','summary','input'].includes(r.task)&&
     uint(r.tick,Math.round(w.time*30),i?m.records[i-1].tick:0)&&[r.goal,r.thought,r.message].every(label)&&
-    strings(r.plan,8)&&strings(r.options,4)))
+    strings(r.plan,8)&&strings(r.options,4)&&(!r.goal.startsWith('miracle-')||miracleInput(r))))
 }
 export function restore(raw:string):Loaded{
   check(typeof raw==='string'&&raw.length<=MAX_SAVE_BYTES&&new TextEncoder().encode(raw).length<=MAX_SAVE_BYTES)
@@ -72,9 +73,9 @@ export function restore(raw:string):Loaded{
     check(!/^(?:api[_-]?key|authorization|bearer|__proto__)$/i.test(key))
     return value
   })
-  check(data?.format==='TinyAbyss/Living'&&[1,2,3].includes(data.version))
+  check(data?.format==='TinyAbyss/Living'&&[1,2,3,4].includes(data.version))
   const {w,known,id}=data as Journey
-  check(id===undefined||data.version===3&&typeof id==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id))
+  check(id===undefined||data.version>=3&&typeof id==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id))
   check(Array.isArray(known)&&known.length===384&&known.every(n=>n===0||n===1))
   check(w&&uint(w.seed)&&uint(w.rng)&&real(w.time)&&real(w.restUntil))
   const land=makeLand(w.seed),base=createWorld(land)
@@ -103,6 +104,12 @@ export function restore(raw:string):Loaded{
     w.intent='回想旧日足迹，重新打算'
   }
   check(Object.keys(w).every(k=>Object.hasOwn(base,k)))
+  if(data.version<4){
+    check(!Object.hasOwn(w,'divine'))
+    w.divine=newDivine()
+  }
+  check(validDivine(w))
+  setFords(land,fordMask(w.divine))
   validateMind(w)
   check(validSociety(w,land))
   if(data.version<3){

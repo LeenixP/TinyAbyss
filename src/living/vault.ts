@@ -141,7 +141,7 @@ export class Vault{
     const files=await inspect(dir)
     const latest=valid(files.world)
     if(!latest||latest.id!==id||await stamp(files)!==link.stamp||latest.w.time>start.time||
-      (latest.w.time===start.time&&files.world!==start.raw)){
+      (latest.w.time===start.time&&encode(latest)!==start.raw)){
       this.message=conflict
       return
     }

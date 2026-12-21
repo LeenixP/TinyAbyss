@@ -1,5 +1,9 @@
 # 当前任务
 
+## v2.0 W12–W13 守护神交互 · 2026-12-21
+
+接续 1d82eba。守护神建议与世界干预分开。五类署名、同一轮洛安答复合并、八项神力、普通与自由创造、动态石道与神迹记忆已接入。`.tmp/v2/index.html` 直接打开。存档格式 4 接收 1–3，v1.x 保持隔离。
+
 ## v2.0 W11 低成本认知与实测完成 · 2026-12-21
 
 在 `feature/v2.0-living-world` 接续 W10 `fa656cd`。最新游戏 `.tmp/v2/index.html`。已完成双层记忆、本机文件备份、自动及手动恢复、费用优化与真实接口验证。见[操作](../docs/design/LIVING_WORLD.md)、[模型设置](../docs/development/LIVING_API.md)、[成本与实测](../docs/reports/LIVING_MEMORY.md)。下一步等本人试玩，未推送或发布。

@@ -10,6 +10,8 @@ import { restore, encode, chart, KEY, MAX_SAVE_BYTES, Session, type Loaded } fro
 import { markdown } from './chronicle'
 import { Vault } from './vault'
 import { View } from './view'
+import { cast, powers,unavailable, type Power } from './divine'
+import { rune,tints } from './powers-ui'
 import { setup, update, contents, el, text, icon, frequency, refreshOracle, type Tab } from './hud'
 
 const params=new URLSearchParams(location.search)
@@ -41,6 +43,22 @@ const wisdom=new Wisdom(provider,capture?null:local(),message=>{
   wisdom.tick()
 })
 let reply=''
+let repeat=false
+function target(k:Power|null){
+  view.aiming=k
+  view.cursor=null
+  document.body.classList.toggle('aiming',!!k)
+  el('targeting').hidden=!k
+  el('hint').hidden=true
+  if(k){
+    el('aim-rune').innerHTML=rune(k)
+    text('aim-name',powers[k].title)
+    el('targeting').style.setProperty('--spell',tints[k])
+    if(k==='ford'||k==='sink')view.focus('atlas')
+    if(k==='bless')view.focus('follow')
+  }
+  dirty=true
+}
 let speed=1,low=false,paused=capture,tab:Tab|null=null
 const preference=KEY+'.display'
 if(!capture)try{
@@ -73,6 +91,7 @@ function pause(state:boolean){
   dirty=true
 }
 function panel(name:Tab){
+  if(view.aiming)target(null)
   const changed=name!==tab
   tab=name
   contents(name,game,low,sound.enabled,session.status)
@@ -174,7 +193,13 @@ async function backupAction(key:string){
 function command(key:string,choiceId?:string){
   const {w,land}=game
   sound.play('click')
-  if(key.startsWith('say-')&&tab==='oracle'&&!reply&&choiceId){
+  if(key.startsWith('power-')&&tab==='powers'){
+    const k=key.slice(6) as Power
+    if(!Object.hasOwn(powers,k)||unavailable(w,k))return
+    close()
+    target(k)
+  }
+  else if(key.startsWith('say-')&&tab==='oracle'&&!reply&&choiceId){
     reply=answer(w,land,choiceId)
     cognition.poll(w,land)
     refreshOracle(game,paused,reply)
@@ -188,6 +213,18 @@ function command(key:string,choiceId?:string){
     panel('settings')
   }
   else switch(key){
+    case 'powers':case 'choose-power':panel('powers');break
+    case 'creative':
+      if(tab==='powers'&&!conflict()){
+        cast(w,land,{kind:'creative',enabled:!w.divine.creative})
+        panel('powers')
+      }
+      break
+    case 'repeat':
+      repeat=!repeat
+      el('repeat').setAttribute('aria-pressed',String(repeat))
+      break
+    case 'cancel-aim':target(null);break
     case 'settings':case 'mind':case 'home':case 'oracle':case 'log':case 'memory':case 'profile':case 'backup':panel(key);break
     case 'intelligence':case 'wisdom':panel('wisdom');break
     case 'talk':case 'again':case 'call':panel('oracle');break
@@ -239,11 +276,18 @@ file.addEventListener('change',async()=>{
 })
 document.addEventListener('keydown',e=>{
   if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||dialog.open)return
+  if(e.code==='Escape'&&view.aiming){e.preventDefault();target(null);return}
   if(e.code==='Space'){e.preventDefault();command('pause')}
   if(e.code==='KeyM')command('atlas')
   if(e.code==='KeyF')command('hero')
 })
 const field=el('field')
+document.addEventListener('contextmenu',e=>{
+  if(!view.aiming)return
+  e.preventDefault()
+  pointer=null
+  target(null)
+})
 let pointer:{x:number,y:number,id:number,moved:boolean}|null=null
 field.addEventListener('pointerdown',e=>{
   if(e.button!==0||pointer)return
@@ -251,6 +295,10 @@ field.addEventListener('pointerdown',e=>{
   pointer={x:e.clientX,y:e.clientY,id:e.pointerId,moved:false}
 })
 field.addEventListener('pointermove',e=>{
+  if(view.aiming){
+    view.cursor={x:e.clientX,y:e.clientY}
+    dirty=true
+  }
   if(!pointer||e.pointerId!==pointer.id)return
   const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
   if(!pointer.moved&&Math.hypot(dx,dy)<4)return
@@ -263,6 +311,20 @@ field.addEventListener('pointerup',e=>{
   const clicked=!pointer.moved
   pointer=null
   if(!clicked)return
+  if(view.aiming){
+    const {w,land}=game,k=view.aiming
+    if(conflict()){target(null);return}
+    view.cursor={x:e.clientX,y:e.clientY}
+    const {action,point,problem}=view.spellTarget(e.clientX,e.clientY,w,k)
+    if(problem||!cast(w,land,action)){hint(problem||'目标已变化，请重新选择');dirty=true;return}
+    if(!repeat&&!e.shiftKey){
+      target(null)
+      if(k==='bless'||k==='heal'&&Math.hypot(point.x-w.hero.x,point.z-w.hero.z)<1.7)view.focus('follow')
+      else view.lookAt(point,k==='rain'||k==='shower'?15:12)
+    }
+    sound.play(k==='bolt'||k==='rain'?'slash':k==='heal'||k==='bless'?'heal':'grow')
+    save();dirty=true;return
+  }
   const picked=view.pick(e.clientX,e.clientY,game.w)
   if(!picked)return
   el('hint').hidden=true
@@ -306,6 +368,12 @@ function draw(dt:number){
   const start=performance.now()
   view.render(game,dt,low)
   update(game,capture?'ok':session.status,paused,view.mode,view.watchId)
+  if(view.aiming){
+    const k=view.aiming,d=game.w.divine
+    const amount=d.creative?'无限星辉':'✦ '+d.light+'　消耗 '+powers[k].cost
+    text('aim-hint',(view.aimMessage||(repeat?'点击连施 · 右键结束':'点击施放 · 右键取消'))+'\n'+amount)
+    el('aim-hint').classList.toggle('bad',view.aimInvalid)
+  }
   if(probe){
     samples.push(performance.now()-start)
     if(samples.length>1000)samples.shift()
@@ -324,7 +392,8 @@ function animate(now:number){
     lastConversation=now
   }
   if(!paused&&(!tab||tab==='oracle')){
-    acc+=dt*speed
+    // 单次瞄准时给玩家观察窗口，连续施法和普通观察保留所选倍速。
+    acc+=dt*(view.aiming&&!repeat?.3:speed)
     const n=Math.floor(acc/DT)
     if(n){advance(n);acc-=n*DT}
     if(now-lastSave>2000){save();lastSave=now}

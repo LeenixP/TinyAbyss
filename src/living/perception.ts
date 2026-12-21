@@ -31,8 +31,8 @@ export function envelope(w:World,l:Land,actor:'hero'|'merchant',limit=4){
   // 鹿离开视野不会让战略过期。新敌人、遇袭、能力或资源变化必须重新判断。
   const dangers=hero?w.actors.filter(a=>a.kind!=='deer'&&a.hp&&dist(w.hero,a)<5.8&&clearLine(l,w.hero,a))
     .map(a=>[a.id,a.target===0]):[]
-  const snapshot=hero?JSON.stringify([m.goal,m.started,w.hero.hitAt,w.falls,w.rank,w.level,w.bow,
-    dangers,perception.interaction,w.bag,w.stock,m.revision]):JSON.stringify([s.phase,s.plan,s.deadline,s.revision])
+  const snapshot=JSON.stringify([w.divine.revision,hero?[m.goal,m.started,w.hero.hitAt,w.falls,w.rank,w.level,w.bow,
+    dangers,perception.interaction,w.bag,w.stock,m.revision]:[s.phase,s.plan,s.deadline,s.revision]])
   return {actor,world:w.seed,tick,version,snapshot,event:m.event,id:[w.seed,actor,tick,version].join('-'),perception}
 }
 export function strategyRequest(w:World,l:Land,availableGoals:string[],plans:Record<string,string[]>,limit=4):DecisionRequest{

@@ -60,6 +60,7 @@ const server=createServer(async(req,res)=>{
       assert.ok(!('chronicle' in context||'archive' in context||'history' in context))
       if(context.task!=='strategy')assert.ok(!('inventory' in context||'stock' in context||'known' in context))
       if(context.task==='options')assert.ok(!('memories' in context))
+      if(context.task==='dialogue')assert.ok(context.guardianSaid&&context.heroDecision&&!('exchange' in context))
     }
     if(context?.actor==='merchant')assert.ok(!('guardianTrust' in context||'inventory' in context||'stock' in context))
     posts.push({test,authorized,path,model,task:probe?'probe':context.task,actor:context?.actor,effort:body.reasoning_effort})
@@ -73,7 +74,8 @@ const server=createServer(async(req,res)=>{
       res.end(JSON.stringify({error:{code:error[1],message:'拒绝请求'}}));return
     }
     if(test==='malformed'){res.end('{"choices":[]}');return}
-    const content=probe?'OK':JSON.stringify(decision(context))
+    const content=probe?'OK':JSON.stringify(test==='delay'&&context.task==='dialogue'?
+      {message:'嗯，你心里有数就好。松林北边风大，路上多留神。'}:decision(context))
     res.end(JSON.stringify({model,choices:[{message:{role:'assistant',content}}],
       usage:{prompt_tokens:41,completion_tokens:11,total_tokens:52}}))
   }catch{
@@ -239,7 +241,11 @@ try{
   report.duringRequest={start:before.time,after:during.time}
   assert.ok(during.time>before.time+.15&&
     Math.hypot(before.society.merchant.x-during.society.merchant.x,before.society.merchant.z-during.society.merchant.z)>.15)
-  await wait(600)
+  await p.waitForFunction(()=>document.querySelector('#intelligence').dataset.state==='fallback')
+  assert.equal(await p.textContent('#reply'),before.mind.history[0].reply)
+  assert.equal(await p.textContent('#message'),before.mind.history[0].choice)
+  assert.ok(!(await p.textContent('.speech')).includes('你心里有数'))
+  assert.ok(!(await read(p)).mind.records.some(r=>r.task==='dialogue'))
   await click(p,'again','say-0')
   await wait(180)
   assert.equal(posts.length,beforeOpen+1)
@@ -329,6 +335,11 @@ try{
   await p.waitForFunction(()=>document.querySelector('#say-0')?.dataset.choiceId.startsWith(valley.read().w.mind.serial+'-'))
   await click(p,'say-0')
   await accepted(p,'dialogue',checkpoint)
+  const merged=(await read(p)).mind.history[0].reply
+  assert.equal(merged.split('我会记着这番话，也会当心脚下。').length,2)
+  await p.waitForFunction(expected=>document.querySelector('#reply')?.textContent===expected,merged)
+  assert.equal(await p.locator('.speech .luoan:visible').count(),1)
+  assert.equal(await p.locator('.speech .guardian:visible').count(),1)
   for(const [task,effort] of Object.entries({strategy:'medium',options:'low',dialogue:'medium'}))
     assert.ok(posts.some(r=>r.model==='valley-next'&&r.task===task&&r.effort===effort))
   await p.waitForSelector('#hint',{state:'hidden'})

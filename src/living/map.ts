@@ -3,6 +3,7 @@ export type Site = Point & { id:number, kind:'home'|'wood'|'ore'|'herb'|'camp'|'
 type Disc = Point & {r:number}
 export type Land = {
   seed:number, sites:Site[], bridges:Point[], roads:Point[][], trees:Point[], rocks:Point[],
+  fordMask:number, crossings:Point[],
   obstacles:Map<number,Disc[]>, costs:Float32Array, edges:Uint8Array
 }
 export function dist(a:Point,b:Point){return Math.hypot(a.x-b.x,a.z-b.z)}
@@ -12,8 +13,14 @@ const smooth=(t:number)=>t*t*(3-2*t)
 export function river(l:Land,z:number){
   return 1.26*Math.sin(z*.28+.24)+.37*Math.sin(z*.55+(l.seed%37)/9)
 }
+const fordZ=[-1,-12,11]
+export function fordSite(l:Land,id:number):Point{
+  if(!Number.isInteger(id)||id<0||id>=fordZ.length)throw new RangeError('无效的浅滩')
+  const z=fordZ[id]
+  return pt(river(l,z),z)
+}
 function crossing(l:Land,x:number,z:number){
-  return l.bridges.find(b=>Math.abs(b.z-z)<1.2 && Math.abs(x-b.x)<2.6)
+  return l.crossings.find(b=>Math.abs(b.z-z)<1.2 && Math.abs(x-b.x)<2.6)
 }
 export function ground(l:Land,x:number,z:number){
   const edge=Math.abs(x-river(l,z))
@@ -52,7 +59,7 @@ function block(l:Land,p:Point,r:number){
 const empty:Disc[]=[]
 export function walkable(l:Land,x:number,z:number){
   if(!(Math.abs(x)<=22 && Math.abs(z)<=14))return false
-  if(Math.abs(x-river(l,z))<2.05 && !l.bridges.some(p=>Math.abs(z-p.z)<=.83))return false
+  if(Math.abs(x-river(l,z))<2.05 && !l.crossings.some(p=>Math.abs(z-p.z)<=.83))return false
   for(const b of l.obstacles.get(cell(x,z))??empty)
     if((x-b.x)**2+(z-b.z)**2<b.r*b.r)return false
   return true
@@ -62,7 +69,7 @@ export function clearLine(l:Land,a:Point,b:Point){
   const dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz
   if(d2===0)return true
   // 对角线切入桥边时，精确检查连续线段穿过两条护栏所在直线的位置。
-  if(dz)for(const bridge of l.bridges){
+  if(dz)for(const bridge of l.crossings){
     for(const z of [bridge.z-.83,bridge.z+.83]){
       const t=(z-a.z)/dz
       if(t>0&&t<1&&Math.abs(a.x+t*dx-river(l,z))<2.051)return false
@@ -73,7 +80,7 @@ export function clearLine(l:Land,a:Point,b:Point){
   let prev=-Infinity
   for(let i=0;i<=n;i++){
     const x=a.x+dx*i/n,z=a.z+dz*i/n
-    if(Math.abs(x-river(l,z))<2.05 && !l.bridges.some(p=>Math.abs(z-p.z)<=.83))return false
+    if(Math.abs(x-river(l,z))<2.05 && !l.crossings.some(p=>Math.abs(z-p.z)<=.83))return false
     const key=cell(x,z)
     if(prev===key)continue
     prev=key
@@ -92,7 +99,7 @@ const dirs=[-1,1,-W,W,-W-1,-W+1,W-1,W+1]
 export function makeLand(seed:number):Land{
   let s=seed>>>0
   const rng=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296)
-  const l:Land={seed:seed>>>0,sites:[],trees:[],rocks:[],roads:[],bridges:[],
+  const l:Land={seed:seed>>>0,sites:[],trees:[],rocks:[],roads:[],bridges:[],crossings:[],fordMask:0,
     obstacles:new Map(),costs:new Float32Array(N),edges:new Uint8Array(N)}
   const site=(x:number,z:number,kind:Site['kind'],name:string)=>{
     if(l.sites.length>=3){x+=rng()*1.5-.75;z+=rng()*1.5-.75}
@@ -113,6 +120,7 @@ export function makeLand(seed:number):Land{
   site(-5,-10,'wood','萤火密林')
   for(const p of l.sites.slice(0,3)) block(l,pt(p.x,p.z-2.15),1.65)
   for(const z of [5,-7])l.bridges.push(pt(river(l,z),z))
+  l.crossings=l.bridges.slice()
   const [south,north]=l.bridges
   const span=(b:Point)=>[pt(b.x-3.1,b.z),pt(b.x+3.1,b.z)]
   const bend=()=>rng()*1.4-.7
@@ -135,18 +143,40 @@ export function makeLand(seed:number):Land{
     else l.trees.push(p)
     block(l,p,stone?.66:.48)
   }
-  for(let i=0;i<N;i++){
+  buildGraph(l)
+  return l
+}
+
+// 只更新水中格点和相邻一圈出入边。半米网格，涵盖河流弯曲和两侧斜接点。
+function buildGraph(l:Land,near?:Point){
+  const west=near?Math.floor((near.x-4+22)*2):0,east=near?Math.ceil((near.x+4+22)*2):W-1
+  const from=near?(near.z-1.5+14)*2:0,to=near?(near.z+1.5+14)*2:N/W-1
+  for(let j=from;j<=to;j++)for(let i=j*W+west;i<=j*W+east;i++){
     const {x,z}=point(i)
-    if(walkable(l,x,z))l.costs[i]=roadDistance(l,x,z)<.86?1:1.29
+    l.costs[i]=0
+    l.edges[i]=0
+    if(!walkable(l,x,z))continue
+    const raised=near&&Math.abs(x-river(l,z))<2.05
+    l.costs[i]=raised||roadDistance(l,x,z)<.86?1:1.29
   }
-  for(let i=0;i<N;i++)if(l.costs[i]){
+  for(let row=from;row<=to;row++)for(let i=row*W+west;i<=row*W+east;i++)if(l.costs[i]){
     const a=point(i)
     for(let j=0;j<8;j++){
       const k=i+dirs[j]
       if(l.costs[k]&&Math.abs(i%W-k%W)<=1&&clearLine(l,a,point(k)))l.edges[i]|=1<<j
     }
   }
-  return l
+}
+
+/** 双桥仍只用于巡防和商路灯。所有通行点另由 crossings 提供给路径与碰撞。 */
+export function setFords(l:Land,mask:number):void{
+  if(!Number.isInteger(mask)||mask<0||mask>=(1<<fordZ.length))throw new RangeError('无效的石道状态')
+  const changed=l.fordMask^mask
+  if(!changed)return
+  l.fordMask=mask
+  l.crossings=l.bridges.slice()
+  for(let i=0;i<fordZ.length;i++)if(mask&(1<<i))l.crossings.push(fordSite(l,i))
+  for(let i=0;i<fordZ.length;i++)if(changed&(1<<i))buildGraph(l,fordSite(l,i))
 }
 
 function anchor(l:Land,p:Point){

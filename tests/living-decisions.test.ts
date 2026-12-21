@@ -7,8 +7,89 @@ import { LocalDecisionProvider, MockDecisionProvider } from '../src/living/decis
 import { answer, oracle } from '../src/living/oracle'
 import { OpenAICompatibleProvider } from '../src/living/compatible'
 import { Provider } from '../src/living/provider'
+import { markdown } from '../src/living/chronicle'
+import { encode,restore } from '../src/living/save'
+import { reflection } from '../src/living/mind'
 
 const land=makeLand(42),fresh=()=>createWorld(land)
+function entrusted(){
+  const w=fresh()
+  for(let i=0;i<900&&!w.mind.question;i++)step(w,land)
+  const question=w.mind.question?.text
+  assert.ok(question)
+  const choice=oracle(w,land).find(item=>item.id.endsWith('-trust'))!
+  const local=answer(w,land,choice.id)
+  assert.equal(choice.label,'这次由你自己拿主意')
+  assert.equal(local,'谢谢你愿意放手。我会自己判断。')
+  const req=makeRequest(w,land,'dialogue')
+  return {w,req,local,choice,question}
+}
+test('神谕协议分开陈述洛安提问、守护者原话与洛安的既定答复',async()=>{
+  const {req,question,local,choice}=entrusted()
+  let system='',payload:any
+  const p=new Provider(async({body})=>{
+    const {messages}=JSON.parse(body)
+    system=messages[0].content
+    payload=JSON.parse(messages[1].content)
+    return {status:200,text:JSON.stringify({choices:[{message:{content:'{"message":"嗯，你心里有数就好。松林北边风大，路上多留神。"}'}}]})}
+  })
+  p.configure({baseURL:'http://localhost:8081',model:'fixture',mode:'dialogue'})
+  const candidate=await new OpenAICompatibleProvider(p).decide(req)
+  assert.equal(payload.heroAsked,question)
+  assert.equal(payload.guardianSaid,choice.label)
+  assert.equal(payload.heroDecision,local)
+  assert.ok(!('exchange' in payload))
+  assert.match(system,/第一人称/)
+  assert.equal(candidate,null)
+})
+test('拒绝守护者视角、冒名、重复或冲突的补句，维持本地回答与原有关系',()=>{
+  const {w,req,choice,local}=entrusted()
+  const original=structuredClone(w)
+  for(const message of ['嗯，你心里有数就好。松林北边风大，路上多留神。','愿你一路平安。','洛安，我相信你。',
+    '守护者：我会替你决定。',choice.label,'我会自己判断！',local+'我会自己判断。','我不会自己判断。']){
+    assert.equal(applyCandidate(w,land,req,{task:'dialogue',message}),false,message)
+    assert.deepEqual(w,original)
+  }
+})
+test('只补充当前轮的洛安答复，不占用事件独白。神谕历史、长期档案、读档与回放均一致',()=>{
+  const {w,req,local}=entrusted(),before=structuredClone([w.mind.goal,w.mind.plan,w.mind.trust,w.mind.advice,w.hero])
+  const message='我想先听听松林里的动静。'
+  assert.ok(applyCandidate(w,land,req,{task:'dialogue',message}))
+  const merged=w.mind.history[0].reply
+  assert.equal(merged,local+message)
+  assert.equal(w.mind.voice,'')
+  assert.ok(markdown(w).includes(merged))
+  assert.deepEqual([w.mind.goal,w.mind.plan,w.mind.trust,w.mind.advice,w.hero],before)
+  assert.equal(applyCandidate(w,land,req,{task:'dialogue',message}),false)
+  assert.deepEqual(restore(encode({w,known:Array(384).fill(0)})).w,w)
+  assert.deepEqual(replay(land,w.mind.records,Math.round(w.time*30)),w)
+  const next=oracle(w,land)[0]
+  const reply=answer(w,land,next.id)
+  assert.equal(applyCandidate(w,land,req,{task:'dialogue',message:'我先去探路。'}),false)
+  assert.equal(w.mind.history[0].reply,reply)
+  assert.equal(w.mind.history[1].reply,merged)
+})
+test('未见过的地点、人物、虚构战果、与人格冲突或冒名的补充不进入角色记忆',()=>{
+  const w=fresh()
+  step(w,land)
+  w.mind.traits.courage=20
+  answer(w,land,oracle(w,land)[0].id)
+  const req=makeRequest(w,land,'dialogue')
+  for(const message of ['我想去星陨遗庭。','我会去帮绮罗。','我打败了三头巨龙。','我无所畏惧。','我是守护者。'])
+    assert.equal(applyCandidate(w,land,req,{task:'dialogue',message}),false,message)
+  assert.ok(applyCandidate(w,land,req,{task:'dialogue',message:'我会小心。'}))
+})
+test('事件发言与内心独白分开，旧世界快照不会被神迹后复用',()=>{
+  const w=fresh()
+  step(w,land)
+  const original=reflection(w),req=makeRequest(w,land,'reaction')
+  const result={task:'reaction' as const,message:'我听见远处的动静了。'}
+  assert.ok(applyCandidate(w,land,req,result))
+  assert.equal(w.mind.voice,result.message)
+  assert.equal(reflection(w),original)
+  w.divine.revision++
+  assert.ok(!applyCandidate(w,land,req,result))
+})
 test('节约模式打开神谕仅本地生成，主动回应只请求一次，低风险用低档且救援保留高档',async()=>{
   const w=fresh()
   step(w,land)

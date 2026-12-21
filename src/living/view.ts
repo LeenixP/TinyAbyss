@@ -2,7 +2,9 @@ import * as T from 'three'
 import { createCast } from './cast'
 import { createScenery } from './scenery'
 import type { World } from './adventure'
-import { height, type Land, type Point } from './map'
+import {aimAt,centerOf,fordNames,impactRadius,invalidTarget,powers,strikes,type Power} from './divine'
+import {tints} from './powers-ui'
+import { fordSite,height, type Land, type Point } from './map'
 import type { Loaded } from './save'
 
 const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(x,max))
@@ -31,6 +33,10 @@ export class View {
   private showHero=0
   watchId=0
   mode:Mode='follow'
+  aiming:Power|null=null
+  cursor:{x:number,y:number}|null=null
+  aimMessage=''
+  aimInvalid=false
   constructor(private land:Land,hero:Point){
     const root=document.querySelector('#field')!
     root.prepend(this.renderer.domElement)
@@ -70,9 +76,11 @@ export class View {
     this.mode='watch'
   }
   inspect(site:number){
-    const p=this.land.sites[site]
+    this.lookAt(this.land.sites[site])
+  }
+  lookAt(p:Point,zoom=12){
     this.mode='free'
-    this.zoom=12
+    this.zoom=zoom
     this.dest.set(p.x,height(this.land,p.x,p.z)+.6,p.z)
   }
   private get aspectFactor(){return Math.max(1,this.W/this.H*.83)}
@@ -96,6 +104,74 @@ export class View {
   private project(p:Point,rise=0){
     const v=this.pos.set(p.x,height(this.land,p.x,p.z)+rise,p.z).project(this.cam)
     return {x:(v.x+1)*this.W*.5,y:(1-v.y)*this.H*.5}
+  }
+  // 仅显式选择神力后取地面交点。普通拾取始终只返回观察对象。
+  spellTarget(x:number,y:number,w:World,k:Power){
+    const l=this.land
+    let ray=this.unproject(x,y,.46)
+    for(let i=0;i<3;i++)ray=this.unproject(x,y,Math.max(.1,height(l,ray.x,ray.z)))
+    let cursor={x:ray.x,z:ray.z}
+    const wide=this.width>34
+    if(k==='heal'||k==='bless'||k==='bolt'){
+      let nearest=Math.max(11,this.W/this.width*.8)
+      for(const a of [w.hero,...w.actors]){
+        if(!a.hp||k==='bless'&&a.id||k==='heal'&&a.id&&a.kind!=='deer'||
+          k==='bolt'&&(!a.id||a.kind==='deer'))continue
+        const mark=this.project(a,wide?0:.78)
+        const d=Math.hypot(mark.x-x,mark.y-y)
+        if(d<nearest){cursor={x:a.x,z:a.z};nearest=d}
+      }
+    }
+    const action=aimAt(w,l,k,cursor)
+    return {action,point:centerOf(w,l,action),problem:invalidTarget(w,l,action,cursor)}
+  }
+  private drawAim(w:World,k:Power){
+    const g=this.ink,l=this.land
+    const {x,y}=this.cursor??{x:this.W*.5,y:this.H*.5}
+    const {action,point,problem}=this.spellTarget(x,y,w,k)
+    const color=problem?'#ff8977':tints[k]
+    this.aimMessage=problem
+    this.aimInvalid=!!problem
+    g.save()
+    if(k==='ford'||k==='sink'){
+      const id='id' in action?action.id:-1
+      for(let i=0;i<3;i++){
+        const p=fordSite(l,i),s=this.project(p,.4)
+        const ok=!invalidTarget(w,l,{kind:k,id:i})
+        const active=i===id&&!problem
+        g.strokeStyle=active?'#fff4ae':ok?tints[k]:'#bbb9ac'
+        g.fillStyle=active?'#276958f5':'#13242bf5'
+        g.lineWidth=active?3:1.3
+        g.beginPath();g.roundRect(s.x-18,s.y-12,36,24,7);g.fill();g.stroke()
+        g.fillStyle=ok?'#fff6cd':'#a0b3bc'
+        g.fillText(fordNames[i],s.x,s.y)
+        if(active)this.aimMessage=fordNames[i]+' · 点击施放'
+      }
+    }else{
+      const circle=(p:Point,r:number,fill:boolean)=>{
+        g.beginPath()
+        for(let i=0;i<=48;i++){
+          const a=Math.PI*2*i/48
+          const v=this.project({x:p.x+r*Math.cos(a),z:p.z+r*Math.sin(a)},.14)
+          if(i)g.lineTo(v.x,v.y);else g.moveTo(v.x,v.y)
+        }
+        g.closePath()
+        g.fillStyle=color+'26'
+        if(fill)g.fill()
+        g.strokeStyle=color;g.stroke()
+      }
+      g.lineWidth=2;g.shadowColor='#1c211f';g.shadowBlur=3
+      circle(point,powers[k].radius,true)
+      if(k==='rain'){
+        g.setLineDash([4,4]);g.lineWidth=1;g.globalAlpha=.65
+        for(const p of strikes({...point,start:0}))circle(p,impactRadius,false)
+      }
+      const mark=this.project(point,.15)
+      g.setLineDash([]);g.globalAlpha=1
+      g.beginPath();g.arc(mark.x,mark.y,5,0,Math.PI*2)
+      g.fillStyle=color;g.fill();g.strokeStyle='#22302b';g.stroke()
+    }
+    g.restore()
   }
   pick(x:number,y:number,w:World){
     // 生灵和标注只返回观察对象。地面没有可传给模拟层的坐标。
@@ -238,6 +314,7 @@ export class View {
       g.beginPath();g.moveTo(p.x-5,y-6);g.lineTo(p.x,y+1);g.lineTo(p.x+5,y-6);g.lineTo(p.x,y-4)
       g.closePath();g.strokeStyle='#54432b';g.lineWidth=2;g.stroke();g.fillStyle='#ffeb88';g.fill()
     }
+    if(this.aiming)this.drawAim(w,this.aiming)
     if(this.showHero)dot(hero.x,hero.y,12+26*(1-this.showHero),'#fff1a011','#fff1a0')
   }
 }

@@ -1,5 +1,6 @@
 import { step,createWorld,type World } from './adventure'
-import { route,dist,type Land } from './map'
+import { route,dist,makeLand,setFords,type Land } from './map'
+import { cast,fordMask,miracleInput } from './divine'
 import { validResult,MockDecisionProvider,type DecisionProvider,type DecisionRequest,type DecisionResult,type Task } from './decision'
 import { adopt,frontier,proposal,record,reflection,type Goal,type InputRecord,type Mind } from './mind'
 import { applyMerchant,merchantContext } from './society'
@@ -26,7 +27,10 @@ export function makeRequest(w:World,l:Land,task:Task,actor:'hero'|'merchant'='he
     case 'strategy':return {...proposal(w,l,limit),id:base.id,event:m.revision<=1?'major':m.event}
     case 'dialogue':{
       const h=m.history[0]
-      return {...base,task,event:'dialogue',exchange:h?h.question+' '+h.choice:'此刻怎么想？',reply:h?.reply??reflection(w)}
+      const active=h&&h.choice!=='未回应'
+      return {...base,task,event:'dialogue',
+        heroAsked:active&&h.question!=='守护者轻声询问'?h.question:undefined,
+        guardianSaid:active?h.choice:undefined,reply:active?h.reply:reflection(w)}
     }
     case 'options':{
       const labels=Object.fromEntries(choices(w,l))
@@ -57,13 +61,32 @@ export function applyCandidate(w:World,l:Land,r:DecisionRequest,d:DecisionResult
     if(d.task!=='strategy'||!applyMerchant(w,l,d.goal))return false
   }else{
     if(!w.hero.hp)return false
+    // 只使用已知地标和已经相识的人。实际地图始终留在本机，不向模型泄漏未知地点。
+    const words='message' in d?d.message:'thought' in d?d.thought:'summary' in d?d.summary:''
+    if(words&&(!w.society.met&&words.includes('绮罗')||l.sites.some(p=>!w.sites[p.id].seen&&words.includes(p.name))))return false
     switch(d.task){
       case 'strategy':
         if(!possible(w,l,d.goal as Goal))return false
         adopt(w,d.goal as Goal,d.plan.slice())
         m.thought=d.thought
         break
-      case 'dialogue':case 'reaction':m.voice=d.message;m.voiceUntil=w.time+22;break
+      case 'dialogue':{
+        if(r.task!=='dialogue'||current.task!=='dialogue'||r.guardianSaid!==current.guardianSaid||
+           r.reply!==current.reply||r.heroAsked!==current.heroAsked)return false
+        if(r.guardianSaid){
+          const line=m.history[0]
+          if(d.message===line.reply)return false
+          const archive=w.chronicle.guardian.find(e=>e.recent.time===line.time&&e.recent.choice===line.choice&&e.recent.reply===line.reply)
+          // 只更新这次对话的显示原文，保留本地决定和首末对话，不借用会被事件覆盖的 voice。
+          line.reply+=d.message.trim()
+          if(archive){
+            archive.recent.reply=line.reply
+            if(archive.count===1)archive.original.reply=line.reply
+          }
+        }
+        break
+      }
+      case 'reaction':m.voice=d.message;m.voiceUntil=w.time+22;break
       case 'options':m.options=d.options.slice();m.serial++;m.voiceUntil=w.time+26;break
       case 'summary':m.summary=d.summary;break
     }
@@ -151,14 +174,20 @@ function recorded(r:InputRecord):DecisionResult{
     default:throw Error('无法回放未知类型')
   }
 }
-export function replay(l:Land,records:InputRecord[],ticks:number,start=createWorld(l)){
-  const w=structuredClone(start)
+export function replay(source:Land,records:InputRecord[],ticks:number,start?:World){
+  const l=makeLand(source.seed)
+  const w=start?structuredClone(start):createWorld(l)
+  setFords(l,fordMask(w.divine))
   let i=0
   for(let tick=Math.round(w.time*30);tick<=ticks;tick++){
     while(records[i]?.tick===tick){
       const item=records[i++]
       if(item.actor==='guardian'){
-        if(item.goal==='read')readOracle(w)
+        if(item.goal.startsWith('miracle-')){
+          const power=miracleInput(item)
+          if(!power||!cast(w,l,power))throw Error('神迹记录与世界不匹配')
+        }
+        else if(item.goal==='read')readOracle(w)
         else if(item.goal==='notify')toggleNotifications(w)
         else answer(w,l,item.goal)
       }
