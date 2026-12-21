@@ -3,6 +3,7 @@ import { dist, nearestLand, type Land, type Point } from './map'
 import { localProvider } from './decision'
 import { strategyRequest } from './perception'
 import { merchantGoal, nextFacility } from './society'
+import { keepHero,keepOutcome } from './chronicle'
 
 export const goals={
   home:'安顿家园', survey:'绘制谷地图', relic:'寻回星枝弓', watch:'守护双桥',
@@ -59,6 +60,7 @@ export function remember(w:World,kind:Memory['kind'],text:string,importance:numb
   const i=events.findIndex(x=>x.text===text&&x.kind===kind&&x.site===site)
   if(i>=0)events.splice(i,1)
   events.unshift({time:w.time,text,kind,importance,site})
+  keepHero(w,events[0])
   if(events.length>32){
     const score=(a:Memory)=>a.importance*60+a.time+(a.site===w.site?20:0)
     const weakest=events.reduce((a,b)=>score(a)<=score(b)?a:b)
@@ -146,6 +148,7 @@ export function settleAdvice(w:World,delta:number){
   const m=w.mind,a=m.advice
   if(!a)return
   if(delta&&a.accepted){
+    keepOutcome(w,a.id,delta)
     m.trust=Math.max(10,Math.min(95,m.trust+delta))
     remember(w,'lesson',delta>0?'照着神谕，平安办到了「'+goals[a.goal]+'」。':'上回听劝去冒险，却带着伤撤了回来。',7)
   }

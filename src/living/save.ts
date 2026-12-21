@@ -3,9 +3,13 @@ import { makeLand, type Point, type Land, dist } from './map'
 
 import { validSociety } from './society'
 import { goals,kinds,adviceIds,type Mind } from './mind'
+import { backfill,validateChronicle } from './chronicle'
 
 export const KEY='tiny-abyss.living.2'
-export type Journey={w:World,known:number[]}
+export const MANUAL=KEY+'.manual'
+export const MAX_SAVE_BYTES=400000
+// 世界标识由会话生成。它随文件迁移，始终不参与固定步演算和模型输入。
+export type Journey={w:World,known:number[],id?:string}
 export type Loaded=Journey & {land:Land}
 export function chart(known:number[],p:Point){
   const x=Math.floor((p.x+24)/2),z=Math.floor((p.z+16)/2)
@@ -13,8 +17,8 @@ export function chart(known:number[],p:Point){
     for(let i=Math.max(0,x-3);i<Math.min(24,x+4);i++)
       if((i*2-23-p.x)**2+(j*2-15-p.z)**2<29)known[j*24+i]=1
 }
-export function encode({w,known}:Journey){
-  return JSON.stringify({format:'TinyAbyss/Living',version:2,w,known})
+export function encode({w,known,id}:Journey){
+  return JSON.stringify({format:'TinyAbyss/Living',version:3,id,w,known})
 }
 const uint=(n:number,max=0xffffffff,min=0)=>Number.isInteger(n)&&n>=min&&n<=max
 const real=(n:number,min=0,max=1e10)=>Number.isFinite(n)&&n>=min&&n<=max
@@ -63,13 +67,14 @@ function validateMind(w:World){
     strings(r.plan,8)&&strings(r.options,4)))
 }
 export function restore(raw:string):Loaded{
-  check(typeof raw==='string'&&raw.length<=400000)
+  check(typeof raw==='string'&&raw.length<=MAX_SAVE_BYTES&&new TextEncoder().encode(raw).length<=MAX_SAVE_BYTES)
   const data=JSON.parse(raw,(key,value)=>{
     check(!/^(?:api[_-]?key|authorization|bearer|__proto__)$/i.test(key))
     return value
   })
-  check(data?.format==='TinyAbyss/Living'&&[1,2].includes(data.version))
-  const {w,known}=data as Journey
+  check(data?.format==='TinyAbyss/Living'&&[1,2,3].includes(data.version))
+  const {w,known,id}=data as Journey
+  check(id===undefined||data.version===3&&typeof id==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id))
   check(Array.isArray(known)&&known.length===384&&known.every(n=>n===0||n===1))
   check(w&&uint(w.seed)&&uint(w.rng)&&real(w.time)&&real(w.restUntil))
   const land=makeLand(w.seed),base=createWorld(land)
@@ -100,7 +105,12 @@ export function restore(raw:string):Loaded{
   check(Object.keys(w).every(k=>Object.hasOwn(base,k)))
   validateMind(w)
   check(validSociety(w,land))
-  return {w,land,known}
+  if(data.version<3){
+    check(!Object.hasOwn(w,'chronicle'))
+    backfill(w)
+  }
+  check(validateChronicle(w))
+  return {w,land,known,...(id?{id}:{})}
 }
 
 type Store=Pick<Storage,'getItem'|'setItem'>
@@ -111,6 +121,16 @@ export class Session {
   constructor(private storage:Store|null){
     try{this.last=storage!.getItem(KEY)}catch{this.status='disabled'}
     if(this.last!==null)try{this.initial=restore(this.last)}catch{this.status='broken'}
+  }
+  // 手动保存点只由玩家主动替换。读取失败不能损坏正在运行的世界。
+  point(){
+    const raw=this.storage?.getItem(MANUAL)
+    return raw==null?null:restore(raw)
+  }
+  savePoint(state:Journey){
+    if(!this.save(state))return false
+    try{this.storage!.setItem(MANUAL,this.last!);return true}
+    catch{return false}
   }
   save(state:Journey,replaceBroken=false){
     if(this.status!=='ok'&&!(replaceBroken&&this.status==='broken'))return false

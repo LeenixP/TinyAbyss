@@ -2,7 +2,8 @@ import { touches } from '../game/duel'
 import { clearLine, dist, route, walkable, type Land, type Point } from './map'
 
 import { createSociety, stockLimit, type Society } from './society'
-import { ask, building, decide, discovered, finish, injured, newMind, observeRoad, riskThreshold, upkeep, type Mind } from './mind'
+import { createChronicle, type Chronicle } from './chronicle'
+import { ask, building, decide, discovered, finish, injured, newMind, observeRoad, remember, riskThreshold, upkeep, type Mind } from './mind'
 import { choose,homecoming,prepare,returnHome,socialStep,wayfarer } from './expedition'
 
 export const DT=1/30
@@ -16,7 +17,7 @@ export type Stock={wood:number,ore:number,herb:number,gold:number}
 export type World={
   seed:number,time:number,hero:Actor,actors:Actor[],level:number,
   sites:{seen:boolean,readyAt:number}[],arrows:(Point & {from:Point,to:Point,owner:number})[],rng:number,
-  mind:Mind,society:Society,stance:'safe'|'bold'|'balanced',weapon:Weapon,bow:boolean,rank:number,xp:number,
+  mind:Mind,society:Society,chronicle:Chronicle,stance:'safe'|'bold'|'balanced',weapon:Weapon,bow:boolean,rank:number,xp:number,
   bag:Stock,stock:Stock,trips:number,kills:number,falls:number,goal:Point|null,site:number,
   intent:string,log:{time:number,text:string}[],restUntil:number
 }
@@ -43,7 +44,8 @@ export function createWorld(l:Land):World {
   const forest=l.sites.find(s=>s.kind==='wood' && s.x<0)!
   const w:World={seed:l.seed,time:0,hero:actor(0,'hero',home),actors:[],level:1,
     sites:l.sites.map(s=>({seen:dist(s,home)<5,readyAt:0})),arrows:[],rng:l.seed,
-    mind:newMind(l.seed),society:createSociety(l),stance:'balanced',weapon:'sword',bow:false,rank:1,xp:0,bag:empty(),stock:empty(),
+    mind:newMind(l.seed),society:createSociety(l),chronicle:createChronicle(),
+    stance:'balanced',weapon:'sword',bow:false,rank:1,xp:0,bag:empty(),stock:empty(),
     trips:0,kills:0,falls:0,goal:null,site:-1,intent:'在炉火边整装',log:[],restUntil:1.5}
   const add=(kind:Actor['kind'],x:number,z:number)=>{
     const pos=route(l,home,{x,z}).at(-1)
@@ -311,6 +313,7 @@ function collect(w:World,l:Land){
     if(!w.bow && k==='ruin'){
       w.bow=true
       note(w,'遗庭宝箱 · 获得星枝弓')
+      remember(w,'achievement','从遗庭带回星枝弓',5,2)
       ask(w,'找到一把弓！趁势深入，还是把它安全带回去？')
     }else note(w,p.name+' · 金币 +'+n)
     s.readyAt=w.time+(k==='ruin'?112:66)

@@ -1,4 +1,5 @@
 import { art } from '../ui/art'
+import { archiveRows } from './chronicle'
 import { capacity, cost, load, type Stock, type Actor, type World } from './adventure'
 import { goalTitle, lampCost, reflection } from './mind'
 import { oracle } from './oracle'
@@ -61,7 +62,7 @@ const price=(s:Stock)=>keys.filter(k=>s[k]).map(k=>names[k]+' '+s[k]).join('、'
 const choice=(id:string,name:string,on=false,disabled=false)=>`<button id="${id}" class="${on?'on':''}" ${disabled?'disabled':''}>${name}</button>`
 const days=(t:number)=>`第 ${Math.floor(t/150)+1} 天`
 const when=(t:number)=>days(t)+' · '+Math.floor(t%150)+'s'
-export const danger={ok:'',conflict:'另一窗口已写入，暂停保存 · 请导出或重载',broken:'原档损坏，已保护 · 可导入备份',disabled:'无法保存 · 请手动导出'}
+export const danger={ok:'',conflict:'另一窗口已写入，暂停保存 · 请导出或重载',broken:'原档损坏，已保护 · 可导入备份',disabled:'浏览器存储不可用 · 请备份到文件夹或导出'}
 const wildlife={hero:'洛安',deer:'林鹿',wolf:'灰狼',goblin:'哥布林',archer:'弓手'}
 function sighting(a:Actor){
   const action=a.action
@@ -94,8 +95,8 @@ export function update({w,land,known}:Loaded,status:Session['status'],pause:bool
     notify&&!mind.question&&event&&event.importance>=3&&w.time-event.time<4?event.text:'')
   el('notice').hidden=!tip;text('notice',tip)
 }
-export type Tab='profile'|'mind'|'memory'|'oracle'|'home'|'log'|'settings'|'welcome'|'wisdom'
-const titles={profile:'英雄',mind:'意识',memory:'记忆',oracle:'神谕',home:'松灯小筑',log:'松灯谷',settings:'设置与存档',welcome:'松灯谷',wisdom:'智慧与认知'}
+export type Tab='profile'|'mind'|'memory'|'oracle'|'home'|'log'|'settings'|'welcome'|'wisdom'|'backup'
+const titles={profile:'英雄',mind:'意识',memory:'记忆',oracle:'神谕',home:'松灯小筑',log:'松灯谷',settings:'设置与存档',welcome:'松灯谷',wisdom:'智慧与认知',backup:'本地存档与迁移'}
 const channels={often:'常问',normal:'适中',major:'仅大事',silent:'静默一天',auto:'全自主'}
 export const frequency=(v:string):v is World['mind']['frequency']=>Object.hasOwn(channels,v)
 function bars(entries:[string,number][]){
@@ -137,12 +138,20 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
       <div class="row">${choice('profile','查看英雄')}${choice('talk','传达神谕')}</div>`
   }
   if(tab==='memory'){
+    const life=(actor:'hero'|'guardian'|'merchant',name:string)=>{
+      const entries=archiveRows(w,actor)
+      return '<h3>'+name+'</h3>'+(list(entries)||'<small>尚无记录</small>')
+    }
     body.innerHTML=`<b>达成心愿 ${m.completed}　归家 ${w.trips}　胜敌 ${w.kills}　倒下 ${w.falls}</b>
       <p>对守护者的信任 ${Math.round(m.trust)}${s.met?'　·　与绮罗的交情 '+Math.round(s.bond):''}</p>
+      <div class="row">${choice('journal','导出档案 .md')}${choice('backup','存档与迁移')}</div>
+      <details id="lifetime"><summary>人生档案　·　长期记忆</summary>
+      <p>相似经历合并，保留首次、最近时间和次数。只记录回应过的神谕。${w.chronicle.since?'旧档仅能补记迁入时仍有的往事。':''}</p>
+      ${life('guardian','守护者的承诺与回应')}${life('merchant','绮罗的商路')}${life('hero','洛安的旅途')}</details>
       ${m.summary?`<b>洛安的回忆随笔</b><blockquote>${slot(m.summary)}</blockquote>`:''}
       <details ${m.history[0]&&m.history[0].choice!=='未回应'?'open':''}><summary>神谕往来　${m.history.length}</summary>
       ${m.history.map(e=>`<div class="exchange"><small>${when(e.time)}</small> ${slot(e.question)}<div>你　${slot(e.choice)}</div>${e.choice==='未回应'?'后来':'洛安'}　${slot(e.reply)}</div>`).join('')||'<p>你还没有传达过神谕。</p>'}</details>
-      <details open><summary>旅行印记</summary>${list(m.memories)||'<p>刚刚启程，故事还在路上。</p>'}</details>`
+      <details open><summary>旅行印记　·　近期记忆</summary>${list(m.memories)||'<p>刚刚启程，故事还在路上。</p>'}</details>`
   }
   if(tab==='oracle'){
     body.innerHTML=`<div class="speech"><p id="message"></p><p id="reply" aria-live="polite" hidden></p><p id="voice" aria-live="polite" hidden></p></div>
@@ -182,16 +191,32 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
   }
   if(tab==='settings'){
     body.innerHTML=`<b>松灯谷　·　种子 ${w.seed}</b>
+      <div class="row">${choice('backup',icon('book')+'本地存档与迁移')}</div>
       <div class="row">${choice('wisdom',icon('oracle')+'智慧与认知　·　模型设置')}</div>
       <div class="row">${choice('audio',audio?'声音开':'声音关',audio)}${choice('low',low?'低占用':'标准画质',low)}</div>
       <b>洛安主动询问的频率</b>
       <div class="row frequency">${Object.entries(channels).map(([v,name])=>choice('freq-'+v,name,m.frequency===v)).join('')}</div>
       ${choice('notify',m.notifications?'事件提醒已开启':'事件提醒已关闭',m.notifications)}
       <p>静默持续一个谷地日。全自主时不再主动询问，仍可点击洛安传达神谕。</p>
-      <b>${danger[status]||'自动保存已开启'}</b><p>移动文件或更换浏览器前请导出 JSON。导入会替换当前世界。</p>
+      <b>${danger[status]||'浏览器自动保存已开启'}</b><p>JSON 包含世界和长期记忆。导入将替换当前世界并解除原目录关联。</p>
       <div class="row">${choice('export','导出存档')}${choice('import','导入存档',false,status==='conflict')}</div>
       <p>页面隐藏时暂停，重新可见后继续。低占用降低分辨率和帧率，关闭动态阴影。</p>
       <small>空格暂停　·　M 全图　·　F 跟随　·　Esc 收起</small>`
+  }
+  if(tab==='backup'){
+    body.innerHTML=`<div class="saves-head"><span>${icon('book')} 松灯谷 · ${w.seed}</span><small>${when(w.time)}</small></div>
+      <p id="storage-status" role="status"></p>
+      <div class="row">${choice('save-now','立即保存')}${choice('point-load','读手动档')}</div>
+      <small id="point-info"></small>
+      <div class="vault-card"><b>同步到本机文件夹</b><p id="vault-status" role="status"></p>
+        <div class="row">${choice('bind-folder','选择文件夹')}${choice('reconnect','重新连接')}</div>
+        <div class="row" id="vault-actions">${choice('load-folder','从目录恢复')}${choice('detach','解除关联')}</div>
+        <small>授权空目录后，每 30 秒写入 JSON 和人生档案。也可选择已有的备份目录恢复进度。</small>
+      </div>
+      <b>转移到另一台电脑</b>
+      <p>带走世界 JSON，导入即可恢复人物、关系、承诺和进度。Markdown 仅供阅读。两者都不包含 API 密钥。</p>
+      <div class="row">${choice('export','导出 JSON')}${choice('import','导入 JSON',false,status==='conflict')}</div>
+      <div class="row">${choice('journal','导出档案 .md')}${choice('settings','返回设置')}</div>`
   }
   body.querySelectorAll<HTMLElement>('[data-label]').forEach(node=>node.textContent=labels[Number(node.dataset.label)])
 }

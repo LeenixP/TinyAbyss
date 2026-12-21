@@ -1,6 +1,7 @@
 import type {World} from './adventure'
 import type {Land} from './map'
 import {merchantGoal} from './society'
+import {keepExchange,lingeringDoubt} from './chronicle'
 import {adopt,availableGoals,building,dangerAt,goals,goalTitle,mood,record,remember,reflection,signal,
   type Advice,type Goal,type Mind} from './mind'
 
@@ -83,7 +84,7 @@ export function answer(w:World,l:Land,id:string){
     const aggressive=key==='bold'||key==='relic'||key==='help'||key==='vigil'
     const g:Goal=key==='help'?'rescue':key==='bold'?(availableGoals(w,l).includes('survey')?'survey':'watch'):
       key==='safe'?m.goal:key
-    const caution=dangerAt(w,-1)*3+(1-h.hp/h.maxHp)*80
+    const caution=dangerAt(w,-1)*3+(1-h.hp/h.maxHp)*80+lingeringDoubt(w,key)
     const resolve=m.trust+t.courage*.45-t.independence*.4+(g==='rescue'?w.society.bond*.6:0)
     if(!h.hp||aggressive&&(h.hp<h.maxHp*.48||resolve<caution)){
       mood(w,'紧张')
@@ -107,6 +108,7 @@ export function answer(w:World,l:Land,id:string){
   }
   const result=reply()
   m.history.unshift({time:w.time,question,choice:choice.label,reply:result})
+  keepExchange(w,key,m.history[0])
   m.history.length=Math.min(24,m.history.length)
   signal(w,'dialogue')
   record(w,{task:'input',actor:'guardian',goal:id,plan:[],options:[],message:'',thought:''})

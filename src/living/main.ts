@@ -6,7 +6,9 @@ import { Wisdom } from './provider-ui'
 import { Cognition } from './cognition'
 import { OpenAICompatibleProvider } from './compatible'
 import { Sound } from '../engine/sound'
-import { restore, encode, chart, KEY, Session, type Loaded } from './save'
+import { restore, encode, chart, KEY, MAX_SAVE_BYTES, Session, type Loaded } from './save'
+import { markdown } from './chronicle'
+import { Vault } from './vault'
 import { View } from './view'
 import { setup, update, contents, el, text, icon, frequency, refreshOracle, type Tab } from './hud'
 
@@ -20,12 +22,14 @@ function start():Loaded{
   return {land,w:createWorld(land),known:Array(384).fill(0)}
 }
 let game=session.initial??start()
+game.id??=crypto.randomUUID()
 chart(game.known,game.w.hero)
 setup()
 const sound=new Sound()
 const view=new View(game.land,game.w.hero)
 const dialog=document.querySelector('dialog')!
 const file=el('file') as HTMLInputElement
+const vault=new Vault(markdown,refreshBackup,capture?null:undefined)
 const provider=capture?new Provider(undefined,undefined,null):new Provider()
 const cognition=new Cognition(provider,new OpenAICompatibleProvider(provider))
 const wisdom=new Wisdom(provider,capture?null:local(),message=>{
@@ -52,9 +56,15 @@ function hint(msg:string){
   clearTimeout(hintTimer)
   hintTimer=window.setTimeout(()=>el('hint').hidden=true,2100)
 }
-function save(){
+function conflict(){
+  if(session.status!=='conflict')return false
+  vault.stop()
+  pause(true)
+  return true
+}
+function save(final=false){
   if(!capture)session.save(game)
-  if(session.status==='conflict')pause(true)
+  if(!conflict()&&vault.active&&session.status!=='broken')void vault.save(game,final)
 }
 function pause(state:boolean){
   paused=state||session.status==='conflict'
@@ -66,6 +76,13 @@ function panel(name:Tab){
   const changed=name!==tab
   tab=name
   contents(name,game,low,sound.enabled,session.status)
+  if(name==='backup'){
+    text('storage-status',session.status==='ok'?'浏览器每 2 秒自动保存，手动档另存一份。':
+      session.status==='conflict'?'另一窗口正在保存，请导出或重载。':
+      session.status==='broken'?'原档损坏，已保护。请选择备份恢复。':'浏览器存储不可用，请选择目录或导出。')
+    pointInfo()
+    refreshBackup()
+  }
   if(name==='welcome'||name==='wisdom')wisdom.show(game.w,name==='welcome')
   if(name==='oracle'){
     reply=''
@@ -86,6 +103,74 @@ function close(skip=true){
   tab=null
   prev=0;dirty=true
 }
+function pointInfo(){
+  if(tab!=='backup')return
+  let available=false
+  try{
+    const slot=session.point()
+    available=!!slot
+    text('point-info',slot?'手动档 · 种子 '+slot.w.seed+' · 第 '+(Math.floor(slot.w.time/150)+1)+' 天 · '+slot.w.trips+' 趟入库':'尚无浏览器手动档')
+  }catch{text('point-info','手动档不可读取')}
+  ;(el('point-load') as HTMLButtonElement).disabled=!available||session.status==='conflict'
+}
+function refreshBackup(){
+  if(tab!=='backup')return
+  text('vault-status',vault.status)
+  el('reconnect').hidden=!vault.bound||vault.active
+  el('vault-actions').hidden=!vault.bound
+  el('bind-folder').hidden=!vault.supported
+  for(const id of ['bind-folder','reconnect','load-folder','detach','save-now','import']){
+    const button=el(id) as HTMLButtonElement
+    button.disabled=vault.busy||session.status==='conflict'
+  }
+}
+function download(journal:boolean){
+  const a=document.createElement('a')
+  const data=journal?markdown(game.w):encode(game)
+  a.href=URL.createObjectURL(new Blob([data],{type:journal?'text/markdown;charset=utf-8':'application/json'}))
+  a.download='松灯谷-'+game.w.seed+'-'+Math.floor(game.w.time)+(journal?'-人生档案.md':'.json')
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+async function replaceGame(next:Loaded,folder=false){
+  next.id??=crypto.randomUUID()
+  if(!capture&&!session.save(next,true)&&conflict()){
+    alert('另一窗口已保存，请重新加载。');return
+  }
+  cognition.reset()
+  game=next
+  view.replace(game.land,game.w.hero)
+  acc=0
+  if(folder)await vault.accept(game)
+  else if(!capture)await vault.detach()
+  close()
+  hint(session.status==='disabled'?'已在本页恢复，请另存备份':'已恢复世界与记忆')
+}
+async function backupAction(key:string){
+  if(vault.busy||conflict())return
+  if(key==='bind-folder'||key==='load-folder'){
+    const next=await (key==='bind-folder'?vault.bind(game):vault.load())
+    if(next)await replaceGame(next,true)
+  }else if(key==='reconnect')await vault.reconnect(game)
+  else if(key==='detach')await vault.detach()
+  else if(key==='point-load'){
+    const next=session.point()
+    if(next&&confirm('恢复浏览器手动档并解除原目录关联？当前自动档将被替换。'))await replaceGame(next)
+  }else{
+    let overwrite=false
+    try{overwrite=!!session.point()}catch{overwrite=true}
+    if(overwrite&&!confirm('更新浏览器手动档？这将替换上次手动保存的内容。'))return
+    const localOK=session.savePoint(game)
+    if(conflict())return
+    const diskOK=vault.active&&session.status!=='broken'&&await vault.save(game,true)
+    let message=localOK?(diskOK?'已保存手动档和目录备份':'浏览器手动档已保存'):'已保存目录备份'
+    if(!diskOK&&!localOK){download(false);message='无法写入本机存储，已改为下载 JSON'}
+    pointInfo()
+    if(tab==='backup')text('storage-status',message)
+    else hint(message)
+  }
+  refreshBackup()
+}
 function command(key:string,choiceId?:string){
   const {w,land}=game
   sound.play('click')
@@ -103,7 +188,7 @@ function command(key:string,choiceId?:string){
     panel('settings')
   }
   else switch(key){
-    case 'settings':case 'mind':case 'home':case 'oracle':case 'log':case 'memory':case 'profile':panel(key);break
+    case 'settings':case 'mind':case 'home':case 'oracle':case 'log':case 'memory':case 'profile':case 'backup':panel(key);break
     case 'intelligence':case 'wisdom':panel('wisdom');break
     case 'talk':case 'again':case 'call':panel('oracle');break
     case 'overview':panel('mind');break
@@ -119,14 +204,9 @@ function command(key:string,choiceId?:string){
     case 'low':low=!low;panel('settings');break
     case 'notify':toggleNotifications(w);panel('settings');break
     case 'import':file.click();break
-    case 'export':{
-      const a=document.createElement('a')
-      a.href=URL.createObjectURL(new Blob([encode(game)],{type:'application/json'}))
-      a.download='松灯谷-'+w.seed+'-'+Math.floor(w.time)+'.json'
-      a.click()
-      setTimeout(()=>URL.revokeObjectURL(a.href),3000)
-      break
-    }
+    case 'export':case 'journal':download(key==='journal');break
+    case 'save-now':case 'point-load':case 'bind-folder':case 'load-folder':case 'reconnect':case 'detach':
+      void backupAction(key).catch(()=>alert('未能完成备份操作，请检查存档和权限。'));return
   }
   if(!capture&&(key==='speed'||key==='low'))try{
     local()?.setItem(preference,JSON.stringify({low,speed}))
@@ -151,17 +231,11 @@ file.addEventListener('change',async()=>{
   if(!source)return
   let next:Loaded
   try{
-    if(source.size>400000)throw new Error()
+    if(source.size>MAX_SAVE_BYTES)throw new Error()
     next=restore(await source.text())
   }catch{alert('存档格式或内容无效，已保留当前世界。');return}
-  if(!confirm('用种子 '+next.w.seed+' 的存档替换当前世界？'))return
-  if(!capture&&!session.save(next,true)&&session.status==='conflict'){
-    pause(true);alert('另一窗口已保存，请重新加载。');return
-  }
-  cognition.reset()
-  game=next
-  view.replace(game.land,game.w.hero)
-  acc=0;close();hint('已恢复松灯谷')
+  if(!confirm('用种子 '+next.w.seed+' 的存档替换当前世界？'+(vault.bound?'原目录将停止自动备份。':'')))return
+  await replaceGame(next)
 })
 document.addEventListener('keydown',e=>{
   if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||dialog.open)return
@@ -270,16 +344,17 @@ function visible(){
   if(document.hidden){
     wisdom.cancelTest()
     cognition.reset()
-    save()
+    save(true)
   }
 }
 document.addEventListener('visibilitychange',visible)
-window.addEventListener('pagehide',save)
+window.addEventListener('pagehide',()=>save(true))
 window.addEventListener('pageshow',visible)
 window.addEventListener('resize',()=>dirty=true)
 window.addEventListener('storage',e=>{if(!capture&&e.key===KEY){save();dirty=true}})
 pause(paused)
 save()
+if(session.initial&&!conflict())void vault.resume(game)
 draw(1)
 if(!capture&&wisdom.first)panel('welcome')
 if(probe||capture)Object.assign(window,{valley:{

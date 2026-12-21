@@ -2,7 +2,48 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWorld,step } from '../src/living/adventure'
 import { makeLand } from '../src/living/map'
-import { restore,encode,chart,Session,KEY } from '../src/living/save'
+import { restore,encode,chart,Session,KEY,MANUAL } from '../src/living/save'
+
+test('旧版 JSON 迁移关系与既有记忆，新版带长期档案和独立世界标识',()=>{
+  const land=makeLand(42),w=createWorld(land),known=Array(384).fill(0)
+  for(let i=0;i<30*100;i++){step(w,land);chart(known,w.hero)}
+  const legacy=JSON.parse(encode({w,known}))
+  legacy.version=2
+  delete legacy.w.chronicle
+  const migrated=restore(JSON.stringify(legacy))
+  assert.deepEqual(migrated.w.society,w.society)
+  assert.deepEqual(migrated.w.mind,w.mind)
+  assert.ok(migrated.w.chronicle)
+  const id='cbfd1881-d598-4a70-b4c1-aaa1095ae567'
+  const data=JSON.parse(encode({...migrated,id}))
+  assert.equal(data.version,3)
+  const copy=restore(JSON.stringify(data))
+  assert.equal(copy.id,id)
+  assert.deepEqual(copy.w,migrated.w)
+  for(const change of [{id:'<bad>'},{id:7},{version:1},{w:{...data.w,chronicle:null}}])
+    assert.throws(()=>restore(JSON.stringify({...data,...change})))
+})
+
+test('手动保存点独立于自动存档，读回不重置记忆，冲突窗口不能覆盖',()=>{
+  const store=new Map<string,string>()
+  const api={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>store.set(k,v)}
+  const a=new Session(api),stale=new Session(api)
+  const land=makeLand(42),w=createWorld(land),known=Array(384).fill(0)
+  const game={land,w,known}
+  for(let n=0;n<3000;n++)step(w,land)
+  const saved=structuredClone(w)
+  assert.ok(a.savePoint(game))
+  for(let n=0;n<900;n++)step(w,land)
+  assert.ok(a.save(game))
+  assert.equal(stale.savePoint(game),false)
+  assert.equal(stale.status,'conflict')
+  assert.deepEqual(new Session(api).initial!.w,w)
+  assert.deepEqual(new Session(api).point()!.w,saved)
+  assert.notEqual(store.get(KEY),store.get(MANUAL))
+  store.set(MANUAL,'not JSON')
+  assert.throws(()=>a.point())
+  assert.deepEqual(new Session(api).initial!.w,w)
+})
 
 test('世界与途中的决策完整恢复，继续冒险与原进程一致',()=>{
   const land=makeLand(42),w=createWorld(land),known=Array(384).fill(0)

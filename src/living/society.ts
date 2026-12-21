@@ -1,5 +1,6 @@
 import { DT, type Stock, type World } from './adventure'
 import { clearLine, dist, route, walkable, type Land, type Point } from './map'
+import {keepMerchant,routeLosses,type MerchantEvent} from './chronicle'
 
 type Facility='forge'|'alchemy'|'beacon'
 export const stockLimit:Stock={wood:36,ore:36,herb:36,gold:120}
@@ -40,8 +41,9 @@ function record(w:World,text:string){
   w.log.unshift({time:w.time,text})
   w.log.length=Math.min(w.log.length,20)
 }
-function remember(w:World,text:string){
+function remember(w:World,text:string,event?:MerchantEvent,site=-1){
   const s=w.society
+  if(event)keepMerchant(w,event,text,site)
   s.memory.unshift({time:w.time,text})
   if(s.memory.length>12)s.memory.pop()
   s.revision++
@@ -100,7 +102,9 @@ function depart(w:World,l:Land){
     let best=-Infinity
     for(const k of goods){
       const dest=l.sites[stop[k]]
+      // 近期危险解除后，丢过货的路仍稍有顾虑，紧缺的委托可以盖过这点犹豫。
       const score=(k===s.cargo?-4:0)+(k===s.demand?6:0)-Math.max(0,s.danger[k]-w.time)
+        -Math.min(3,routeLosses(w,stop[k]))*(s.personality==='谨慎'?.8:.4)
         -dist(dest,s.merchant)*(s.personality==='谨慎'?.14:.03)
         +(k===goods[(w.seed+s.revision)%3]?2:0)
       if(score>best){best=score;next=k}
@@ -130,13 +134,14 @@ function trade(w:World){
     s.shipments++
     const lamps=Math.min(2,Math.floor(s.shipments/3))
     s.ward=Math.min(8,s.ward+5)
-    remember(w,lamps>s.lamps?'和洛安点亮'+(lamps===1?'南桥':'北桥')+'的守路灯':'收下建材与路费，赠洛安护符')
+    remember(w,lamps>s.lamps?'和洛安点亮'+(lamps===1?'南桥':'北桥')+'的守路灯':'收下建材与路费，赠洛安护符',
+      lamps>s.lamps?'lamp':'trade')
     s.lamps=lamps
   }else{
     const price=s.bond>=30?5:8
     w.stock.gold-=price
     w.stock[s.cargo]+=3
-    remember(w,'向洛安出售 3 份'+names[s.cargo]+'，收取 '+price+' 金币')
+    remember(w,'向洛安出售 3 份'+names[s.cargo]+'，收取 '+price+' 金币','trade')
   }
   s.bond=Math.min(100,s.bond+3)
   s.trades++
@@ -168,7 +173,7 @@ function arrive(w:World,l:Land){
     const n=Math.min(2,stockLimit.ore-w.stock.ore)
     w.stock.ore+=n
     s.gifts++
-    remember(w,'为答谢洛安解围，留下 '+n+' 份矿石')
+    remember(w,'为答谢洛安解围，留下 '+n+' 份矿石','gift')
   }
 }
 
@@ -203,7 +208,7 @@ export function stepSociety(w:World,l:Land){
   const s=w.society,m=s.merchant
   if(!s.met&&visible(w,l,4.5)){
     s.met=true
-    remember(w,'在谷中结识洛安')
+    remember(w,'在谷中结识洛安','meet')
   }
   if(s.phase==='market'){
     motion(w,'rest')
@@ -232,7 +237,7 @@ export function stepSociety(w:World,l:Land){
       s.phase='travel'
       // 结伴脱围后保留一段通畅商路，避免离开又在同一趟回程反复呼救。
       s.safeUntil=w.time+25
-      remember(w,'洛安护我脱险，回程要留一份谢礼')
+      remember(w,'洛安护我脱险，回程要留一份谢礼','rescue')
     }else if(!blocked&&w.time-s.lastThreat>4){
       s.phase='travel'
       s.safeUntil=w.time+13
@@ -244,7 +249,7 @@ export function stepSociety(w:World,l:Land){
       s.phase='retreat'
       s.danger[s.cargo]=w.time+(s.personality==='谨慎'?110:62)
       m.route=route(l,m,stall(l))
-      remember(w,'丢下货箱逃回小筑，暂避'+l.sites[stop[s.cargo]].name)
+      remember(w,'丢下货箱逃回小筑，暂避'+l.sites[stop[s.cargo]].name,'loss',stop[s.cargo])
     }
     return
   }
