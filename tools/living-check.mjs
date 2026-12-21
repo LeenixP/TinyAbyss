@@ -64,6 +64,7 @@ try{
   const responded=await read(capture)
   assert.equal(responded.w.mind.history.length,1)
   assert.equal(responded.w.mind.goal,'survey')
+  assert.equal(await capture.textContent('#message'),'你 · '+responded.w.mind.history[0].choice)
   await snap(capture,'oracle-answer')
   await click(capture,'leave')
   await advance(90)
@@ -96,6 +97,9 @@ try{
   await click(capture,'hero')
   for(let i=0;i<220&&!(await read(capture)).w.society.rescues;i++)await advance(30)
   await snap(capture,'rescue')
+  const favor=await download(capture)
+  const rescue=JSON.parse(favor).w
+  assert.ok(rescue.society.rescues>rescue.society.gifts)
   await advance(30*60)
   await snap(capture,'journey')
   await advance(30*480)
@@ -115,6 +119,21 @@ try{
   assert.deepEqual(JSON.parse(raw),built)
   await capture.close()
 
+  // 在自然解围与送礼之间关页；重新打开后只调倍速，等待商人兑现承诺。
+  const between=await game('?probe')
+  await click(between,'pause')
+  await upload(between,favor)
+  assert.deepEqual((await read(between)).w,rescue)
+  await between.close()
+  const after=await game('?probe')
+  await click(after,'speed','speed')
+  await after.waitForFunction(g=>valley.read().w.society.gifts>g,rescue.society.gifts)
+  const gift=(await read(after)).w
+  assert.ok(gift.mind.memories.some(m=>m.kind==='gift'))
+  report.returnGift={before:rescue.time,after:gift.time,gifts:gift.society.gifts,bond:gift.society.bond}
+  await snap(after,'promise-kept')
+  await click(after,'speed')
+  await after.close()
   const p=await game('?probe')
   await click(p,'pause')
   await upload(p,raw)

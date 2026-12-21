@@ -2,7 +2,7 @@ import { touches } from '../game/duel'
 import { clearLine, dist, route, walkable, type Land, type Point } from './map'
 
 import { createSociety, stockLimit, type Society } from './society'
-import { ask, decide, discovered, finish, injured, newMind, observeRoad, riskThreshold, upkeep, type Mind } from './mind'
+import { ask, building, decide, discovered, finish, injured, newMind, observeRoad, riskThreshold, upkeep, type Mind } from './mind'
 import { choose,homecoming,prepare,returnHome,socialStep,wayfarer } from './expedition'
 
 export const DT=1/30
@@ -79,12 +79,12 @@ function clearGoal(w:World){
   w.hero.route=[]
 }
 export function cost(w:World):Stock|null {
-  return w.level===1?{wood:3,ore:2,herb:0,gold:0}:w.level===2?{wood:6,ore:4,herb:0,gold:8}:null
+  return w.level<3?building(w)!.cost:null
 }
 const keys=['wood','ore','herb','gold'] as const
 export function upgrade(w:World){
   const c=cost(w)
-  if(!c || keys.some(k=>w.stock[k]<c[k])) return false
+  if(!w.hero.hp||dist(w.hero,w.hero.spawn)>2.5||!c || keys.some(k=>w.stock[k]<c[k])) return false
   for(const k of keys) w.stock[k]-=c[k]
   w.level++
   note(w,'营火更旺了，背包扩至 '+capacity(w)+' 格')

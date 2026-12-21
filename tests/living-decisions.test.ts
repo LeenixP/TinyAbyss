@@ -128,3 +128,15 @@ test('断开模型后继续十五分钟，未发生的响应不会影响同种�
   assert.ok(w.trips>10&&w.society.rescues>0&&w.society.built.forge)
   assert.deepEqual(w,offline)
 })
+test('林鹿出视野不影响旧提案，新的可见威胁使提案作废',()=>{
+  const w=fresh()
+  step(w,land)
+  const req=makeRequest(w,land,'strategy')
+  const candidate=new LocalDecisionProvider().decide(req)!
+  for(const deer of w.actors.filter(a=>a.kind==='deer'))deer.hp=0
+  assert.equal(applyCandidate(w,land,req,candidate),true)
+  const next=makeRequest(w,land,'strategy')
+  const wolf=w.actors.find(a=>a.kind==='wolf')!
+  Object.assign(wolf,{x:w.hero.x+1,z:w.hero.z,target:0})
+  assert.equal(applyCandidate(w,land,next,new LocalDecisionProvider().decide(next)!),false)
+})

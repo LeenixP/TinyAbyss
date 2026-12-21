@@ -134,7 +134,7 @@ export function upkeep(w:World){
   if(w.time>=m.moodUntil)m.mood='平静'
   if(m.frequency==='silent'&&w.time>=m.quietUntil)m.frequency='normal'
   if(m.question&&m.question.until<=w.time){
-    m.history.unshift({time:w.time,question:m.question.text,choice:'未回应',reply:'我按自己的判断继续走了。'})
+    m.history.unshift({time:w.time,question:m.question.text,choice:'未回应',reply:goalTitle(w)+' · '+w.intent})
     m.history.length=Math.min(m.history.length,24)
     m.question=null;m.serial++;m.options=[]
   }

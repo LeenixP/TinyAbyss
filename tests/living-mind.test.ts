@@ -40,6 +40,7 @@ test('问询不会暂停，过期不再采纳，完全自主不再发问',()=>{
   const old=oracle(w,l)[0].id
   run(w,36)
   const n=w.mind.history.length
+  assert.ok(w.mind.history.some(h=>h.choice==='未回应'&&h.reply.includes(' · ')))
   answer(w,l,old)
   assert.equal(w.mind.history.length,n)
   setFrequency(w,'auto')
@@ -67,11 +68,24 @@ test('第一阶段合法档清除直接指令并保留已有成就，拒绝异�
   const {w}=restore(JSON.stringify(old))
   assert.ok(w.bow&&w.kills===9&&w.mind&&w.society&&!w.goal)
   assert.ok(!('manual' in w))
-  for(const invalid of [{trust:-1},{goal:'attack'},{memories:[null]},{plan:['<script>']},{frequency:'unknown'},{records:[{}]}]){
+  for(const invalid of [{apiKey:'forbidden'},{trust:-1},{goal:'attack'},{memories:[null]},{plan:['<script>']},{frequency:'unknown'},{records:[{}]}]){
     const data=JSON.parse(encode({w,known}))
     Object.assign(data.w.mind,invalid)
     assert.throws(()=>restore(JSON.stringify(data)))
   }
+})
+test('冒险神谕导致伤退后，信任与经历按结果变化',()=>{
+  const w=fresh()
+  step(w,l)
+  const initial=w.mind.trust
+  answer(w,l,oracle(w,l).find(x=>x.id.endsWith('-bold'))!.id)
+  assert.equal(w.mind.trust,initial)
+  run(w,3)
+  w.hero.hp=6
+  run(w,1)
+  assert.ok(w.mind.trust<initial)
+  assert.ok(w.mind.memories.some(x=>x.kind==='danger'))
+  assert.ok(w.mind.memories.some(x=>x.kind==='lesson'))
 })
 test('遇见行商可以承诺照应，成为后续救援的动机；长时间无回应也能继续',()=>{
   const w=fresh()

@@ -140,8 +140,8 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
     body.innerHTML=`<b>达成心愿 ${m.completed}　归家 ${w.trips}　胜敌 ${w.kills}　倒下 ${w.falls}</b>
       <p>对守护者的信任 ${Math.round(m.trust)}${s.met?'　·　与绮罗的交情 '+Math.round(s.bond):''}</p>
       ${m.summary?`<b>洛安的回忆随笔</b><blockquote>${slot(m.summary)}</blockquote>`:''}
-      <details ${m.history.length?'open':''}><summary>神谕往来　${m.history.length}</summary>
-      ${m.history.map(e=>`<div class="exchange"><small>${when(e.time)}</small> ${slot(e.question)}<div>你　${slot(e.choice)}</div>洛安　${slot(e.reply)}</div>`).join('')||'<p>你还没有传达过神谕。</p>'}</details>
+      <details ${m.history[0]&&m.history[0].choice!=='未回应'?'open':''}><summary>神谕往来　${m.history.length}</summary>
+      ${m.history.map(e=>`<div class="exchange"><small>${when(e.time)}</small> ${slot(e.question)}<div>你　${slot(e.choice)}</div>${e.choice==='未回应'?'后来':'洛安'}　${slot(e.reply)}</div>`).join('')||'<p>你还没有传达过神谕。</p>'}</details>
       <details open><summary>旅行印记</summary>${list(m.memories)||'<p>刚刚启程，故事还在路上。</p>'}</details>`
   }
   if(tab==='oracle'){
@@ -207,7 +207,11 @@ export function refreshOracle({w,land}:Loaded,paused:boolean,reply:string){
   el('replied').hidden=!reply
   const box=el('options')
   box.hidden=!!reply
-  if(reply)return
+  if(reply){
+    const last=m.history.find(h=>h.reply===reply)
+    if(last)text('message','你 · '+last.choice)
+    return
+  }
   text('message',q?.text||reflection(w))
   const options=oracle(w,land)
   const signature=JSON.stringify(options)

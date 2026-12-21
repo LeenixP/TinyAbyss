@@ -64,9 +64,11 @@ function validateMind(w:World){
 }
 export function restore(raw:string):Loaded{
   check(typeof raw==='string'&&raw.length<=400000)
-  const data=JSON.parse(raw)
+  const data=JSON.parse(raw,(key,value)=>{
+    check(!/^(?:api[_-]?key|authorization|bearer|__proto__)$/i.test(key))
+    return value
+  })
   check(data?.format==='TinyAbyss/Living'&&[1,2].includes(data.version))
-  check(!/"(?:api[_-]?key|authorization|bearer|__proto__)"\s*:/i.test(raw))
   const {w,known}=data as Journey
   check(Array.isArray(known)&&known.length===384&&known.every(n=>n===0||n===1))
   check(w&&uint(w.seed)&&uint(w.rng)&&real(w.time)&&real(w.restUntil))
