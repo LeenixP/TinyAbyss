@@ -1,0 +1,130 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createWorld, step } from '../src/living/adventure'
+import { makeLand } from '../src/living/map'
+import { applyCandidate, makeRequest, replay, Cognition } from '../src/living/cognition'
+import { LocalDecisionProvider, MockDecisionProvider } from '../src/living/decision'
+import { answer, oracle } from '../src/living/oracle'
+import { OpenAICompatibleProvider } from '../src/living/compatible'
+import { Provider } from '../src/living/provider'
+
+const land=makeLand(42),fresh=()=>createWorld(land)
+test('相同请求由本地、固定响应服务处理，合法候选有边界，可回放',async()=>{
+  const w=fresh()
+  step(w,land)
+  const request=makeRequest(w,land,'strategy')
+  assert.ok(!JSON.stringify(request).includes('星陨遗庭'))
+  const local=await new LocalDecisionProvider().decide(request)
+  assert.ok(local&&local.task==='strategy')
+  const mock=new MockDecisionProvider(()=>local)
+  const proposed=await mock.decide(request)
+  assert.ok(proposed&&applyCandidate(w,land,request,proposed))
+  answer(w,land,oracle(w,land)[0].id)
+  for(let i=0;i<300;i++)step(w,land)
+  assert.deepEqual(replay(land,w.mind.records,301),w)
+})
+test('过期、非法、额外字段、未发现遗庭和虚构动作均不生效',()=>{
+  const w=fresh()
+  step(w,land)
+  const req=makeRequest(w,land,'strategy')
+  const local=new LocalDecisionProvider().decide(req)!
+  const baseline=structuredClone(w)
+  for(const change of [{goal:'relic'},{goal:'attack'},{plan:['javascript']},{gold:999},{thought:'<b>'},{goal:3}]){
+    assert.ok(!applyCandidate(w,land,req,{...local,...change} as any))
+    assert.deepEqual(w,baseline)
+  }
+  w.hero.hitAt=w.time
+  assert.ok(!applyCandidate(w,land,req,local))
+})
+test('对话、反应、选项及回忆各自校验，不改变物资和行动',()=>{
+  const w=fresh()
+  for(let i=0;i<500;i++)step(w,land)
+  const original=structuredClone([w.bag,w.stock,w.hero,w.goal,w.mind.goal,w.mind.memories])
+  for(const task of ['dialogue','reaction','summary','options'] as const){
+    const req=makeRequest(w,land,task)
+    const result=new LocalDecisionProvider().decide(req)!
+    const invalid={...result,goal:'watch'}
+    assert.ok(!applyCandidate(w,land,req,invalid))
+    assert.ok(applyCandidate(w,land,req,result),task)
+  }
+  assert.deepEqual([w.bag,w.stock,w.hero,w.goal,w.mind.goal,w.mind.memories],original)
+})
+test('网络请求异步完成后等待步边界，世界和模型切换丢弃旧候选',async()=>{
+  const w=fresh()
+  step(w,land)
+  const p=new Provider(async({body})=>{
+    const {availableGoals,plans}=JSON.parse(JSON.parse(body).messages[1].content)
+    const goal=availableGoals[0]
+    return {status:200,text:JSON.stringify({choices:[{message:{content:JSON.stringify({goal,plan:plans[goal],thought:'我想试试别的路。'})}}]})}
+  })
+  p.configure({baseURL:'http://localhost:8081',model:'first',mode:'immersive'})
+  const c=new Cognition(p,new OpenAICompatibleProvider(p))
+  c.poll(w,land)
+  await new Promise(r=>setTimeout(r,10))
+  assert.equal(w.mind.records.length,0)
+  const other=fresh()
+  c.boundary(other,land)
+  assert.equal(other.mind.records.length,0)
+  c.boundary(w,land)
+  assert.equal(w.mind.records.length,1)
+  assert.equal(w.mind.thought,'我想试试别的路。')
+  const saved=structuredClone(w)
+  p.configure({mode:'offline'});c.reset();c.poll(w,land);c.boundary(w,land)
+  assert.deepEqual(w,saved)
+})
+test('角色与任务可单独分流，商人只看到自己的商路，可从记录重放',async()=>{
+  const w=fresh(),calls:string[]=[]
+  const local=new LocalDecisionProvider()
+  const mock=new MockDecisionProvider(req=>{
+    calls.push(req.actor+' '+req.task)
+    if(req.actor==='merchant'){
+      assert.equal(req.perception.inventory,undefined)
+      assert.equal(req.perception.known,undefined)
+      assert.equal(req.perception.name,'绮罗')
+    }
+    return local.decide(req)
+  })
+  const service={config:{mode:'immersive',allowNPC:true,memoryCount:4},cancel(){}}
+  const c=new Cognition(service,(actor,task)=>actor==='merchant'||task==='options'?mock:local)
+  for(let tick=0;tick<3600&&!w.society.plan;tick++){
+    step(w,land)
+    c.poll(w,land)
+    await Promise.resolve()
+    c.boundary(w,land)
+  }
+  assert.ok(w.society.plan)
+  c.engage(w,land)
+  await Promise.resolve();c.boundary(w,land)
+  assert.deepEqual(calls,['merchant strategy','hero options'])
+  assert.deepEqual(replay(land,w.mind.records,Math.round(w.time*30)),w)
+})
+
+test('规划可调整备料顺序，禁止省去步骤、抢先建设或无储备透支',()=>{
+  const w=fresh()
+  step(w,land)
+  const req=makeRequest(w,land,'strategy')
+  if(req.task!=='strategy')throw Error()
+  const [a,b,last]=req.plans.home
+  const d={task:'strategy' as const,goal:'home',plan:[b,a,last],thought:'我想先去矿脉。'}
+  assert.equal(applyCandidate(w,land,req,{...d,plan:[last]}),false)
+  assert.equal(applyCandidate(w,land,req,{...d,plan:[last,b,a]}),false)
+  assert.equal(applyCandidate(w,land,req,d),true)
+  assert.equal(w.level,1)
+  assert.deepEqual(w.mind.plan,d.plan)
+  assert.equal(w.stock.ore,0)
+})
+
+test('断开模型后继续十五分钟，未发生的响应不会影响同种子本地结果',async()=>{
+  const w=fresh(),offline=fresh()
+  let calls=0
+  const p=new Provider(async()=>{calls++;throw Error()})
+  p.configure({mode:'standard',model:'test',baseURL:'http://localhost:8081'})
+  const c=new Cognition(p,new OpenAICompatibleProvider(p))
+  for(let n=0;n<900*30;n++){
+    c.boundary(w,land);step(w,land);step(offline,land)
+    if(n%30===0){c.poll(w,land);await Promise.resolve()}
+  }
+  assert.equal(calls,1)
+  assert.ok(w.trips>10&&w.society.rescues>0&&w.society.built.forge)
+  assert.deepEqual(w,offline)
+})

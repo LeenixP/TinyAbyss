@@ -2,7 +2,7 @@ import type {Provider} from './provider'
 import { validResult,type DecisionProvider,type DecisionRequest,type DecisionResult } from './decision'
 
 const formats={
-  strategy:'选择 availableGoals 中一个目标，逐字复制 plans[goal]。仅返回 {"goal":"…","plan":["…"],"thought":"…"}，thought 是一句简短的角色独白。',
+  strategy:'选择 availableGoals 中一个目标，从 plans[goal] 取全部步骤，可调整筹集物资的顺序，其他步骤和文字不变。仅返回 {"goal":"…","plan":["…"],"thought":"…"}，thought 是一句简短的角色独白。',
   dialogue:'对这次神谕回应。尊重既有的本地答复和取舍。只返回 {"message":"…"}。',
   options:'从 availableOptions 选择三至四个不同的意图 ID。只返回 {"options":["…"]}。',
   reaction:'以第一人称回应 incident。只返回 {"message":"…"}。',

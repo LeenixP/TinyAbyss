@@ -57,8 +57,17 @@ function safeBody(body,key){
   }
   const envelope=JSON.parse(body,check)
   const content=envelope.choices[0].message.content
-  if(typeof content==='string'&&/^[\s]*[\[{]/.test(content))JSON.parse(content,check)
+  if(typeof content==='string'&&/^\s*[\[{]/.test(content))JSON.parse(content,check)
   return body
+}
+
+// 只传回固定错误分类，避免上游的异常正文或调试信息进入页面。
+function publicError(body){
+  if(/insufficient_quota|insufficient.balance|billing_hard_limit|余额不足/i.test(body))return 'insufficient_quota'
+  if(/model[_ -]?not[_ -]?found|unknown model|model.{0,80}(does not exist|not available)|模型不存在/i.test(body))return 'model_not_found'
+  if(/invalid_api_key|invalid api key/i.test(body))return 'invalid_api_key'
+  if(/temperature|max_(completion_)?tokens|unsupported.parameter|extra_forbidden/i.test(body))return 'unsupported_parameter'
+  return 'upstream_error'
 }
 
 export function createGateway({baseURL,key='',token,mock=false}){
@@ -93,10 +102,10 @@ export function createGateway({baseURL,key='',token,mock=false}){
       const upstream=await fetch(url,{method:'POST',headers,body:JSON.stringify(data),redirect:'error',
         signal:AbortSignal.any([abort.signal,AbortSignal.timeout(120000)])})
       if(upstream.status!==200){
-        abort.abort()
         const retry=upstream.headers.get('retry-after')
         if(/^\d{1,5}$/.test(retry))res.setHeader('Retry-After',retry)
-        return finish(upstream.status>=400?upstream.status:502)
+        const msg=upstream.body?await read(upstream.body,16384).catch(()=>''):''
+        return finish(upstream.status>=400?upstream.status:502,JSON.stringify({error:{code:publicError(msg)}}))
       }
       finish(200,safeBody(await read(upstream.body,131072),key))
     }catch{finish(502)}

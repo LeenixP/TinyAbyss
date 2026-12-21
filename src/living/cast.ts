@@ -5,6 +5,7 @@ import { dist, height, type Land, type Site } from './map'
 import type { Actor, World } from './adventure'
 import { traveller } from './cast-travellers'
 import { wildlife } from './cast-wildlife'
+import { merchantFigure } from './cast-merchant'
 
 export interface Pose {
   t:number,phase:number,move:number,wind:number,hit:number,hurt:number,down:number,
@@ -146,9 +147,11 @@ export function createCast(scene:Scene,land:Land) {
   root.name='cast'
   scene.add(root)
   const cast=new Map<number,ReturnType<typeof figure>>()
+  const merchant=merchantFigure(root,land)
   const arrows:Group[]=[]
   return {
     update(w:World,low:boolean){
+      merchant(w)
       for(const a of [w.hero,...w.actors]){
         let draw=cast.get(a.id)
         if(!draw){draw=figure(root,land,a);cast.set(a.id,draw)}

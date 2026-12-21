@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 const small=process.argv.includes('--small')
 const dir='.tmp/v2',root=pathToFileURL(dir+'/index.html').href
 const size=small?{width:320,height:360}:{width:480,height:540}
-const name=small?'corner-320-4x':'valley-480-1x'
+const name=small?'oracle-320-4x':'oracle-480-1x'
 const duration=small?605:315
 const browser=await chromium.launch({channel:'chrome',headless:true,
   ignoreDefaultArgs:['--enable-unsafe-swiftshader','--allow-file-access-from-files','--disable-web-security']})
@@ -17,6 +17,7 @@ try{
   p.on('request',r=>{if(!r.url().startsWith(root))errors.push(r.url())})
   await p.goto(root+'?probe')
   await p.waitForSelector('body[data-ready]')
+  await p.click('#llm-skip')
   if(small){
     for(const id of ['settings','low','close','speed','speed'])await p.click('#'+id)
   }
@@ -29,7 +30,8 @@ try{
       const {calls,triangles,memory,samples,intervals}=valley.info()
       const pct=(a,n)=>a.length?a.slice().sort((a,b)=>a-b)[Math.floor(n*a.length)]:0
       return {t:w.time,x:w.hero.x,z:w.hero.z,hp:w.hero.hp,action:w.hero.action,intent:w.intent,trips:w.trips,
-        kills:w.kills,rank:w.rank,falls:w.falls,bow:w.bow,stock:w.stock,area:known.reduce((a,b)=>a+b),
+        goal:w.mind.goal,completed:w.mind.completed,trust:w.mind.trust,mood:w.mind.mood,question:w.mind.question?.text,
+        rescues:w.society.rescues,trades:w.society.trades,gifts:w.society.gifts,level:w.level,buildings:{...w.society.built},kills:w.kills,rank:w.rank,falls:w.falls,bow:w.bow,stock:w.stock,area:known.reduce((a,b)=>a+b),
         calls,triangles,memory,heap:performance.memory?.usedJSHeapSize,
         cpu50:pct(samples,.5),cpu95:pct(samples,.95),gap50:pct(intervals,.5),gap95:pct(intervals,.95),
         overflow:document.documentElement.scrollWidth-innerWidth,log:w.log}

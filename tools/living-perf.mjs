@@ -54,6 +54,7 @@ try{
   const active=await browser.newPage({offline:true,viewport:{width:480,height:540}})
   await active.goto(root+'?probe')
   // 合成事件仅验证页面分支，不代替操作系统最小化测试。
+  if(await active.locator('#llm-skip').isVisible())await active.click('#llm-skip')
   const visibility=await active.evaluate(async()=>{
     const sleep=()=>new Promise(done=>setTimeout(done,700))
     const t=()=>valley.read().w.time

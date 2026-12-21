@@ -1,6 +1,10 @@
 import { touches } from '../game/duel'
 import { clearLine, dist, route, walkable, type Land, type Point } from './map'
 
+import { createSociety, stockLimit, type Society } from './society'
+import { ask, decide, discovered, finish, injured, newMind, observeRoad, riskThreshold, upkeep, type Mind } from './mind'
+import { choose,homecoming,prepare,returnHome,socialStep,wayfarer } from './expedition'
+
 export const DT=1/30
 export type Actor=Point & {
   id:number,kind:'hero'|'wolf'|'deer'|'goblin'|'archer',facing:number,hp:number,maxHp:number,
@@ -12,9 +16,9 @@ export type Stock={wood:number,ore:number,herb:number,gold:number}
 export type World={
   seed:number,time:number,hero:Actor,actors:Actor[],level:number,
   sites:{seen:boolean,readyAt:number}[],arrows:(Point & {from:Point,to:Point,owner:number})[],rng:number,
-  auto:boolean,stance:'safe'|'bold'|'balanced',weapon:Weapon,bow:boolean,rank:number,xp:number,
-  bag:Stock,stock:Stock,trips:number,kills:number,falls:number,goal:Point|null,site:number,manual:boolean,
-  intent:string,log:{time:number,text:string}[],focus:number,restUntil:number
+  mind:Mind,society:Society,stance:'safe'|'bold'|'balanced',weapon:Weapon,bow:boolean,rank:number,xp:number,
+  bag:Stock,stock:Stock,trips:number,kills:number,falls:number,goal:Point|null,site:number,
+  intent:string,log:{time:number,text:string}[],restUntil:number
 }
 
 const stats={
@@ -39,8 +43,8 @@ export function createWorld(l:Land):World {
   const forest=l.sites.find(s=>s.kind==='wood' && s.x<0)!
   const w:World={seed:l.seed,time:0,hero:actor(0,'hero',home),actors:[],level:1,
     sites:l.sites.map(s=>({seen:dist(s,home)<5,readyAt:0})),arrows:[],rng:l.seed,
-    auto:true,stance:'balanced',weapon:'sword',bow:false,rank:1,xp:0,bag:empty(),stock:empty(),
-    trips:0,kills:0,falls:0,goal:null,site:-1,manual:false,intent:'在炉火边整装',log:[],focus:-1,restUntil:1.5}
+    mind:newMind(l.seed),society:createSociety(l),stance:'balanced',weapon:'sword',bow:false,rank:1,xp:0,bag:empty(),stock:empty(),
+    trips:0,kills:0,falls:0,goal:null,site:-1,intent:'在炉火边整装',log:[],restUntil:1.5}
   const add=(kind:Actor['kind'],x:number,z:number)=>{
     const pos=route(l,home,{x,z}).at(-1)
     if(pos) w.actors.push(actor(w.actors.length+1,kind,pos))
@@ -72,38 +76,7 @@ function act(w:World,a:Actor,k:Actor['action']){
 function clearGoal(w:World){
   w.site=-1
   w.goal=null
-  w.focus=-1
-  w.manual=false
   w.hero.route=[]
-}
-export function go(w:World,l:Land,p:Point,site=-1,target=-1){
-  if(!w.hero.hp) return
-  const h=w.hero
-  const path=route(l,h,site>=0?l.sites[site]:p)
-  if(!path.length) return
-  clearGoal(w)
-  if(h.action!=='drink') act(w,h,'idle')
-  h.target=-1
-  w.restUntil=0
-  w.site=site
-  w.manual=true
-  w.focus=target
-  h.route=path
-  w.goal=point(path.at(-1)!)
-  w.intent=target>0?'锁定'+stats[unit(w,target).kind].name:site>=0?'前往'+l.sites[site].name:'前往标记处'
-}
-export function recall(w:World,l:Land){
-  go(w,l,l.sites[0],0)
-}
-export function setAuto(w:World,value:boolean){
-  w.auto=value
-  // 关闭自主只取消自选行程。已经下达的指令到点后转为驻留。
-  if(!value && w.manual)return
-  if(w.hero.hp && !w.restUntil){
-    clearGoal(w)
-    if(w.hero.action!=='drink') act(w,w.hero,'idle')
-    w.intent=value?'观察四周':'留在原地'
-  }
 }
 export function cost(w:World):Stock|null {
   return w.level===1?{wood:3,ore:2,herb:0,gold:0}:w.level===2?{wood:6,ore:4,herb:0,gold:8}:null
@@ -131,7 +104,7 @@ export function drink(w:World){
   const source=w.bag.herb?w.bag:w.stock
   source.herb--
   act(w,h,'drink')
-  h.hp=Math.min(h.maxHp,h.hp+32)
+  h.hp=Math.min(h.maxHp,h.hp+(w.society.built.alchemy?48:32))
   w.intent='用草药包扎'
   return true
 }
@@ -186,9 +159,13 @@ function hostile(a:Actor,b:Actor){
 
 function harm(w:World,a:Actor,b:Actor){
   let power=stats[a.kind].power
-  if(!a.id) power+=w.rank-1
+  if(!a.id) power+=w.rank-1+(w.society.built.forge?3:0)
+  if(!b.id&&w.society.ward>0){
+    w.society.ward--
+    power=Math.max(1,power-7)
+  }
   if(!b.id && w.weapon==='sword') power-=3
-  b.hp=Math.max(0,b.hp-power)
+  b.hp=Math.max(0,b.hp-Math.max(1,power))
   b.hitAt=w.time
   if(b.hp) return
   act(w,b,'down')
@@ -244,7 +221,7 @@ function fight(w:World,l:Land,a:Actor,b:Actor){
   a.target=b.id
   // 只在弓装未出手时避开已锁定的箭线，不打断正在释放的攻击。
   if(!a.id && shot && b.action==='shoot' && b.target===0 && w.time-b.since<.56 &&
-      touches(b,b.aim,a,.76) && (w.auto||w.goal)){
+      touches(b,b.aim,a,.76)){
     const dx=b.aim.x-b.x,dz=b.aim.z-b.z,span=Math.hypot(dx,dz)
     if(span>1) for(const sign of [1,-1]){
       const side={x:a.x-sign*dz/span*.9,z:a.z+sign*dx/span*.9}
@@ -285,7 +262,7 @@ function wild(w:World,l:Land,all:Actor[],a:Actor){
   // 脱战后整段回防，防止在追击边界每帧转向。
   const last=a.route.at(-1)
   const leash=fromSpawn>8.5 || (fromSpawn>.2 && a.target<0 && last && dist(last,a.spawn)<.01)
-  const sight=cfg.sight+(a.kind==='wolf' && w.time%150>95?1.5:0)
+  const sight=cfg.sight+(a.kind==='wolf'?(w.mind.lightUntil>w.time?-2.4:w.time%150>95?1.5:0):0)
   let prey:Actor|undefined,nearest=sight
   if(!leash&&!hurt) for(const b of all){
     if(!hostile(a,b)||!b.id&&dist(b,b.spawn)<3) continue
@@ -324,35 +301,17 @@ function wild(w:World,l:Land,all:Actor[],a:Actor){
 }
 
 
-function choose(w:World,l:Land){
-  const h=w.hero,need=cost(w)
-  let best=-Infinity,next=0
-  for(const p of l.sites){
-    const s=w.sites[p.id]
-    if(p.kind==='home'||s.readyAt>w.time) continue
-    const d=dist(h,p)
-    let value=chance(w)*11-d*.64+(!s.seen?6:0)
-    if(p.kind==='ruin'||p.kind==='camp'){
-      value+=w.trips===0?-32:w.stance==='safe'?-2:6
-      if(!w.bow && w.trips>0 && p.kind==='ruin') value+=37
-    }else if(need && w.stock[p.kind]+w.bag[p.kind]<need[p.kind]) value+=6
-    if(p.kind==='herb'&&w.stock.herb+w.bag.herb===0) value+=2
-    if(s.readyAt===0) value+=5
-    if(value>best){best=value;next=p.id}
-  }
-  w.site=next
-  w.goal=point(l.sites[next])
-  h.route=route(l,h,w.goal)
-}
 function collect(w:World,l:Land){
   const h=w.hero,p=l.sites[w.site],s=w.sites[w.site],k=p.kind
   if(k==='home') return
   if(k==='camp'||k==='ruin'){
+    if(k==='ruin'&&w.mind.goal==='vigil'){w.mind.progress++;w.mind.returning=true}
     const n=k==='ruin'?9:6
     w.bag.gold+=n
     if(!w.bow && k==='ruin'){
       w.bow=true
       note(w,'遗庭宝箱 · 获得星枝弓')
+      ask(w,'找到一把弓！趁势深入，还是把它安全带回去？')
     }else note(w,p.name+' · 金币 +'+n)
     s.readyAt=w.time+(k==='ruin'?112:66)
     if(k==='camp') for(const a of w.actors){
@@ -373,47 +332,47 @@ function deposit(w:World){
   if(load(w)+w.bag.gold>0){
     w.trips++
     note(w,'平安归来 · 入库 '+load(w)+' 份物资、'+w.bag.gold+' 金币')
-    for(const k of keys) w.stock[k]+=w.bag[k]
+    for(const k of keys)w.stock[k]+=Math.max(0,Math.min(w.bag[k],stockLimit[k]-w.stock[k]))
     w.bag=empty()
   }
   clearGoal(w)
+  homecoming(w,()=>upgrade(w))
   w.restUntil=w.time+2.4
   w.intent='在篝火旁休息'
   act(w,h,'rest')
 }
 function adventure(w:World,l:Land){
   const h=w.hero
-  for(const p of l.sites) if(!w.sites[p.id].seen && dist(h,p)<4.8) w.sites[p.id].seen=true
+  observeRoad(w)
+  for(const p of l.sites) if(!w.sites[p.id].seen && dist(h,p)<4.8) discovered(w,l,p.id)
+  if(w.mind.reconsider)decide(w,l)
   if(w.restUntil){
     act(w,h,'rest')
     h.hp=Math.min(h.maxHp,h.hp+(11+w.level*5)*DT)
     if(w.restUntil<=w.time && h.hp>=h.maxHp){
       w.restUntil=0
+      prepare(w)
       act(w,h,'idle')
     }
     return
   }
   const threats=w.actors.filter(b=>hostile(h,b) && dist(h,b)<5.8 && clearLine(l,h,b))
-  const low=h.hp<h.maxHp*({safe:.5,balanced:.32,bold:.18}[w.stance]+Math.min(.26,Math.max(0,threats.length-1)*.12))
-  if(w.site!==0 && (low||!w.manual&&w.auto&&load(w)>=capacity(w))){
+  const low=h.hp<h.maxHp*(riskThreshold(w)+Math.min(.26,Math.max(0,threats.length-1)*.12))
+  if(w.site!==0 && (low||load(w)>=capacity(w)||w.mind.returning)){
     if(low && w.bag.herb && drink(w)) return
-    recall(w,l)
-    w.manual=false
-    w.intent=low?'伤势过重，撤回家园':'背包已满，回家入库'
-    if(low) note(w,'体力不足，先撤回营火')
+    if(h.action==='gather')act(w,h,'idle')
+    returnHome(w,l)
+    w.intent=low?'伤势过重，撤回家园':w.mind.returning?'收队回家':'背包已满，回家入库'
+    if(low){injured(w,l);note(w,'体力不足，先撤回营火')}
   }
-  // 自由点移动与撤回始终优先。指向地标时允许短暂接战，原地标仍在。
-  if(w.site!==0 && !(w.manual && w.site<0 && w.focus<0)){
-    const target=unit(w,w.focus)
-    if(w.focus>0 && !target.hp) clearGoal(w)
+  if(w.site!==0){
     let enemy:Actor|undefined
     let nearest=w.stance==='bold'?5:w.stance==='safe'?2.7:3.65
     for(const b of threats){
       const d=dist(h,b)-(b.target===0?2.4:0)-(b.id===h.target?.8:0)
       if(d<nearest){enemy=b;nearest=d}
     }
-    if(target?.hp && w.focus>0 && (!enemy || dist(h,target)<2)) enemy=target
-    if(enemy && (w.goal||w.auto||dist(h,enemy)<1.45||w.weapon==='bow')){
+    if(enemy){
       fight(w,l,h,enemy)
       return
     }
@@ -423,18 +382,12 @@ function adventure(w:World,l:Land){
     if(w.time-h.since>=1.7) collect(w,l)
     return
   }
-  if(!w.goal){
-    if(!w.auto){
-      act(w,h,'idle')
-      w.intent='留在原地'
-      return
-    }
-    choose(w,l)
-  }
+  if(!w.goal)choose(w,l)
+  if(!w.goal)return
   const p=l.sites[w.site],goal=w.goal!
   if(dist(h,goal)>.08){
     if(!h.route.length) h.route=route(l,h,goal)
-    if(w.site!==0) w.intent=!p?'前往标记处':(w.sites[w.site].seen?'前往':'探寻')+p.name
+    if(w.site!==0) w.intent=p?'前往'+p.name:w.mind.goal==='rescue'?'赶去接应':w.mind.goal==='trade'?'去赶集':w.mind.goal==='watch'?'巡查桥头':'沿路探寻'
     advance(w,h,w.site===0?3.8:stats.hero.speed,w.site===0)
     return
   }
@@ -446,12 +399,15 @@ function adventure(w:World,l:Land){
   }else{
     clearGoal(w)
     act(w,h,'idle')
-    w.intent='已抵达'
+    w.intent='查看四周'
+    wayfarer(w,l)
   }
 }
 
 export function step(w:World,l:Land){
   w.time+=DT
+  upkeep(w)
+  const before=w.falls
   const all=[w.hero,...w.actors]
   // 仅推进既有箭矢，保留离弦原点一帧，飞行不依赖射手存活。
   flight(w,l,all)
@@ -468,4 +424,9 @@ export function step(w:World,l:Land){
     }else if(a.id) wild(w,l,all,a)
     else adventure(w,l)
   }
+  if(w.falls>before){
+    injured(w,l,true)
+    finish(w,false,'负伤中断了行程，先回小筑疗伤')
+  }
+  socialStep(w,l)
 }

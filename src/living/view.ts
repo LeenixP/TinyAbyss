@@ -2,7 +2,7 @@ import * as T from 'three'
 import { createCast } from './cast'
 import { createScenery } from './scenery'
 import type { World } from './adventure'
-import { height, type Land, type Point, nearestLand } from './map'
+import { height, type Land, type Point } from './map'
 import type { Loaded } from './save'
 
 const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(x,max))
@@ -56,6 +56,8 @@ export class View {
     this.cast=createCast(this.scene,land)
     this.focus('follow')
     this.center.set(hero.x,height(land,hero.x,hero.z)+.44,hero.z)
+    this.dest.copy(this.center)
+    this.labels=[]
   }
   focus(mode:Mode){
     if(this.mode==='atlas'||mode==='home'||this.zoom>26)this.zoom=14
@@ -66,6 +68,12 @@ export class View {
     this.watchId=id
     this.zoom=10
     this.mode='watch'
+  }
+  inspect(site:number){
+    const p=this.land.sites[site]
+    this.mode='free'
+    this.zoom=12
+    this.dest.set(p.x,height(this.land,p.x,p.z)+.6,p.z)
   }
   private get aspectFactor(){return Math.max(1,this.W/this.H*.83)}
   wheel(delta:number){
@@ -90,27 +98,34 @@ export class View {
     return {x:(v.x+1)*this.W*.5,y:(1-v.y)*this.H*.5}
   }
   pick(x:number,y:number,w:World){
+    // 生灵和标注只返回观察对象。地面没有可传给模拟层的坐标。
     let d=Infinity,site=-1,target=-1
+    const scale=this.W/this.width
+    const hero=this.project(w.hero,this.width>34?0:.72)
+    const arrow=this.project(w.hero,2.12)
+    if(Math.hypot(x-hero.x,y-hero.y)<Math.max(11,scale*.86)||
+      this.width<=34&&Math.hypot(x-arrow.x,y-arrow.y)<12)return {target:0,site}
+    const merchant=w.society.merchant
+    for(const a of [merchant,...w.actors]){
+      if('hp' in a&&!a.hp)continue
+      const p=this.project(a,.77),t=Math.hypot(p.x-x,p.y-y)
+      if(t<Math.max(10,.77*scale)&&t<d){d=t;target=a.id}
+    }
+    if(target>=0)return {target,site}
+    const mark=this.project(merchant,this.width>34?.8:2.2)
+    if(Math.hypot(mark.x-x,mark.y-y)<11)return {target:merchant.id,site}
     for(const m of this.labels){
       const t=Math.hypot(x-m.x,y-m.y)
       if(t<16&&t<d){d=t;site=m.id}
     }
     if(site<0){
-      for(const a of w.actors){
-        if(!a.hp)continue
-        const p=this.project(a,.77),t=Math.hypot(p.x-x,p.y-y)
-        if(t<Math.max(11,.8*this.W/this.width)&&t<d){d=t;target=a.id}
-      }
-      if(target<0)for(const s of this.land.sites){
-        const p=this.project(s,s.id<3?1.45:.5)
+      for(const s of this.land.sites){
+        const p=this.project(s.id<3?{x:s.x,z:s.z-2}:s,s.id<3?1.45:.5)
         const t=Math.hypot(p.x-x,p.y-y)
         if(t<Math.max(11,this.W/this.width*(s.id<3?1.9:1.05))&&t<d){site=s.id;d=t}
       }
     }
-    let p=this.unproject(x,y,.5)
-    for(let i=0;i<4;i++)p=this.unproject(x,y,height(this.land,p.x,p.z))
-    if(site<0&&target<0&&(Math.abs(p.x)>24||Math.abs(p.z)>16))return
-    return {p:site>=0?this.land.sites[site]:target>0?w.actors[target-1]:nearestLand(this.land,p),site,target}
+    if(site>=0)return {target,site}
   }
   render({w,known}:Loaded,delta:number,low:boolean){
     const W=innerWidth,H=innerHeight
@@ -127,8 +142,8 @@ export class View {
     const overview=this.mode==='atlas'
     const frame=Math.min(90,Math.max(61,43*W/Math.max(200,H-154)))
     this.width+=((overview?frame:this.zoom*this.aspectFactor)-this.width)*scale
-    const watched=this.mode==='watch'?w.actors[this.watchId-1]:null
-    if(watched&&!watched.hp&&w.time-watched.since>1.5)this.mode='free'
+    const watched=this.mode==='watch'?(this.watchId===w.society.merchant.id?w.society.merchant:w.actors[this.watchId-1]):null
+    if(watched&&'hp' in watched&&!watched.hp&&w.time-watched.since>1.5)this.mode='free'
     const target=this.mode==='follow'?w.hero:this.mode==='home'?this.land.sites[0]:watched
     if(target)this.dest.set(target.x,height(this.land,target.x,target.z)+.44,target.z)
     if(overview)this.dest.set(0,0,0)
@@ -182,7 +197,7 @@ export class View {
       }
       g.fill()
     }
-    if(w.goal&&(w.manual||wide)){
+    if(w.goal&&wide){
       g.strokeStyle='#fff3ad';g.lineWidth=2
       g.setLineDash([3,5]);g.beginPath();g.moveTo(hero.x,hero.y)
       for(const v of w.hero.route){const p=this.project(v);g.lineTo(p.x,p.y)}
@@ -208,6 +223,13 @@ export class View {
       const p=this.project(a,a.kind==='wolf'?1.45:1.9)
       g.fillStyle='#242426dd';g.fillRect(p.x-12,p.y-2,24,5)
       g.fillStyle='#ff8b67';g.fillRect(p.x-11,p.y-1,22*a.hp/a.maxHp,3)
+    }
+    const merchant=this.project(w.society.merchant,wide?.8:2.2)
+    if(Math.hypot(merchant.x-hero.x,merchant.y-hero.y)>17){
+      const alarm=w.society.phase==='ambush'
+      dot(merchant.x,merchant.y,10,alarm?'#872d2b':'#293548',alarm?'#ff9772':'#b7eaff')
+      g.fillStyle=alarm?'#fff1c2':'#b7eaff'
+      g.fillText(alarm?'!':'商',merchant.x,merchant.y+.5)
     }
     const p=this.project(w.hero,2.12)
     if(wide)dot(hero.x,hero.y,5.3,'#fff3a5','#1c3036')

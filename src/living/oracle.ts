@@ -1,0 +1,114 @@
+import type {World} from './adventure'
+import type {Land} from './map'
+import {merchantGoal} from './society'
+import {adopt,availableGoals,building,dangerAt,goals,goalTitle,mood,record,remember,reflection,signal,
+  type Advice,type Goal,type Mind} from './mind'
+
+export function readOracle(w:World){
+  if(w.mind.unread){
+    w.mind.unread=0
+    record(w,{task:'input',actor:'guardian',goal:'read',plan:[],options:[],message:'',thought:''})
+  }
+}
+export function toggleNotifications(w:World){
+  w.mind.notifications=!w.mind.notifications
+  record(w,{task:'input',actor:'guardian',goal:'notify',plan:[],options:[],message:'',thought:''})
+}
+export function setFrequency(w:World,value:Mind['frequency']){
+  const m=w.mind
+  m.frequency=value
+  if(value==='silent')m.quietUntil=w.time+150
+  if(value==='silent'||value==='auto'){
+    m.question=null;m.unread=0;m.serial++;m.options=[]
+  }
+  record(w,{task:'input',actor:'frequency',goal:value,plan:[],options:[],message:'',thought:''})
+}
+export function choices(w:World,l:Land){
+  const m=w.mind,g=availableGoals(w,l),q=m.question
+  const options=new Map<Advice,string>()
+  const put=(id:Advice,label:string)=>options.set(id,label)
+  const hurt=w.hero.hp<w.hero.maxHp*.5
+  if(g.includes('rescue'))put('help',w.society.gifts?'记得她的谢礼吗？去接应她吧':'路上有人求救，尽力帮一把')
+  if(hurt||dangerAt(w,-1)>0)put('safe',hurt?'先把伤养好，再作打算':'带上草药，别忘了上回的伤')
+  if(w.society.met&&!g.includes('rescue')&&(!q||q.text.includes('绮罗')))put('pledge','听到她的哨声，就尽量接应')
+  if(g.includes('trade'))put('trade','听听绮罗带来了什么')
+  if(g.includes('relic'))put('relic','找机会调查遗庭的宝箱')
+  if(g.includes('vigil'))put('vigil','为走夜路的人点一盏灯')
+  if(g.includes('home'))put('home','把建造'+building(w)!.name+'放在心上')
+  put('bold',hurt?'还愿意继续冒险吗？':g.includes('survey')?'沿着陌生的路再走远些':'迎着危险巡一趟桥吧')
+  if(!options.has('safe'))put('safe','凡事留条退路，优先保全自己')
+  if(g.includes('survey'))put('survey','多留意地图上的空白')
+  put('watch','两座桥最近还太平吗？去看看吧')
+  put('trust','这次由你自己拿主意')
+  if(!q){
+    put('wish','你为什么想'+goalTitle(w)+'？')
+    if(m.memories.length)put('news','最近有什么牵挂？')
+  }
+  return options
+}
+export function oracle(w:World,l:Land){
+  const m=w.mind,all=choices(w,l)
+  const keys=Array.from(all.keys())
+  const urgent=all.has('help')?'help':m.question?.text.includes('绮罗')?'pledge':null
+  const priority:Advice[]=[urgent??keys[0],urgent?'safe':keys[1],w.hero.hp<w.hero.maxHp*.5?'bold':
+    urgent?'home':m.question?'safe':m.history.length%2&&all.has('news')?'news':'wish','trust',...keys]
+  if(!m.question&&!m.history.length&&w.time<4)priority.unshift('wish','home','bold','safe')
+  const custom=m.options.filter(k=>all.has(k as Advice)) as Advice[]
+  const shown=custom.length>=3?custom:[...new Set(priority)].filter(id=>all.has(id)).slice(0,4)
+  return shown.map(id=>({id:m.serial+'-'+id,label:all.get(id)!}))
+}
+export function answer(w:World,l:Land,id:string){
+  const m=w.mind,choice=oracle(w,l).find(o=>o.id===id)
+  if(!choice)return '情形变了，听听他现在的打算吧。'
+  const key=id.split('-')[1] as Advice
+  const question=m.question?.text??'守护者轻声询问'
+  const t=m.traits,h=w.hero
+  m.voice='';m.options=[];m.question=null;m.unread=0;m.serial++
+  function reply(){
+    if(key==='news')return m.memories[0]?.text??reflection(w)
+    if(key==='wish')return m.thought
+    if(key==='trust'){
+      m.advice=null;w.stance='balanced'
+      t.independence=Math.min(95,t.independence+1)
+      mood(w,'安心')
+      return '谢谢你愿意放手。我会自己判断。'
+    }
+    if(key==='pledge'){
+      if(t.kindness+w.society.bond+m.trust<60)return '我不敢轻易许诺，先照顾好自己吧。'
+      m.advice={id:key,until:w.time+115,accepted:true,goal:'rescue'}
+      w.stance='balanced'
+      remember(w,'promise','答应守护者，下次听见哨声就尽力接应绮罗',7)
+      return '好。要是再听到哨声，我会先看看能不能赶过去。'
+    }
+    const aggressive=key==='bold'||key==='relic'||key==='help'||key==='vigil'
+    const g:Goal=key==='help'?'rescue':key==='bold'?(availableGoals(w,l).includes('survey')?'survey':'watch'):
+      key==='safe'?m.goal:key
+    const caution=dangerAt(w,-1)*3+(1-h.hp/h.maxHp)*80
+    const resolve=m.trust+t.courage*.45-t.independence*.4+(g==='rescue'?w.society.bond*.6:0)
+    if(!h.hp||aggressive&&(h.hp<h.maxHp*.48||resolve<caution)){
+      mood(w,'紧张')
+      return h.hp<h.maxHp*.48?'我还带着伤，不能冒这个险。先缓一缓。':'我记得上次吃过的苦，这个险我不想再冒。'
+    }
+    if(g!==m.goal&&m.goal==='rescue'&&merchantGoal(w,l)==='rescue'&&t.kindness+w.society.bond>48)
+      return '不能让人独自留在险地，等她安全了再说。'
+    if(g!==m.goal&&m.trust+20<t.independence&&m.progress>0)
+      return '眼前的事已做了一半，我想先把它做完。'
+    w.stance=key==='safe'?'safe':aggressive&&resolve>caution+24?'bold':'balanced'
+    m.advice={id:key,until:w.time+115,accepted:true,goal:g}
+    if(key==='safe'){
+      if(h.hp<h.maxHp*.7)m.returning=true
+      mood(w,'安心')
+    }else if(g!==m.goal||m.reconsider)adopt(w,g)
+    remember(w,'promise',key==='safe'?'答应守护者留好退路':'答应守护者，试着'+goals[g],5)
+    if(key==='safe')return '我会留好退路。受了伤就早点回来。'
+    if(w.site===0||h.action==='drink'||h.action==='gather'||m.returning)return '先忙完手上这件事，下一步再'+goals[g]+'。'
+    if(aggressive&&w.stance!=='bold')return '可以去，但我得先查探一下。不会贸然冲过去。'
+    return (m.trust>65?'上次多亏你的提醒。':'好，')+'我会优先考虑'+goalTitle(w)+'。'
+  }
+  const result=reply()
+  m.history.unshift({time:w.time,question,choice:choice.label,reply:result})
+  m.history.length=Math.min(24,m.history.length)
+  signal(w,'dialogue')
+  record(w,{task:'input',actor:'guardian',goal:id,plan:[],options:[],message:'',thought:''})
+  return result
+}

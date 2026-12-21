@@ -1,6 +1,9 @@
 import { createWorld, capacity, load, type World, type Actor } from './adventure'
 import { makeLand, type Point, type Land, dist } from './map'
 
+import { validSociety } from './society'
+import { goals,kinds,adviceIds,type Mind } from './mind'
+
 export const KEY='tiny-abyss.living.2'
 export type Journey={w:World,known:number[]}
 export type Loaded=Journey & {land:Land}
@@ -11,7 +14,7 @@ export function chart(known:number[],p:Point){
       if((i*2-23-p.x)**2+(j*2-15-p.z)**2<29)known[j*24+i]=1
 }
 export function encode({w,known}:Journey){
-  return JSON.stringify({format:'TinyAbyss/Living',version:1,w,known})
+  return JSON.stringify({format:'TinyAbyss/Living',version:2,w,known})
 }
 const uint=(n:number,max=0xffffffff,min=0)=>Number.isInteger(n)&&n>=min&&n<=max
 const real=(n:number,min=0,max=1e10)=>Number.isFinite(n)&&n>=min&&n<=max
@@ -28,28 +31,73 @@ function validateUnit(a:Actor,base:Actor,w:World){
   check(real(a.since,0,w.time)&&real(a.hitAt,-10,w.time)&&real(a.nextAt)&&real(a.coolAt)&&real(a.respawnAt))
   check(uint(a.target,w.actors.length,-1)&&Array.isArray(a.route)&&a.route.length<=256&&a.route.every(point))
 }
+const strings=(items:string[],max:number)=>Array.isArray(items)&&items.length<=max&&items.every(label)
+function validateMind(w:World){
+  const m:Mind=w.mind
+  const time=(v:number)=>real(v,0,w.time)
+  const score=(v:number)=>uint(v,100)
+  const goal=(id:string)=>typeof id==='string'&&Object.hasOwn(goals,id)
+  const list=(ids:number[],max:number)=>Array.isArray(ids)&&ids.every(v=>uint(v,max))&&new Set(ids).size===ids.length
+  check(m&&m.traits&&m.needs)
+  const {courage,curiosity,kindness,independence}=m.traits
+  const {safety,home,discovery,friendship}=m.needs
+  check([courage,curiosity,kindness,independence,safety,home,discovery,friendship,m.trust].every(score))
+  check([m.mood,m.thought,m.voice,m.summary].every(label)&&goal(m.goal)&&strings(m.plan,8)&&m.plan.length)
+  check([m.completed,m.stars,m.progress,m.unread,m.serial,m.revision,m.discarded].every(x=>uint(x)))
+  check([m.returning,m.notifications,m.reconsider].every(v=>typeof v==='boolean'))
+  check([m.moodUntil,m.lightUntil,m.nextAsk,m.quietUntil,m.voiceUntil].every(t=>real(t,0,w.time+500)))
+  check(time(m.started)&&real(m.lastDanger,-100,w.time)&&real(m.lastNeed,-1,w.time))
+  check(list(m.visited,1)&&list(m.surveyed,11)&&strings(m.options,4)&&m.options.every(k=>adviceIds.some(a=>a===k)))
+  check(['often','normal','major','silent','auto'].includes(m.frequency))
+  check(['dialogue','major','discovery','plan'].includes(m.event))
+  check(m.question===null||label(m.question.text)&&real(m.question.until,w.time,w.time+27))
+  check(m.advice===null||adviceIds.includes(m.advice.id)&&real(m.advice.until,w.time,w.time+116)&&
+    goal(m.advice.goal)&&typeof m.advice.accepted==='boolean')
+  check(Array.isArray(m.history)&&m.history.length<=24&&m.history.every(h=>time(h.time)&&[h.question,h.choice,h.reply].every(label)))
+  check(Array.isArray(m.memories)&&m.memories.length<=32&&m.memories.every(a=>time(a.time)&&label(a.text)&&
+    kinds.includes(a.kind)&&uint(a.importance,10,1)&&uint(a.site,w.sites.length-1,-1)))
+  check(Array.isArray(m.records)&&m.records.length<=96&&m.records.every((r,i)=>
+    ['hero','merchant','guardian','frequency'].includes(r.actor)&&
+    ['strategy','dialogue','reaction','options','summary','input'].includes(r.task)&&
+    uint(r.tick,Math.round(w.time*30),i?m.records[i-1].tick:0)&&[r.goal,r.thought,r.message].every(label)&&
+    strings(r.plan,8)&&strings(r.options,4)))
+}
 export function restore(raw:string):Loaded{
   check(typeof raw==='string'&&raw.length<=400000)
   const data=JSON.parse(raw)
-  check(data?.format==='TinyAbyss/Living'&&data.version===1)
+  check(data?.format==='TinyAbyss/Living'&&[1,2].includes(data.version))
+  check(!/"(?:api[_-]?key|authorization|bearer|__proto__)"\s*:/i.test(raw))
   const {w,known}=data as Journey
   check(Array.isArray(known)&&known.length===384&&known.every(n=>n===0||n===1))
   check(w&&uint(w.seed)&&uint(w.rng)&&real(w.time)&&real(w.restUntil))
   const land=makeLand(w.seed),base=createWorld(land)
   check(uint(w.level,3,1)&&uint(w.rank,6,1)&&uint(w.xp,w.rank*10-1))
   check(uint(w.trips)&&uint(w.kills)&&uint(w.falls)&&label(w.intent))
-  check(['safe','bold','balanced'].includes(w.stance)&&[w.auto,w.manual,w.bow].every(v=>typeof v==='boolean'))
+  check(['safe','bold','balanced'].includes(w.stance)&&typeof w.bow==='boolean')
   check(w.weapon==='sword'||w.weapon==='bow'&&w.bow)
   for(const s of [w.stock,w.bag])check(s&&[s.wood,s.ore,s.herb,s.gold].every(v=>uint(v)))
   check(load(w)<=capacity(w))
   check(Array.isArray(w.sites)&&w.sites.length===land.sites.length&&w.sites.every(s=>typeof s.seen==='boolean'&&real(s.readyAt)))
-  check(uint(w.site,w.sites.length-1,-1)&&uint(w.focus,base.actors.length,-1)&&(w.goal===null||point(w.goal)))
+  check(uint(w.site,w.sites.length-1,-1)&&(w.goal===null||point(w.goal)))
   check(w.site<0||w.goal&&dist(w.goal,land.sites[w.site])<.001)
   check(Array.isArray(w.actors)&&w.actors.length===base.actors.length)
   validateUnit(w.hero,base.hero,w)
   w.actors.forEach((a,i)=>validateUnit(a,base.actors[i],w))
   check(Array.isArray(w.arrows)&&w.arrows.length<=64&&w.arrows.every(a=>point(a)&&point(a.from)&&point(a.to)&&uint(a.owner,w.actors.length)))
   check(Array.isArray(w.log)&&w.log.length<=32&&w.log.every(m=>real(m.time,0,w.time)&&label(m.text)))
+  if(data.version===1){
+    const old=data.w
+    check(typeof old.auto==='boolean'&&typeof old.manual==='boolean'&&uint(old.focus,base.actors.length,-1))
+    check(!('mind' in old)&&!('society' in old))
+    delete old.auto;delete old.manual;delete old.focus
+    w.mind=base.mind;w.society=base.society
+    w.goal=null;w.site=-1;w.hero.route=[];w.stance='balanced'
+    if(w.hero.action==='gather'||w.hero.action==='walk'||w.hero.action==='run')w.hero.action='idle'
+    w.intent='回想旧日足迹，重新打算'
+  }
+  check(Object.keys(w).every(k=>Object.hasOwn(base,k)))
+  validateMind(w)
+  check(validSociety(w,land))
   return {w,land,known}
 }
 

@@ -1,12 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createWorld,step,go } from '../src/living/adventure'
+import { createWorld,step } from '../src/living/adventure'
 import { makeLand } from '../src/living/map'
 import { restore,encode,chart,Session,KEY } from '../src/living/save'
 
 test('世界与途中的决策完整恢复，继续冒险与原进程一致',()=>{
   const land=makeLand(42),w=createWorld(land),known=Array(384).fill(0)
-  go(w,land,land.sites[2],2)
   let shots=0
   for(let i=0;i<6000;i++){
     step(w,land)

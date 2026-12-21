@@ -3,7 +3,7 @@ export type Task='strategy'|'dialogue'|'options'|'reaction'|'summary'
 export type Perception={
   name:string,role:string,location:string,health?:number,maxHealth?:number,
   personality:string|Record<string,number>,emotion?:string,needs?:Record<string,number>,
-  relationship:number|null,memories:string[],known?:string[],nearby?:string[],interaction?:string|null,
+  relationship:number|null,guardianTrust?:number,promise?:string,memories:string[],known?:string[],nearby?:string[],interaction?:string|null,
   inventory?:Record<string,number>,stock?:Record<string,number>,intent:string
 }
 type Common={
@@ -38,7 +38,9 @@ export function validResult(r:DecisionRequest,d:DecisionResult){
       if(r.task!=='strategy'||!exactly(d,['task','goal','plan','thought'])||!clean(d.thought)||
         !r.availableGoals.includes(d.goal)||!Array.isArray(d.plan))return false
       const plan=r.plans[d.goal]
-      return !!plan&&plan.length===d.plan.length&&plan.every((s,i)=>s===d.plan[i])
+      if(!plan||plan.length!==d.plan.length||new Set(d.plan).size!==d.plan.length)return false
+      // 可调整备料顺序，不能跳过备料或调换其后的关键阶段。
+      return plan.every((s,i)=>s.startsWith('筹集')?d.plan.includes(s):s===d.plan[i])
     }
     case 'options':return r.task==='options'&&exactly(d,['task','options'])&&Array.isArray(d.options)&&
       d.options.length>=3&&d.options.length<=4&&new Set(d.options).size===d.options.length&&

@@ -11,12 +11,12 @@ const modes={
 export type ModelConfig={
   mode:keyof typeof modes,baseURL:string,manual:boolean,model:string,temperature:number,maxTokens:number,modernLimit:boolean,
   timeout:number,interval:number,hourly:number,contextBudget:number,allowNPC:boolean,fallback:'backoff'|'suspend',
-  memoryCount:number,dailyCalls:number,dailyTokens:number
+  memoryCount:number,dailyCalls:number,dailyTokens:number,pendingLimit:number,compatRetry:boolean
 }
 export const defaults:ModelConfig=Object.freeze({
   mode:'offline',baseURL:'',manual:false,model:'',temperature:.7,maxTokens:512,modernLimit:false,
   timeout:30,interval:120,hourly:30,contextBudget:6000,allowNPC:false,fallback:'backoff',
-  memoryCount:4,dailyCalls:0,dailyTokens:0
+  memoryCount:4,dailyCalls:0,dailyTokens:0,pendingLimit:4,compatRetry:true
 })
 type Input=Partial<ModelConfig>&{key?:string}
 type Connection={ok:boolean,message:string,model:string,ms:number}
@@ -69,28 +69,28 @@ function parse(input:Input,testing=false){
   c.baseURL=c.baseURL.trim()
   c.model=c.model.trim()
   const key=(input.key??'').trim()
-  if(!Object.hasOwn(modes,c.mode)||!['backoff','suspend'].includes(c.fallback)
-    ||[c.manual,c.allowNPC,c.modernLimit].some(x=>typeof x!=='boolean'))throw Error('请检查模式选择。')
+  if(typeof c.mode!=='string'||!Object.hasOwn(modes,c.mode)||!['backoff','suspend'].includes(c.fallback)
+    ||[c.manual,c.allowNPC,c.modernLimit,c.compatRetry].some(x=>typeof x!=='boolean'))throw Error('请检查模式选择。')
   endpoint(c.baseURL,c.manual)
   if(!c.model||c.model.length>160||/[\x00-\x1f<>]/.test(c.model))throw Error('请填写有效的模型 ID。')
   if(!/^[\x21-\x7e]{0,2048}$/.test(key))throw Error('请检查密钥或临时令牌的格式。')
   const valid=(x:number,lo:number,hi:number)=>Number.isInteger(x)&&x>=lo&&x<=hi
   if(!valid(c.maxTokens,64,8192)||!valid(c.timeout,1,120)||!valid(c.hourly,1,360)
     ||!valid(c.contextBudget,1024,32768)||!valid(c.interval,1,3600)||!valid(c.memoryCount,0,12)
-    ||!valid(c.dailyCalls,0,10000)||!valid(c.dailyTokens,0,10000000)
+    ||!valid(c.dailyCalls,0,10000)||!valid(c.dailyTokens,0,10000000)||!valid(c.pendingLimit,1,4)
     ||!Number.isFinite(c.temperature)||c.temperature<0||c.temperature>2)throw Error('请检查数值范围。')
   return {cfg:Object.freeze(c),key}
 }
 function explain(code:number,body:string){
   if(code===402||/insufficient_quota|insufficient.balance|billing_hard_limit|余额不足/i.test(body))return '余额或服务额度不足'
   if(code===429)return '接口限流，请稍后再试'
+  if([408,504].includes(code))return '请求超时'
   if(code>=500)return '模型服务端异常，请稍后重试'
   if(code===401||/invalid_api_key|invalid api key/i.test(body))return '身份验证失败，请检查 API 密钥或网关口令'
   if(code===403)return '访问被拒，请检查权限、网关口令和服务策略'
   if(/model[_ -]?not[_ -]?found|unknown model|model.{0,80}(does not exist|not available)|模型不存在/i.test(body))
     return '模型不存在或没有访问权限，请检查模型 ID'
   if([404,405].includes(code))return '未找到接口，请检查请求地址与版本路径'
-  if([408,504].includes(code))return '请求超时'
   return '接口拒绝请求（HTTP '+code+'），请核对兼容协议和参数'
 }
 function decode(content:string,key:string){
@@ -112,6 +112,7 @@ export class Provider {
   private queue:Job[]=[]
   private failures=0
   private pauseUntil=0
+  private unavailableUntil=0
   private phase:State='offline'
   private message='离线 · 本地决策'
   private meter:Meter
@@ -121,7 +122,11 @@ export class Provider {
   }
   get config(){return this.#config}
   get status(){return this.message}
-  get state():State{return this.#active?'thinking':this.phase}
+  get state():State{
+    if(this.#active)return 'thinking'
+    if(this.phase==='unavailable'&&this.unavailableUntil<=this.now())return 'fallback'
+    return this.phase
+  }
   get stats(){return this.meter.stats(this.now(),this.config.hourly)}
   configure(input:Input){
     const {cfg,key}=parse(input)
@@ -198,7 +203,7 @@ export class Provider {
     const job=this.makeJob(id,priority,input.system,context)
     this.queue.push(job)
     this.queue.sort((a,b)=>a.priority-b.priority)
-    if(this.queue.length>3)this.queue.pop()!.resolve(null)
+    if(this.queue.length+Number(!!this.#active)>c.pendingLimit)this.queue.pop()!.resolve(null)
     this.pump()
     return job.promise
   }
@@ -250,7 +255,7 @@ export class Provider {
     if(active!==this.#active)return
     const {status,text,retry}=response
     if(status!==200){
-      if(!minimal&&[400,422].includes(status)&&/temperature|max_(completion_)?tokens|unsupported.parameter|extra_forbidden/i.test(text)){
+      if(cfg.compatRetry&&!minimal&&[400,422].includes(status)&&/temperature|max_(completion_)?tokens|unsupported.parameter|extra_forbidden/i.test(text)){
         // 仅当接口明确拒绝可选参数时降级一次。两次真实请求均计入额度。
         this.meter.end(this.now()-active.start,false,null,0)
         clearTimeout(active.timer)
@@ -295,6 +300,7 @@ export class Provider {
       const wait=Math.max(Math.min(retry,3600),Math.min(300,15*2**this.failures++))
       const stop=this.config.fallback==='suspend'
       this.pauseUntil=stop?Infinity:this.now()+wait*1000
+      this.unavailableUntil=this.now()+1500
       this.phase=stop?'fallback':'unavailable'
       this.message=error+' · 已回退本地，'+(stop?'暂停至重新应用':'退避 '+wait+' 秒')
       job.resolve(null)

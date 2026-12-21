@@ -60,12 +60,37 @@ test('兼容服务拒绝可选参数，仅重试一次最小请求，统计两�
   assert.equal(p.stats.remaining,28)
 })
 
+test('调低并发任务上限时保留玩家对话，关闭重试或预算不足时绝不补发',async()=>{
+  const pending:Array<()=>void>=[]
+  const p=new Provider(()=>new Promise(resolve=>pending.push(()=>resolve(ok()))))
+  assert.throws(()=>p.configure({...config,pendingLimit:0}))
+  assert.throws(()=>p.configure({...config,pendingLimit:5}))
+  assert.throws(()=>p.configure({...config,mode:'constructor' as never}))
+  p.configure({...config,pendingLimit:2,allowNPC:true})
+  const hero=p.request(task)
+  const merchant=p.request({...task,actor:'merchant'})
+  const advice=p.request({...task,event:'dialogue'})
+  assert.equal(await merchant,null)
+  assert.equal(pending.length,1)
+  pending[0]()
+  assert.ok(await hero)
+  assert.equal(pending.length,2)
+  pending[1]()
+  assert.ok(await advice)
+  for(const options of [{compatRetry:false},{dailyCalls:1},{hourly:1}]){
+    const broken=new Provider(async()=>({status:422,text:'unsupported parameter: max_tokens'}))
+    broken.configure({...config,...options})
+    assert.equal(await broken.request(task),null)
+    assert.equal(broken.stats.calls,1)
+  }
+})
+
 test('连接测试中文分类，不打印错误正文、密钥或请求头',async()=>{
   const key=randomUUID()
   for(const [status,code,match] of [
     [401,'unauthorized',/密钥/],[404,'model_not_found',/模型/],[404,'not_found',/地址/],
     [402,'payment_required',/额度/],[429,'insufficient_quota',/额度/],[429,'slow_down',/限流/],
-    [500,'server_error',/服务/],[200,'',/格式/],[0,'',/跨域/]
+    [500,'server_error',/服务/],[504,'bad_gateway',/超时/],[200,'',/格式/],[0,'',/跨域/]
   ] as const){
     const p=new Provider(async()=>{
       if(!status)throw new TypeError(key)
@@ -247,6 +272,9 @@ test('本地网关仅转发通过鉴权的固定端点，屏蔽上游密钥与�
     authorized=req.headers.authorization==='Bearer '+key&&req.url==='/v1/chat/completions'
     if(calls===2){res.writeHead(429);res.end(key);return}
     if(calls===3){res.end(ok(JSON.stringify({message:key})).text);return}
+    if(calls===4){res.writeHead(400);res.end('unsupported parameter: temperature '+key);return}
+    if(calls===5){res.writeHead(404);res.end('model_not_found '+key);return}
+    if(calls===6||calls===7){res.writeHead(307,{Location:'/other'});res.end();return}
     res.end(ok().text)
   })
   const baseURL=await listen(upstream)
@@ -270,4 +298,18 @@ test('本地网关仅转发通过鉴权的固定端点，屏蔽上游密钥与�
   assert.equal(fail.status,429)
   assert.ok(!(await fail.text()).includes(key))
   assert.ok(!(await (await fetch(url,options)).text()).includes(key))
+  const minimal=await (await fetch(url,options)).text()
+  assert.match(minimal,/unsupported_parameter/)
+  assert.ok(!minimal.includes(key))
+  const model=await (await fetch(url,options)).text()
+  assert.match(model,/model_not_found/)
+  assert.ok(!model.includes(key))
+  // 无论网关转发或浏览器直连，临时跳转都不能带着凭据和情境访问另一条路径。
+  assert.equal((await fetch(url,options)).status,502)
+  assert.equal(calls,6)
+  const p=new Provider()
+  const result=await p.test({...config,baseURL,key})
+  assert.equal(result.ok,false)
+  assert.equal(calls,7)
+  assert.ok(!JSON.stringify(result).includes(key))
 })

@@ -1,9 +1,14 @@
 import { makeLand } from './map'
-import { createWorld, step, DT, go, setAuto, equip, upgrade, drink, recall } from './adventure'
+import { createWorld, step, DT } from './adventure'
+import { answer, readOracle, setFrequency, toggleNotifications } from './oracle'
+import { Provider } from './provider'
+import { Wisdom } from './provider-ui'
+import { Cognition } from './cognition'
+import { OpenAICompatibleProvider } from './compatible'
 import { Sound } from '../engine/sound'
 import { restore, encode, chart, KEY, Session, type Loaded } from './save'
 import { View } from './view'
-import { setup, update, contents, el, text, icon, type Tab } from './hud'
+import { setup, update, contents, el, text, icon, frequency, refreshOracle, type Tab } from './hud'
 
 const params=new URLSearchParams(location.search)
 const probe=params.has('probe'),capture=params.has('capture')
@@ -21,6 +26,17 @@ const sound=new Sound()
 const view=new View(game.land,game.w.hero)
 const dialog=document.querySelector('dialog')!
 const file=el('file') as HTMLInputElement
+const provider=capture?new Provider(undefined,undefined,null):new Provider()
+const cognition=new Cognition(provider,new OpenAICompatibleProvider(provider))
+const wisdom=new Wisdom(provider,capture?null:local(),message=>{
+  cognition.reset()
+  close(false)
+  hint(message)
+  save()
+  cognition.poll(game.w,game.land)
+  wisdom.tick()
+})
+let reply=''
 let speed=1,low=false,paused=capture,tab:Tab|null=null
 const preference=KEY+'.display'
 if(!capture)try{
@@ -41,7 +57,7 @@ function save(){
   if(session.status==='conflict')pause(true)
 }
 function pause(state:boolean){
-  paused=state
+  paused=state||session.status==='conflict'
   el('pause').innerHTML=icon(paused?'play':'pause')
   el('pause').setAttribute('aria-pressed',String(paused))
   dirty=true
@@ -50,41 +66,58 @@ function panel(name:Tab){
   const changed=name!==tab
   tab=name
   contents(name,game,low,sound.enabled,session.status)
+  if(name==='welcome'||name==='wisdom')wisdom.show(game.w,name==='welcome')
+  if(name==='oracle'){
+    reply=''
+    readOracle(game.w)
+    cognition.engage(game.w,game.land)
+    refreshOracle(game,paused,reply)
+  }
   if(!dialog.open)dialog.showModal()
   if(changed)dialog.scrollTop=0
+  dirty=true
 }
-function close(){
+function close(skip=true){
+  if(tab==='welcome'&&skip){
+    hint(wisdom.finishIntro()?'洛安将自主行动 · 点击他传达神谕':'仅本次有效，下次可能再次显示引导')
+  }
+  if(tab==='welcome'||tab==='wisdom')wisdom.close()
   dialog.close()
   tab=null
   prev=0;dirty=true
 }
-function destination(site:number){
-  el('hint').hidden=true
-  go(game.w,game.land,game.land.sites[site],site)
-  close()
-  view.focus('follow')
-}
-function command(key:string){
+function command(key:string,choiceId?:string){
   const {w,land}=game
   sound.play('click')
-  if(key.startsWith('to-')) destination(Number(key.slice(3)))
-  else if(key.startsWith('watch-')){view.watch(Number(key.slice(6)));close()}
+  if(key.startsWith('say-')&&tab==='oracle'&&!reply&&choiceId){
+    reply=answer(w,land,choiceId)
+    cognition.poll(w,land)
+    refreshOracle(game,paused,reply)
+    dialog.scrollTop=0
+  }
+  else if(key.startsWith('watch-')){view.watch(key==='watch-merchant'?w.society.merchant.id:Number(key.slice(6)));close()}
+  else if(key.startsWith('focus-')){view.inspect(Number(key.slice(6)));close()}
+  else if(key.startsWith('freq-')){
+    const value=key.slice(5)
+    if(frequency(value))setFrequency(w,value)
+    panel('settings')
+  }
   else switch(key){
-    case 'settings':case 'plan':case 'home':case 'pack':case 'log':panel(key);break
-    case 'close':close();break
+    case 'settings':case 'mind':case 'home':case 'oracle':case 'log':case 'memory':case 'profile':panel(key);break
+    case 'intelligence':case 'wisdom':panel('wisdom');break
+    case 'talk':case 'again':case 'call':panel('oracle');break
+    case 'overview':panel('mind');break
+    case 'portrait':panel('profile');break
+    case 'close':case 'leave':case 'llm-skip':close();break
     case 'pause':pause(!paused);break
     case 'speed':speed=speed===1?2:speed===2?4:1;text('speed',speed+'×');break
-    case 'auto':setAuto(w,!w.auto);hint(w.auto?'自主冒险已开启':w.manual?'执行完指令后驻留':'驻留待命 · 点击地面移动');break
-    case 'recall':case 'return':recall(w,land);view.focus('follow');close();break
     case 'atlas':view.focus(view.mode==='atlas'?'follow':'atlas');break
-    case 'hero':case 'portrait':view.focus('follow');break
+    case 'showmap':view.focus('atlas');close();break
+    case 'hero':case 'follow':view.focus('follow');close();break
     case 'locate':case 'showhome':view.focus('home');close();break
-    case 'audio':sound.setEnabled(!sound.enabled);sound.play('coin');break
-    case 'low':low=!low;break
-    case 'drink':if(drink(w)){sound.play('heal');close()}break
-    case 'build':if(upgrade(w)){sound.play('grow');view.focus('home');close();hint('扩建完成 · 行囊增加两格')}break
-    case 'safe':case 'balanced':case 'bold':w.stance=key;break
-    case 'bow':case 'sword':if(equip(w,key))sound.play('pick');break
+    case 'audio':sound.setEnabled(!sound.enabled);sound.play('coin');panel('settings');break
+    case 'low':low=!low;panel('settings');break
+    case 'notify':toggleNotifications(w);panel('settings');break
     case 'import':file.click();break
     case 'export':{
       const a=document.createElement('a')
@@ -100,13 +133,13 @@ function command(key:string){
   }catch{/* 存储受限时偏好仅在本次有效。 */}
   dirty=true
   save()
-  if(tab)panel(tab)
 }
 document.addEventListener('click',event=>{
   const target=event.target as Element
+  if(target.closest('[data-provider]'))return
   const button=target.closest('button')
-  if(button)command(button.id)
-  if(target===dialog){
+  if(button)command(button.id,button.dataset.choiceId)
+  if(target===dialog&&tab!=='welcome'){
     const r=dialog.getBoundingClientRect()
     if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close()
   }
@@ -125,6 +158,7 @@ file.addEventListener('change',async()=>{
   if(!capture&&!session.save(next,true)&&session.status==='conflict'){
     pause(true);alert('另一窗口已保存，请重新加载。');return
   }
+  cognition.reset()
   game=next
   view.replace(game.land,game.w.hero)
   acc=0;close();hint('已恢复松灯谷')
@@ -156,14 +190,18 @@ field.addEventListener('pointerup',e=>{
   pointer=null
   if(!clicked)return
   const picked=view.pick(e.clientX,e.clientY,game.w)
-  if(!picked||!game.w.hero.hp)return
-  if(game.w.actors[picked.target-1]?.kind==='deer'){
-    view.watch(picked.target);dirty=true;return
-  }
+  if(!picked)return
   el('hint').hidden=true
-  go(game.w,game.land,picked.p,picked.site,picked.target)
-  if(view.mode==='atlas'||view.mode==='home'||view.mode==='watch')view.focus('follow')
-  sound.play('pick');dirty=true;save()
+  if(picked.target===0){command('oracle');return}
+  if(picked.site===0){command('home');return}
+  if(picked.target>0)view.watch(picked.target)
+  else{
+    const site=game.w.sites[picked.site]
+    const wait=Math.ceil(site.readyAt-game.w.time)
+    view.inspect(picked.site)
+    hint(site.seen?game.land.sites[picked.site].name+(wait>0?' · '+wait+' 秒后恢复':''):'洛安还没发现这里')
+  }
+  sound.play('pick');dirty=true
 })
 field.addEventListener('wheel',e=>{
   e.preventDefault()
@@ -171,8 +209,10 @@ field.addEventListener('wheel',e=>{
 },{passive:false})
 function advance(steps:number){
   const {w,land,known}=game
+  const conversation=w.mind.serial
   for(let n=0;n<steps;n++){
     const h=w.hero,hit=h.hitAt,last=w.log[0],action=h.action
+    cognition.boundary(w,land)
     step(w,land)
     chart(known,w.hero)
     if(!sound.enabled)continue
@@ -184,8 +224,10 @@ function advance(steps:number){
       if(h.action==='drink')sound.play('heal')
     }
   }
+  if(tab==='oracle'&&conversation!==w.mind.serial)refreshOracle(game,paused,reply)
+  cognition.poll(w,land)
 }
-let settling=0
+let settling=0,lastConversation=0
 function draw(dt:number){
   const start=performance.now()
   view.render(game,dt,low)
@@ -201,7 +243,13 @@ function animate(now:number){
   prev=now
   if(document.hidden)return
   if(dirty)settling=now+1050
-  if(!paused&&!dialog.open){
+  // 神谕期间不接管世界时钟。低频刷新选项，暂停时也能收到异步回话。
+  if(now-lastConversation>200){
+    wisdom.tick()
+    if(tab==='oracle')refreshOracle(game,paused,reply)
+    lastConversation=now
+  }
+  if(!paused&&(!tab||tab==='oracle')){
     acc+=dt*speed
     const n=Math.floor(acc/DT)
     if(n){advance(n);acc-=n*DT}
@@ -218,7 +266,12 @@ function animate(now:number){
 function visible(){
   prev=0;dirty=true
   sound.setHidden(document.hidden)
-  if(document.hidden)save()
+  provider.setHidden(document.hidden)
+  if(document.hidden){
+    wisdom.cancelTest()
+    cognition.reset()
+    save()
+  }
 }
 document.addEventListener('visibilitychange',visible)
 window.addEventListener('pagehide',save)
@@ -228,6 +281,7 @@ window.addEventListener('storage',e=>{if(!capture&&e.key===KEY){save();dirty=tru
 pause(paused)
 save()
 draw(1)
+if(!capture&&wisdom.first)panel('welcome')
 if(probe||capture)Object.assign(window,{valley:{
   read:()=>JSON.parse(encode(game)),
   info:()=>({mode:view.mode,paused,speed,low,status:session.status,
