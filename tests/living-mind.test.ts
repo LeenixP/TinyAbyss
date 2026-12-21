@@ -64,6 +64,7 @@ test('第一阶段合法档清除直接指令并保留已有成就，拒绝异�
   const old=JSON.parse(encode({w:fresh(),known}))
   old.version=1
   old.known=Array(384).fill(0);old.w.sites=old.w.sites.slice(0,13)
+  old.w.actors=old.w.actors.slice(0,13)
   delete old.w.village
   delete old.w.mind;delete old.w.society;delete old.w.chronicle;delete old.w.divine
   Object.assign(old.w,{auto:false,manual:true,focus:1,goal:{x:2,z:2},bow:true,kills:9})

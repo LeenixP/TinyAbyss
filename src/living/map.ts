@@ -49,6 +49,26 @@ export function regionAt(l:Land,p:Point){
   }
   return best
 }
+export function outerRegionAt(l:Land,p:Point){
+  let best:Region|undefined,score=Infinity
+  for(const r of l.regions){
+    if(r.kind==='valley')continue
+    const q=dist(r,p)/r.radius
+    if(q<score){best=r;score=q}
+  }
+  return best
+}
+/** 旧谷地标沿用原产出；外层地标按所在区域获得一次性采集溢价。 */
+export function siteYield(l:Land,site:Site){
+  if(site.id<LEGACY_SITE_COUNT)return {bonus:0,region:undefined as Region|undefined}
+  const region=outerRegionAt(l,site)
+  let bonus=0
+  if(site.kind==='wood')bonus=region?.kind==='forest'?2:region?.kind==='village'?1:0
+  else if(site.kind==='herb')bonus=region?.kind==='lake'?2:region?.kind==='grass'||region?.kind==='forest'?1:0
+  else if(site.kind==='ore')bonus=region?.kind==='mountain'?2:region?.kind==='grass'?1:0
+  else if(site.kind==='camp'||site.kind==='ruin')bonus=region?.kind==='camp'||region?.kind==='wild'||region?.kind==='ruin'?3:0
+  return {bonus,region}
+}
 export function inLake(l:Land,x:number,z:number){
   for(const r of l.regions)if(r.kind==='lake'&&dist(r,{x,z})<r.radius*.96)return true
   return false

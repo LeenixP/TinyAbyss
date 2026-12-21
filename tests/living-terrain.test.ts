@@ -167,7 +167,7 @@ test('连续笔迹与撤销随存档往返、可固定步重放，七版旧档�
   for(let i=0;i<40;i++)step(w,l)
   const rawSave=encode({w,known})
   const parsed=JSON.parse(rawSave)
-  assert.equal(parsed.version,8)
+  assert.equal(parsed.version,9)
   const copy=restore(rawSave)
   assert.deepEqual(copy.w,w)
   assert.deepEqual(copy.land.edges,l.edges)
@@ -199,6 +199,7 @@ test('连续笔迹与撤销随存档往返、可固定步重放，七版旧档�
   assert.ok(cast(oldWorld,oldLand,{kind:'hill',x:-15,z:10,radius:2}))
   const legacy=JSON.parse(encode({w:oldWorld,known}))
   legacy.version=7
+  legacy.w.actors=legacy.w.actors.slice(0,13)
   delete legacy.w.divine.strokes;delete legacy.w.divine.undo
   for(const k of ['ridge','canyon','smooth','erase','undo'])delete legacy.w.divine.used[k]
   const migrated=restore(JSON.stringify(legacy))

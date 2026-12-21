@@ -1,4 +1,4 @@
-import { createWorld, capacity, load, type World, type Actor } from './adventure'
+import { createWorld, capacity, load, LEGACY_ACTOR_COUNT, type World, type Actor } from './adventure'
 import { makeLand, setFords, KNOWN_W, KNOWN_H, KNOWN_CELLS, LEGACY_SITE_COUNT, WORLD, MAX_STROKE_POINTS, insideWorld, type Point, type Land, dist } from './map'
 import { fordMask, miracleInput, newDivine, validDivine, migrateDivine, migrateBrush, migrateTerrain, restoreEarth } from './divine'
 import { validateVillage } from './village-save'
@@ -23,7 +23,7 @@ export function chart(known:number[],p:Point){
     }
 }
 export function encode({w,known,id}:Journey){
-  return JSON.stringify({format:'TinyAbyss/Living',version:8,id,w,known})
+  return JSON.stringify({format:'TinyAbyss/Living',version:9,id,w,known})
 }
 const uint=(n:number,max=0xffffffff,min=0)=>Number.isInteger(n)&&n>=min&&n<=max
 const real=(n:number,min=0,max=1e10)=>Number.isFinite(n)&&n>=min&&n<=max
@@ -84,7 +84,7 @@ export function restore(raw:string):Loaded{
     check(!/^(?:api[_-]?key|authorization|bearer|__proto__)$/i.test(key))
     return value
   })
-  check(data?.format==='TinyAbyss/Living'&&[1,2,3,4,5,6,7,8].includes(data.version))
+  check(data?.format==='TinyAbyss/Living'&&[1,2,3,4,5,6,7,8,9].includes(data.version))
   const {w,id}=data as Journey
   const legacy=data.version<7
   check(Array.isArray(data.known)&&data.known.length===(legacy?384:KNOWN_CELLS)&&data.known.every((n:number)=>n===0||n===1))
@@ -103,6 +103,10 @@ export function restore(raw:string):Loaded{
   check(uint(w.site,w.sites.length-1,-1)&&(w.goal===null||point(w.goal)))
   check(w.site<0||w.goal&&dist(w.goal,land.sites[w.site])<.001)
   if(legacy)for(const s of land.sites.slice(LEGACY_SITE_COUNT))w.sites.push({seen:false,readyAt:0})
+  if(data.version<9){
+    check(Array.isArray(w.actors)&&w.actors.length===LEGACY_ACTOR_COUNT)
+    w.actors.push(...base.actors.slice(LEGACY_ACTOR_COUNT).map((a:Actor)=>structuredClone(a)))
+  }
   check(Array.isArray(w.actors)&&w.actors.length===base.actors.length)
   validateUnit(w.hero,base.hero,w)
   w.actors.forEach((a,i)=>validateUnit(a,base.actors[i],w))

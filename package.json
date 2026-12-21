@@ -11,6 +11,8 @@
     "world:fords": "tsx tools/living-fords.ts",
     "world:terrain": "npm run world && node tools/living-terrain-check.mjs",
     "world:sculpt": "tsx tools/living-terrain-stress.ts",
+    "world:regions": "npm run world && node tools/living-regions-check.mjs",
+    "world:regions:soak": "tsx tools/living-regions-soak.ts",
     "world:vault": "npm run world && node tools/living-vault-check.mjs",
     "world:economy": "node --import tsx tools/living-economy.mjs",
     "world:watch": "npm run world && node tools/living-watch.mjs",

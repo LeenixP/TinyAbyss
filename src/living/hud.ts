@@ -8,7 +8,7 @@ import { facilities, merchantIntent, nextFacility, roadPrice } from './society'
 import { plotName, type Plot } from './village-types'
 import { bill, projectSteps, stockCapacity, villageReason, villageTitle } from './village-plan'
 import type { Loaded, Session } from './save'
-import { KNOWN_CELLS, knownCell } from './map'
+import { KNOWN_CELLS, knownCell, regionAt } from './map'
 
 const paths={
   pause:'M8 5v14M16 5v14',
@@ -288,10 +288,16 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
   }
   if(tab==='log'){
     const living=w.actors.filter(a=>a.hp>0)
-    const actors=(['wolf','deer','goblin','archer'] as const).flatMap(kind=>{
-      const group=living.filter(a=>a.kind===kind)
+    const groups=new Map<string,typeof living>()
+    for(const a of living){
+      const r=regionAt(land,a.spawn),key=(r?.id??0)+':'+a.kind
+      if(!groups.has(key))groups.set(key,[])
+      groups.get(key)!.push(a)
+    }
+    const actors=[...groups.values()].flatMap(group=>{
       const a=group.find(a=>a.target>=0||a.action==='run')??group[0]
-      return a?[choice('watch-'+a.id,sighting(a))]:[]
+      const r=regionAt(land,a.spawn)
+      return a?[choice('watch-'+a.id,sighting(a)+(r&&r.kind!=='valley'?' · '+r.name:''))]:[]
     })
     body.innerHTML=`<b>${when(w.time)}　·　已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/KNOWN_CELLS)}%</b>
       <div class="row">${choice('showmap','查看全图')}${choice('follow','跟随洛安')}</div>

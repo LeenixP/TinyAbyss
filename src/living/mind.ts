@@ -1,5 +1,5 @@
 import type { World, Stock } from './adventure'
-import { dist, LEGACY_SITE_COUNT, nearestLand, type Land, type Point } from './map'
+import { dist, LEGACY_SITE_COUNT, nearestLand, regionAt, type Land, type Point } from './map'
 import { localProvider } from './decision'
 import { strategyRequest } from './perception'
 import { merchantGoal, nextFacility } from './society'
@@ -183,23 +183,29 @@ export function discovered(w:World,l:Land,id:number){
 }
 
 // 只用道路测绘点探索未知区域。坐标与具体资源的种类、名称、刷新状态无关。
-const posts=[[-10,7],[-8,-2],[-18,-5],[-12,-8],[-5,11],[-5,-9],[7,-7],[11,5],[9,10],[18,9],[17,1],[16,-8]]
+// 后 9 个测绘点位于旧谷之外，把踏勘目标延伸到密林、山脉、湖岸、草原、荒野、营地、城镇与遗庭。
+const posts=[[-10,7],[-8,-2],[-18,-5],[-12,-8],[-5,11],[-5,-9],[7,-7],[11,5],[9,10],[18,9],[17,1],[16,-8],
+  [-34,-19],[30,-19],[6,-22],[-31,18],[-34,0],[28,-3],[35,-4],[32,13],[35,22]]
 export const surveyCount=posts.length
 export function frontier(w:World,l:Land){
   const m=w.mind
   let best=Infinity,goal:Point|null=null
   for(const [i,[x,z]] of posts.entries()){
     if(m.surveyed.includes(i))continue
-    const p=nearestLand(l,{x,z})
-    const score=dist(p,w.hero)+(x>0?(50-m.traits.curiosity)*.14:0)
+    // 拿到星枝弓、有了远程自保能力之后，踏勘才延伸出旧谷；前期节奏保持原样。
+    if(i>=12&&!w.bow)continue
+    const p=nearestLand(l,{x,z}),risk=regionAt(l,p)?.danger??1
+    const score=dist(p,w.hero)+(x>0?(50-m.traits.curiosity)*.14:0)+(risk-1)*(1.3-m.traits.curiosity*.01)
     if(score<best){best=score;goal=p}
   }
   return goal
 }
-export function observeRoad(w:World){
+export function observeRoad(w:World,l:Land){
   const m=w.mind
-  for(const [i,[x,z]] of posts.entries())if(Math.hypot(x-w.hero.x,z-w.hero.z)<1.9&&!m.surveyed.includes(i))
-    m.surveyed.push(i)
+  for(const [i,[x,z]] of posts.entries())if(!m.surveyed.includes(i)){
+    const p=nearestLand(l,{x,z})
+    if(Math.hypot(p.x-w.hero.x,p.z-w.hero.z)<1.9)m.surveyed.push(i)
+  }
 }
 export function availableGoals(w:World,l:Land):Goal[]{
   const g:Goal[]=[],m=w.mind

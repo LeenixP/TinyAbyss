@@ -178,6 +178,7 @@ test('存档迁移和重演不泄漏地形，非法目标、篡改的神力和�
   const {w,land}=fresh()
   const old=JSON.parse(encode({w,known}))
   old.known=Array(384).fill(0);old.w.sites=old.w.sites.slice(0,13)
+  old.w.actors=old.w.actors.slice(0,13)
   delete old.w.divine;delete old.w.village;old.version=3
   assert.deepEqual(restore(JSON.stringify(old)).w,w)
   for(const x of [NaN,Infinity,46])assert.ok(!cast(w,land,{kind:'rain',x,z:0}))

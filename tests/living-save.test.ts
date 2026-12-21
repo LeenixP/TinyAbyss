@@ -11,6 +11,7 @@ test('旧版 JSON 迁移关系与既有记忆，新版带长期档案和独立�
   legacy.version=2
   legacy.known=Array(384).fill(0)
   legacy.w.sites=legacy.w.sites.slice(0,13)
+  legacy.w.actors=legacy.w.actors.slice(0,13)
   delete legacy.w.village
   delete legacy.w.chronicle
   delete legacy.w.divine
@@ -20,7 +21,7 @@ test('旧版 JSON 迁移关系与既有记忆，新版带长期档案和独立�
   assert.ok(migrated.w.chronicle)
   const id='cbfd1881-d598-4a70-b4c1-aaa1095ae567'
   const data=JSON.parse(encode({...migrated,id}))
-  assert.equal(data.version,8)
+  assert.equal(data.version,9)
   const copy=restore(JSON.stringify(data))
   assert.equal(copy.id,id)
   assert.deepEqual(copy.w,migrated.w)

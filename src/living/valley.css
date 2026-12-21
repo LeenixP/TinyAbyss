@@ -262,6 +262,7 @@ dialog[data-tab=powers] article{padding:6px 9px 8px}
 #aim-hint{font-size:11px}
 article{padding:12px}
 .title{padding:4px 7px 4px 12px}
+.dest{grid-template-columns:1fr}
 .dest button,#options button{padding:6px}
 .bars{column-gap:9px}
 .frequency button{padding:4px 3px}

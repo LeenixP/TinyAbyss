@@ -7,7 +7,7 @@ import { consumeBounty } from './divine'
 import { farmer } from './farmer'
 import { needs, pauseJob, villageStep, lookout } from './village'
 import { stockCapacity } from './village-plan'
-import { clearLine, dist, LEGACY_BOUNDS, route, walkable, type Land, type Point } from './map'
+import { clearLine, dist, LEGACY_BOUNDS, route, siteYield, walkable, type Land, type Point } from './map'
 
 import { createSociety, stockLimit, type Society } from './society'
 import { createChronicle, type Chronicle } from './chronicle'
@@ -16,6 +16,7 @@ import { ask, building, decide, discovered, finish, injured, newMind, observeRoa
 import { choose,homecoming,prepare,returnHome,socialStep,wayfarer } from './expedition'
 
 export const DT=1/30
+export const LEGACY_ACTOR_COUNT=13
 export type Actor=Point & {
   id:number,kind:'hero'|'wolf'|'deer'|'goblin'|'archer',facing:number,hp:number,maxHp:number,
   action:'idle'|'walk'|'run'|'attack'|'shoot'|'gather'|'rest'|'down'|'drink',
@@ -75,6 +76,14 @@ export function createWorld(l:Land):World {
   add('goblin',ruin.x,ruin.z+1)
   add('deer',9,-6)
   add('wolf',6,-5)
+  // 外层区域生态与旧谷角色顺序隔离：追加在 13 名旧角色之后，各自围绕出生地活动。
+  add('deer',-35.5,-18);add('deer',-32,-20);add('wolf',-36,-16)
+  add('deer',-34,17);add('deer',-30,19)
+  add('deer',12,-25.9)
+  add('wolf',27,-13);add('deer',29,-16)
+  add('wolf',25,-4);add('goblin',28,-1);add('archer',31,-2)
+  add('goblin',34,-4);add('archer',37,-6)
+  add('archer',33,21);add('goblin',37,23)
   return w
 }
 
@@ -190,7 +199,7 @@ function applyDamage(w:World,b:Actor,power:number,a?:Actor){
   act(w,b,'down')
   b.route=[]
   b.target=-1
-  b.respawnAt=w.time+(b.id?23+chance(w)*22:2)
+  b.respawnAt=w.time+(b.id?(b.id>LEGACY_ACTOR_COUNT?23+regionRoll(b.id,Math.round(w.time*30),7)*22:23+chance(w)*22):2)
   if(!b.id){
     w.falls++
     clearGoal(w)
@@ -275,8 +284,13 @@ function fight(w:World,l:Land,a:Actor,b:Actor){
     a.coolAt=w.time+(a.id?(shot?1.65:1.16):(shot?1.06:.8))
   }else act(w,a,'idle')
 }
-function wild(w:World,l:Land,all:Actor[],a:Actor){
-  const cfg=stats[a.kind],deer=a.kind==='deer'
+function regionRoll(id:number,tick:number,salt:number){
+  let h=(Math.imul(id+0x9e3779b9,0x85ebca6b)^Math.imul(tick+salt*17,0xc2b2ae35))>>>0
+  h^=h>>>16;h=Math.imul(h,0x7feb352d)>>>0;h^=h>>>15;h=Math.imul(h,0x846ca68b)>>>0;h^=h>>>16
+  return (h>>>0)/4294967296
+}
+function wild(w:World,l:Land,all:Actor[],a:Actor,rng?:()=>number){
+  const cfg=stats[a.kind],deer=a.kind==='deer',rand=rng??(()=>chance(w))
   if(fleeFire(w,l,a)){advance(w,a,cfg.speed,true);return}
   const hurt=a.kind==='goblin' && a.hp<=10
   const fromSpawn=dist(a,a.spawn)
@@ -316,10 +330,10 @@ function wild(w:World,l:Land,all:Actor[],a:Actor){
     return
   }
   if(!a.route.length && w.time>=a.nextAt){
-    const theta=chance(w)*Math.PI*2,r=1+chance(w)*4
+    const theta=rand()*Math.PI*2,r=1+rand()*4
     const p={x:a.spawn.x+Math.sin(theta)*r,z:a.spawn.z+Math.cos(theta)*r}
     if((!legacy||inLegacy(p))&&walkable(l,p.x,p.z)) a.route=route(l,a,p,confines)
-    a.nextAt=w.time+2+chance(w)*4
+    a.nextAt=w.time+2+rand()*4
   }
   advance(w,a,1.28,false)
 }
@@ -330,7 +344,8 @@ function collect(w:World,l:Land){
   if(k==='home') return
   if(k==='camp'||k==='ruin'){
     if(k==='ruin'&&w.mind.goal==='vigil'){w.mind.progress++;w.mind.returning=true}
-    const n=k==='ruin'?9:6
+    const gain=siteYield(l,p)
+    const n=(k==='ruin'?9:6)+gain.bonus
     w.bag.gold+=n
     if(!w.bow && k==='ruin'){
       w.bow=true
@@ -343,12 +358,12 @@ function collect(w:World,l:Land){
       if(!a.hp && dist(a.spawn,p)<3) a.respawnAt=Math.max(a.respawnAt,s.readyAt)
     }
   }else{
-    const tool=w.village.tools>0&&k!=='herb'
-    const n=Math.min(capacity(w)-load(w),(chance(w)<.24?3:2)+consumeBounty(w,p.id)+(tool?1:0))
+    const tool=w.village.tools>0&&k!=='herb',bonus=siteYield(l,p)
+    const n=Math.min(capacity(w)-load(w),(chance(w)<.24?3:2)+consumeBounty(w,p.id)+(tool?1:0)+bonus.bonus)
     if(tool)w.village.tools--
     w.bag[k]+=n
     s.readyAt=w.time+48+chance(w)*25
-    note(w,p.name+' · '+{wood:'木材',herb:'草药',ore:'矿石'}[k]+' +'+n)
+    note(w,p.name+' · '+{wood:'木材',herb:'草药',ore:'矿石'}[k]+' +'+n+(bonus.bonus?'（'+bonus.region?.name+' +'+bonus.bonus+'）':''))
   }
   gain(w,2)
   clearGoal(w)
@@ -396,7 +411,7 @@ function deposit(w:World){
 }
 function adventure(w:World,l:Land){
   const h=w.hero
-  observeRoad(w)
+  observeRoad(w,l)
   for(const p of l.sites) if(!w.sites[p.id].seen && dist(h,p)<4.8) discovered(w,l,p.id)
   if(w.mind.reconsider)decide(w,l)
   if(dist(h,h.spawn)<.2)reclaim(w)
@@ -489,8 +504,12 @@ export function step(w:World,l:Land){
     }else if(a.action==='attack'||a.action==='shoot') strike(w,l,a)
     else if(a.action==='drink'){
       if(w.time-a.since>=.8) act(w,a,'idle')
-    }else if(a.id) wild(w,l,all,a)
-    else adventure(w,l)
+    }else if(a.id){
+      if(a.id>LEGACY_ACTOR_COUNT){
+        const tick=Math.round(w.time*30);let salt=0
+        wild(w,l,all,a,()=>regionRoll(a.id,tick,salt++))
+      }else wild(w,l,all,a)
+    }else adventure(w,l)
   }
   if(w.falls>before){
     pauseJob(w,true)
