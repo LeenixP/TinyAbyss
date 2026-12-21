@@ -1,8 +1,7 @@
 import { createWorld, capacity, load, type World, type Actor } from './adventure'
-import { makeLand, setFords, KNOWN_W, KNOWN_H, KNOWN_CELLS, LEGACY_SITE_COUNT, WORLD, insideWorld, type Point, type Land, dist } from './map'
-import { fordMask, miracleInput, newDivine, validDivine, migrateDivine, restoreEarth } from './divine'
+import { makeLand, setFords, KNOWN_W, KNOWN_H, KNOWN_CELLS, LEGACY_SITE_COUNT, WORLD, MAX_STROKE_POINTS, insideWorld, type Point, type Land, dist } from './map'
+import { fordMask, miracleInput, newDivine, validDivine, migrateDivine, migrateBrush, migrateTerrain, restoreEarth } from './divine'
 import { validateVillage } from './village-save'
-import {migrateBrush} from './divine'
 import {loadTerrain,terrainConnected} from './earth'
 
 import { validSociety } from './society'
@@ -24,7 +23,7 @@ export function chart(known:number[],p:Point){
     }
 }
 export function encode({w,known,id}:Journey){
-  return JSON.stringify({format:'TinyAbyss/Living',version:7,id,w,known})
+  return JSON.stringify({format:'TinyAbyss/Living',version:8,id,w,known})
 }
 const uint=(n:number,max=0xffffffff,min=0)=>Number.isInteger(n)&&n>=min&&n<=max
 const real=(n:number,min=0,max=1e10)=>Number.isFinite(n)&&n>=min&&n<=max
@@ -71,11 +70,13 @@ function validateMind(w:World){
   check(Array.isArray(m.history)&&m.history.length<=24&&m.history.every(h=>time(h.time)&&[h.question,h.choice,h.reply].every(label)))
   check(Array.isArray(m.memories)&&m.memories.length<=32&&m.memories.every(a=>time(a.time)&&label(a.text)&&
     kinds.includes(a.kind)&&uint(a.importance,10,1)&&uint(a.site,w.sites.length-1,-1)))
+  const miraclePlan=(r:any)=>r.actor==='guardian'&&r.task==='input'&&r.goal.startsWith('miracle-')?
+    Array.isArray(r.plan)&&r.plan.length<=MAX_STROKE_POINTS+3&&r.plan.every(label):strings(r.plan,8)
   check(Array.isArray(m.records)&&m.records.length<=96&&m.records.every((r,i)=>
     ['hero','merchant','guardian','frequency'].includes(r.actor)&&
     ['strategy','dialogue','reaction','options','summary','input'].includes(r.task)&&
     uint(r.tick,Math.round(w.time*30),i?m.records[i-1].tick:0)&&[r.goal,r.thought,r.message].every(label)&&
-    strings(r.plan,8)&&strings(r.options,4)&&(!r.goal.startsWith('miracle-')||miracleInput(r))))
+    miraclePlan(r)&&strings(r.options,4)&&(!r.goal.startsWith('miracle-')||miracleInput(r))))
 }
 export function restore(raw:string):Loaded{
   check(typeof raw==='string'&&raw.length<=MAX_SAVE_BYTES&&new TextEncoder().encode(raw).length<=MAX_SAVE_BYTES)
@@ -83,7 +84,7 @@ export function restore(raw:string):Loaded{
     check(!/^(?:api[_-]?key|authorization|bearer|__proto__)$/i.test(key))
     return value
   })
-  check(data?.format==='TinyAbyss/Living'&&[1,2,3,4,5,6,7].includes(data.version))
+  check(data?.format==='TinyAbyss/Living'&&[1,2,3,4,5,6,7,8].includes(data.version))
   const {w,id}=data as Journey
   const legacy=data.version<7
   check(Array.isArray(data.known)&&data.known.length===(legacy?384:KNOWN_CELLS)&&data.known.every((n:number)=>n===0||n===1))
@@ -131,13 +132,19 @@ export function restore(raw:string):Loaded{
     check(!Object.hasOwn(w.divine,'terrain')&&!Object.hasOwn(w.divine.used,'hill'))
     migrateBrush(w)
   }
+  if(data.version<8){
+    if(data.version===7)check(!Object.hasOwn(w.divine,'strokes')&&!Object.hasOwn(w.divine,'undo')&&
+      !Object.hasOwn(w.divine.used,'ridge')&&!Object.hasOwn(w.divine.used,'canyon')&&
+      !Object.hasOwn(w.divine.used,'smooth')&&!Object.hasOwn(w.divine.used,'erase')&&!Object.hasOwn(w.divine.used,'undo'))
+    migrateTerrain(w)
+  }
   check(validDivine(w))
   setFords(land,fordMask(w.divine))
   check(restoreEarth(w,land))
   check(loadTerrain(w,land))
   // 先按笔迹验证地块并同步建筑，清掉的树石不应再阻挡角色或目的地。
   check(validateVillage(w,land))
-  if(w.divine.terrain.length)check(terrainConnected(w,land))
+  if(w.divine.terrain.length||w.divine.strokes.length)check(terrainConnected(w,land))
   validateMind(w)
   check(validSociety(w,land))
   if(data.version<3){

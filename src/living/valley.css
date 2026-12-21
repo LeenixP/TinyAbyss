@@ -66,7 +66,9 @@ dialog[data-tab=powers] article{padding:10px 14px 12px;line-height:1.35}
 .glyph svg,#aim-rune svg{height:21px;width:21px}
 body.aiming #field{cursor:crosshair}
 body.aiming footer,body.aiming #notice{display:none}
-#targeting{position:absolute;bottom:var(--pad);left:50%;transform:translateX(-50%);display:flex;align-items:center;width:min(430px,96vw);border:1px solid var(--spell);background:var(--ink);box-shadow:var(--shell);border-radius:13px;padding:7px;gap:7px}
+#targeting{position:absolute;bottom:var(--pad);left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;width:min(430px,96vw);border:1px solid var(--spell);background:var(--ink);box-shadow:var(--shell);border-radius:13px;padding:7px;gap:7px}
+#targeting #aim-hint{min-width:110px}
+#targeting #strength,#targeting #target-undo{font-size:12px}
 #targeting button{padding:5px 7px;background:#fff1;font-size:12px}
 #choose-power{color:var(--spell);font-weight:bold}
 #aim-rune{display:flex}

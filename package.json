@@ -9,6 +9,8 @@
     "world:api": "npm run world && node tools/living-api-check.mjs",
     "world:powers": "npm run world && node tools/living-powers-check.mjs",
     "world:fords": "tsx tools/living-fords.ts",
+    "world:terrain": "npm run world && node tools/living-terrain-check.mjs",
+    "world:sculpt": "tsx tools/living-terrain-stress.ts",
     "world:vault": "npm run world && node tools/living-vault-check.mjs",
     "world:economy": "node --import tsx tools/living-economy.mjs",
     "world:watch": "npm run world && node tools/living-watch.mjs",

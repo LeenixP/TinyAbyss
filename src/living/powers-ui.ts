@@ -16,17 +16,24 @@ const symbols:Record<Power|'light',string>={
   ford:'M2 17h5v-4h10v4h5M8 8l4-5 4 5m-4-4v9M2 21q2-2 5 0t5 0 5 0 5 0',
   sink:'M2 5h5V2h10v3h5M7 11l5 5 5-5M12 6v10M2 20q2-2 5 0t5 0 5 0 5 0',
   forest:'M12 2 6 10h3l-6 7h18l-6-7h3zM12 17v5M4 22h16',
-  vein:'M7 15 9 6l5-4 3 6-3 14H8L2 12h4l5 10m4-4 4-9h3l-1 7-7 6M9 6l4 3 4-1m-4 1-2 13'
+  vein:'M7 15 9 6l5-4 3 6-3 14H8L2 12h4l5 10m4-4 4-9h3l-1 7-7 6M9 6l4 3 4-1m-4 1-2 13',
+  ridge:'M1 21 7 12l4 5 4-11 4 7 4-8v16H1Zm8-5 3-2 4 3',
+  canyon:'M2 4h20M4 8l4 5-3 7m15-12-4 5 3 7M9 13l3 2 3-2m-3-6v4',
+  smooth:'M2 17c4-7 8-7 12 0s6 3 8-1M2 11c4-5 7-5 10 0M14 6c2-3 4-3 6 0',
+  erase:'M4 19h16M6 16l8-11 5 4-7 9H8l-2-2Zm8-11 4-3 4 3-3 4',
+  undo:'M4 9h10a6 6 0 0 1 0 12H8M4 9l4-4M4 9l4 4'
 }
 export const tints:Record<Power,string>={hill:'#ffbc80',pond:'#67d9ef',path:'#f5da8a',restore:'#bbe9bc',rain:'#ff9959',bolt:'#a4e1ff',heal:'#a0ffe2',bless:'#ffdb78',
-  shower:'#8dcbff',grove:'#c1ea79',ford:'#7df7db',sink:'#cbadff',forest:'#b4e66e',vein:'#acdaff'}
+  shower:'#8dcbff',grove:'#c1ea79',ford:'#7df7db',sink:'#cbadff',forest:'#b4e66e',vein:'#acdaff',
+  ridge:'#ffc47c',canyon:'#a999ff',smooth:'#8fe7c8',erase:'#f0df9c',undo:'#d9e8ff'}
 const brief:Record<Power,string>={
   hill:'抬升地面，阻隔通路',pond:'形成水域，滋养药圃',path:'平整土地，加快搬运',restore:'撤去选中的地貌',
   rain:'七星坠落，草木起火',bolt:'范围雷击，伤害 42',
   heal:'洛安和林鹿恢复 40',bless:'洛安减伤一半，24 秒',
   shower:'灭火、催生，持续 12 秒',grove:'过路疗伤，最多三处',
   ford:'抬升浅滩，开辟新路',sink:'收回空置的石道',
-  forest:'林地再生，三轮增产',vein:'矿脉再生，三轮增产'
+  forest:'林地再生，三轮增产',vein:'矿脉再生，三轮增产',
+  ridge:'连续拖画，抬升并阻断',canyon:'连续下切，深谷积水',smooth:'削缓坡度，恢复通行',erase:'局部还原地表',undo:'撤回上一次改地'
 }
 export function rune(kind:keyof typeof symbols){
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[kind]}"/></svg>`
@@ -44,10 +51,10 @@ export function powerMenu(w:World){
   return `<div class="starhead"><b>✦ 星辉 ${d.creative?'∞':d.light+' / '+lightCap}</b>
       <small>${resource}</small><button id="creative" aria-pressed="${d.creative}">${d.creative?'切回普通':'自由创造'}</button></div>
     <div class="school">${(['rain','bolt','heal','bless','shower','grove','ford','sink'] as Power[]).map(card).join('')}</div>
-    <details id="nature"><summary>自然与地形　·　增产、山丘、池塘、平路</summary>
-    <div class="school">${(['forest','vein','hill','pond','path','restore'] as Power[]).map(card).join('')}</div>
-    <small>点半径可在 1.5 和 2 米间切换。红圈不可施放。可保留 16 处改造，恢复原貌免费。</small></details>
-    <small>选好神力后点击施放，右键或 Esc 取消。持续效果结束后可再次使用。</small>`
+    <details id="nature"><summary>自然与地形　·　连续山脉、裂谷、抚平与复原</summary>
+    <div class="school">${(['forest','vein','ridge','canyon','smooth','erase','hill','pond','path','restore','undo'] as Power[]).map(card).join('')}</div>
+    <small>地形神力按住左键拖动绘制，半径 1.5/2.5/4/6 米，强度 1–3 级，可保留 96 道笔迹。旧圆笔刷点选施放，按「撤销地形」回退最近改地。</small></details>
+    <small>选好神力后点击或拖动施放，右键或 Esc 取消。持续效果结束后可再次使用。</small>`
 }
 export function powerLog(w:World){
   const d=w.divine
@@ -75,5 +82,7 @@ export function feedback(w:World){
   return {bless:'星灯庇护 · 伤害减半',heal:'圣光治愈了 '+e.affected+' 个生灵',shower:e.affected?'甘霖 · 扑灭火点或滋养草木 '+e.affected+' 处':'甘霖 · 雨中不会起火',
     grove:'灵药草地 · 花朵可为伤者疗伤',ford:'石道已升起 · 新路通行',sink:'石道已沉入水中 · 路线已更新',
     hill:'山丘隆起 · 生灵绕行',pond:'泉水涌出 · 滋养岸边药圃',path:'土路已平整 · 搬运加快',restore:'原来地貌已恢复',
+    ridge:'山脉隆起 · 通行与路线已更新',canyon:'深谷下切 · 陡壁与积水阻断通行',smooth:'坡面已抚平 · 通行重新计算',
+    erase:'局部地貌已复原',undo:'上一次地形改动已撤销',
     forest:'林木再生 · 三轮伐木增产',vein:'晶簇涌现 · 三轮采矿增产'}[e.kind]
 }

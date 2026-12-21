@@ -2,7 +2,7 @@ import * as T from 'three'
 import { createCast } from './cast'
 import { createScenery } from './scenery'
 import type { World } from './adventure'
-import {aimAt,centerOf,fordNames,impactRadius,invalidTarget,powers,strikes,type Power} from './divine'
+import {aimAt,aimStroke,centerOf,fordNames,impactRadius,invalidTarget,powers,strokePower,strikes,type Power} from './divine'
 import {tints} from './powers-ui'
 import { fordSite,height,knownCell,WORLD,KNOWN_W, type Land, type Point } from './map'
 import type { Loaded } from './save'
@@ -36,6 +36,8 @@ export class View {
   mode:Mode='follow'
   aiming:Power|null=null
   brushRadius=1.5
+  brushStrength=2
+  draft:Point[]=[]
   cursor:{x:number,y:number}|null=null
   aimMessage=''
   aimInvalid=false
@@ -66,7 +68,9 @@ export class View {
     this.center.set(hero.x,height(land,hero.x,hero.z)+.44,hero.z)
     this.dest.copy(this.center)
     this.labels=[]
+    this.draft=[]
   }
+  clearDraft(){this.draft=[]}
   focus(mode:Mode){
     if(this.mode==='atlas'||this.mode==='home'||mode==='home'||this.zoom>26)this.zoom=14
     this.framedPlots=-1
@@ -134,11 +138,16 @@ export class View {
     return {x:(v.x+1)*this.W*.5,y:(1-v.y)*this.H*.5}
   }
   // 仅显式选择神力后取地面交点。普通拾取始终只返回观察对象。
-  spellTarget(x:number,y:number,w:World,k:Power){
+  groundPoint(x:number,y:number){
     const l=this.land
     let ray=this.unproject(x,y,.46)
     for(let i=0;i<3;i++)ray=this.unproject(x,y,Math.max(.1,height(l,ray.x,ray.z)))
-    let cursor={x:ray.x,z:ray.z}
+    return {x:ray.x,z:ray.z}
+  }
+  screenPoint(p:Point,rise=.2){return this.project(p,rise)}
+  spellTarget(x:number,y:number,w:World,k:Power){
+    const l=this.land
+    let cursor=this.groundPoint(x,y)
     const wide=this.width>34
     if(k==='heal'||k==='bless'||k==='bolt'){
       let nearest=Math.max(11,this.W/this.width*.8)
@@ -150,17 +159,38 @@ export class View {
         if(d<nearest){cursor={x:a.x,z:a.z};nearest=d}
       }
     }
+    if(strokePower(k)){
+      const action=aimStroke(k,[cursor],this.brushRadius,this.brushStrength)
+      return {action,point:centerOf(w,l,action),problem:invalidTarget(w,l,action)}
+    }
     const action=aimAt(w,l,k,cursor,this.brushRadius)
     return {action,point:centerOf(w,l,action),problem:invalidTarget(w,l,action,cursor)}
   }
   private drawAim(w:World,k:Power){
     const g=this.ink,l=this.land
     const {x,y}=this.cursor??{x:this.W*.5,y:this.H*.5}
-    const {action,point,problem}=this.spellTarget(x,y,w,k)
+    const stroke=strokePower(k)
+    let {action,point,problem}=this.spellTarget(x,y,w,k)
+    if(stroke&&this.draft.length){
+      const draft=aimStroke(k,this.draft,this.brushRadius,this.brushStrength)
+      action=draft;point=centerOf(w,l,draft);problem=invalidTarget(w,l,draft)
+    }
     const color=problem?'#ff8977':tints[k]
-    this.aimMessage=problem
+    this.aimMessage=stroke?(problem||(this.draft.length?'松开左键施放 · 可继续拖动':'按住左键拖动绘制 · 松手施放')):problem
     this.aimInvalid=!!problem
     g.save()
+    const circle=(p:Point,r:number,fill:boolean)=>{
+      g.beginPath()
+      for(let i=0;i<=48;i++){
+        const a=Math.PI*2*i/48
+        const v=this.project({x:p.x+r*Math.cos(a),z:p.z+r*Math.sin(a)},.14)
+        if(i)g.lineTo(v.x,v.y);else g.moveTo(v.x,v.y)
+      }
+      g.closePath()
+      g.fillStyle=color+'26'
+      if(fill)g.fill()
+      g.strokeStyle=color;g.stroke()
+    }
     if(k==='ford'||k==='sink'){
       const id='id' in action?action.id:-1
       for(let i=0;i<3;i++){
@@ -175,19 +205,26 @@ export class View {
         g.fillText(fordNames[i],s.x,s.y)
         if(active)this.aimMessage=fordNames[i]+' · 点击施放'
       }
-    }else{
-      const circle=(p:Point,r:number,fill:boolean)=>{
-        g.beginPath()
-        for(let i=0;i<=48;i++){
-          const a=Math.PI*2*i/48
-          const v=this.project({x:p.x+r*Math.cos(a),z:p.z+r*Math.sin(a)},.14)
-          if(i)g.lineTo(v.x,v.y);else g.moveTo(v.x,v.y)
-        }
-        g.closePath()
-        g.fillStyle=color+'26'
-        if(fill)g.fill()
-        g.strokeStyle=color;g.stroke()
+    }else if(stroke&&'points' in action){
+      const pts=action.points.length?action.points:[point]
+      const footprint=this.draft.length?this.draft[this.draft.length-1]:pts[0]
+      g.lineCap='round';g.lineJoin='round';g.shadowColor='#1c211f';g.shadowBlur=3
+      if(pts.length>1){
+        const screen=pts.map(p=>this.project(p,.15))
+        g.strokeStyle=color+'52';g.lineWidth=Math.max(6,action.radius*2*this.W/this.width)
+        g.beginPath();g.moveTo(screen[0].x,screen[0].y);for(let i=1;i<screen.length;i++)g.lineTo(screen[i].x,screen[i].y);g.stroke()
+        g.strokeStyle=color;g.lineWidth=2
+        g.beginPath();g.moveTo(screen[0].x,screen[0].y);for(let i=1;i<screen.length;i++)g.lineTo(screen[i].x,screen[i].y);g.stroke()
       }
+      g.lineWidth=2
+      circle(footprint,action.radius,true)
+      for(const p of pts.slice(0,-1)){
+        const v=this.project(p,.16);g.beginPath();g.arc(v.x,v.y,3,0,Math.PI*2);g.fillStyle=color;g.fill()
+      }
+      const mark=this.project(footprint,.15)
+      g.beginPath();g.arc(mark.x,mark.y,5,0,Math.PI*2)
+      g.fillStyle=color;g.fill();g.strokeStyle='#22302b';g.stroke()
+    }else{
       g.lineWidth=2;g.shadowColor='#1c211f';g.shadowBlur=3
       circle(point,'radius' in action?action.radius:powers[k].radius,true)
       if(k==='restore')for(const e of l.earth)circle(e,e.radius,false)

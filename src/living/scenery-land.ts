@@ -198,12 +198,13 @@ export function bindWoods(land:Land,canopy:T.Mesh,spans:ReturnType<typeof woods>
   const shifts=new Float64Array(spans.length)
   const lights=flies.geometry.attributes.position,phases=phase.array.slice()
   let terrain:Land['earth']|undefined
+  let strokes:Land['strokes']|undefined
   let previous=spans.length
   return ()=>{
     // 树石只在清场时减少。各分块共享 position，直接折叠已清理的三角形。
     const count=land.trees.length+land.rocks.length
-    if(count===previous&&terrain===land.earth)return
-    terrain=land.earth
+    if(count===previous&&terrain===land.earth&&strokes===land.strokes)return
+    terrain=land.earth;strokes=land.strokes
     previous=count
     const live=new Set([...land.trees,...land.rocks])
     for(const [i,{p,start}] of spans.entries()){

@@ -72,7 +72,7 @@ export function createScenery(scene:T.Scene, land:Land){
   const root=new T.Group()
   const decor=new Masonry(land.seed+51), lights=new Masonry(land.seed+6)
   const water=stream(land),flies=nightLights(land)
-  const original={...land,earth:[]}
+  const original={...land,earth:[],strokes:[]}
   const lawn=meadow(original,decor)
   partition(root,lawn)
   root.add(water.mesh,flies.mesh)

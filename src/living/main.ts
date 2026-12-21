@@ -1,4 +1,4 @@
-import { makeLand, KNOWN_CELLS } from './map'
+import { makeLand, KNOWN_CELLS, STROKE_RADII, STROKE_STRENGTHS } from './map'
 import { createWorld, step, DT } from './adventure'
 import { answer, readOracle, setFrequency, toggleNotifications } from './oracle'
 import { Provider } from './provider'
@@ -10,7 +10,7 @@ import { restore, encode, chart, KEY, MAX_SAVE_BYTES, Session, type Loaded } fro
 import { markdown } from './chronicle'
 import { Vault } from './vault'
 import { View } from './view'
-import { cast, powers,unavailable, type Power } from './divine'
+import { aimStroke, cast, invalidTarget, powers, strokePower, unavailable, type Power } from './divine'
 import { rune,tints } from './powers-ui'
 import { setup, update, contents, el, text, icon, frequency, refreshOracle, type Tab } from './hud'
 
@@ -44,16 +44,28 @@ const wisdom=new Wisdom(provider,capture?null:local(),message=>{
 })
 let reply=''
 let repeat=false
+const strokeAim=(k:Power|null)=>!!k&&strokePower(k)
+function syncBrush(){
+  text('radius',view.brushRadius+' 米')
+  text('strength','强度 '+({1:'轻',2:'中',3:'强'} as Record<number,string>)[view.brushStrength])
+}
 function target(k:Power|null){
   view.aiming=k
   view.cursor=null
+  view.clearDraft()
   document.body.classList.toggle('aiming',!!k)
   el('targeting').hidden=!k
   el('hint').hidden=true
   if(k){
     el('aim-rune').innerHTML=rune(k)
     text('aim-name',powers[k].title)
-    el('radius').hidden=k!=='pond'&&k!=='path'&&k!=='hill'
+    const stroke=strokeAim(k)
+    if(stroke&&!(STROKE_RADII as readonly number[]).includes(view.brushRadius))view.brushRadius=2.5
+    if(!stroke&&(k==='hill'||k==='pond'||k==='path')&&view.brushRadius!==1.5&&view.brushRadius!==2)view.brushRadius=1.5
+    el('radius').hidden=k!=='pond'&&k!=='path'&&k!=='hill'&&!stroke
+    el('strength').hidden=!stroke
+    el('target-undo').hidden=!stroke&&k!=='restore'
+    syncBrush()
     el('targeting').style.setProperty('--spell',tints[k])
     if(k==='ford'||k==='sink'||k==='forest'||k==='vein')view.focus('atlas')
     if(k==='bless')view.focus('follow')
@@ -198,6 +210,14 @@ function command(key:string,choiceId?:string){
   if(key.startsWith('power-')&&tab==='powers'){
     const k=key.slice(6) as Power
     if(!Object.hasOwn(powers,k)||unavailable(w,k))return
+    if(k==='undo'){
+      const done=cast(w,land,{kind:'undo'})
+      hint(done?'已撤销最近一次地形改动':'当前地形会影响通行，暂时无法撤销')
+      panel('powers')
+      dirty=true
+      if(done)save()
+      return
+    }
     close()
     target(k)
   }
@@ -227,11 +247,29 @@ function command(key:string,choiceId?:string){
         panel('powers')
       }
       break
-    case 'radius':
-      view.brushRadius=view.brushRadius===2?1.5:2
-      text('radius',view.brushRadius+' 米')
+    case 'radius':{
+      const list:readonly number[]=strokeAim(view.aiming)?STROKE_RADII:[1.5,2]
+      const i=list.findIndex(r=>r===view.brushRadius)
+      view.brushRadius=list[(i+1)%list.length]
+      syncBrush()
       dirty=true
       break
+    }
+    case 'strength':{
+      const i=STROKE_STRENGTHS.findIndex(s=>s===view.brushStrength)
+      view.brushStrength=STROKE_STRENGTHS[(i+1)%STROKE_STRENGTHS.length]
+      syncBrush()
+      dirty=true
+      break
+    }
+    case 'target-undo':{
+      if(!conflict()&&cast(w,land,{kind:'undo'})){
+        hint('已撤销最近一次地形改动')
+        view.clearDraft()
+      }else hint('当前地形会影响通行，暂时无法撤销')
+      dirty=true
+      break
+    }
     case 'repeat':
       repeat=!repeat
       el('repeat').setAttribute('aria-pressed',String(repeat))
@@ -293,6 +331,15 @@ file.addEventListener('change',async()=>{
   await replaceGame(next)
 })
 document.addEventListener('keydown',e=>{
+  if(!dialog.open&&(e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){
+    e.preventDefault()
+    if(paint||conflict())return
+    const {w,land}=game
+    const done=cast(w,land,{kind:'undo'})
+    if(done){hint('已撤销最近一次地形改动');if(view.aiming)view.clearDraft();save();dirty=true}
+    else hint('当前地形会影响通行，暂时无法撤销')
+    return
+  }
   if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||dialog.open)return
   if(e.code==='KeyH'||e.code==='Escape'&&document.body.classList.contains('cinema')){command('cinema');return}
   if(e.code==='Escape'&&view.aiming){e.preventDefault();target(null);return}
@@ -305,15 +352,38 @@ document.addEventListener('contextmenu',e=>{
   if(!view.aiming)return
   e.preventDefault()
   pointer=null
+  paint=null
+  view.clearDraft()
   target(null)
 })
 let pointer:{x:number,y:number,id:number,moved:boolean}|null=null
+let paint:{id:number,points:{x:number,z:number}[]}|null=null
 field.addEventListener('pointerdown',e=>{
-  if(e.button!==0||pointer)return
+  if(e.button!==0||pointer||paint)return
+  if(view.aiming&&strokeAim(view.aiming)){
+    if(conflict()){target(null);return}
+    field.setPointerCapture(e.pointerId)
+    const p=view.groundPoint(e.clientX,e.clientY)
+    paint={id:e.pointerId,points:[p]}
+    view.cursor={x:e.clientX,y:e.clientY}
+    view.draft=[p]
+    dirty=true
+    return
+  }
   field.setPointerCapture(e.pointerId)
   pointer={x:e.clientX,y:e.clientY,id:e.pointerId,moved:false}
 })
 field.addEventListener('pointermove',e=>{
+  if(paint&&paint.id===e.pointerId){
+    view.cursor={x:e.clientX,y:e.clientY}
+    const p=view.groundPoint(e.clientX,e.clientY),last=paint.points[paint.points.length-1]
+    if(Math.hypot(p.x-last.x,p.z-last.z)>=.35){
+      paint.points.push(p)
+      view.draft=paint.points
+    }
+    dirty=true
+    return
+  }
   if(view.aiming){
     view.cursor={x:e.clientX,y:e.clientY}
     dirty=true
@@ -324,8 +394,34 @@ field.addEventListener('pointermove',e=>{
   pointer={x:e.clientX,y:e.clientY,id:e.pointerId,moved:true}
   view.drag(dx,dy);dirty=true
 })
-field.addEventListener('pointercancel',()=>pointer=null)
+field.addEventListener('pointercancel',e=>{
+  if(paint&&paint.id===e.pointerId){paint=null;view.clearDraft()}
+  pointer=null
+})
 field.addEventListener('pointerup',e=>{
+  if(paint&&paint.id===e.pointerId){
+    const active=paint
+    paint=null
+    view.cursor={x:e.clientX,y:e.clientY}
+    const end=view.groundPoint(e.clientX,e.clientY),last=active.points[active.points.length-1]
+    if(Math.hypot(end.x-last.x,end.z-last.z)>=.2)active.points.push(end)
+    view.draft=active.points
+    if(conflict()){target(null);return}
+    const {w,land}=game,k=view.aiming
+    if(!k||!strokeAim(k)){view.clearDraft();return}
+    const action=aimStroke(k,active.points,view.brushRadius,view.brushStrength)
+    const problem=invalidTarget(w,land,action)
+    if(problem||!cast(w,land,action)){
+      hint(problem||'会阻断通路，请另选一处')
+      view.clearDraft();dirty=true;return
+    }
+    view.clearDraft()
+    if(!repeat&&!e.shiftKey){
+      target(null)
+      view.lookAt(action.points[Math.floor(action.points.length/2)],12)
+    }
+    sound.play('grow');save();dirty=true;return
+  }
   if(!pointer||pointer.id!==e.pointerId)return
   const clicked=!pointer.moved
   pointer=null
@@ -391,7 +487,7 @@ function draw(dt:number){
   if(view.aiming){
     const k=view.aiming,d=game.w.divine
     const amount=d.creative?'无限星辉':'✦ '+d.light+'　消耗 '+powers[k].cost
-    text('aim-hint',(view.aimMessage||(repeat?'点击连施 · 右键结束':'点击施放 · 右键取消'))+'\n'+amount)
+    text('aim-hint',(view.aimMessage||(strokeAim(k)?(repeat?'拖动连施 · 右键结束':'按住左键拖动 · 右键取消'):(repeat?'点击连施 · 右键结束':'点击施放 · 右键取消')))+'\n'+amount)
     el('aim-hint').classList.toggle('bad',view.aimInvalid)
   }
   if(probe){
@@ -448,9 +544,10 @@ draw(1)
 if(!capture&&wisdom.first)panel('welcome')
 if(probe||capture)Object.assign(window,{valley:{
   read:()=>JSON.parse(encode(game)),
-  info:()=>({mode:view.mode,paused,speed,low,status:session.status,
+  info:()=>({mode:view.mode,paused,speed,low,status:session.status,aiming:view.aiming,brushRadius:view.brushRadius,brushStrength:view.brushStrength,
     calls:view.renderer.info.render.calls,triangles:view.renderer.info.render.triangles,
     memory:{...view.renderer.info.memory},samples,intervals}),
+  screen:(x:number,z:number)=>view.screenPoint({x,z}),
   ...(capture?{advance:(n:number)=>{advance(n);draw(1)}}:{})
 }})
 document.body.dataset.ready='true'

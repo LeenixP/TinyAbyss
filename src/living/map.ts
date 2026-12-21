@@ -3,12 +3,21 @@ export type Bounds = { minX:number, maxX:number, minZ:number, maxZ:number }
 export type Site = Point & { id:number, kind:'home'|'wood'|'ore'|'herb'|'camp'|'ruin', name:string }
 type Disc = Point & {r:number}
 export type Earth=Point & {kind:'hill'|'pond'|'path',radius:number}
+export type StrokeKind='ridge'|'canyon'|'smooth'|'erase'
+export type TerrainStroke={kind:StrokeKind,points:Point[],radius:number,strength:number}
+export type TerrainUndo={kind:'terrain',terrain:Earth[]}|{kind:'stroke',removed:Earth[]}
 export const barrier=(e:Earth)=>e.kind==='path'?0:e.radius*(e.kind==='hill'?.56:.79)
+export const MAX_STROKES=96,MAX_STROKE_POINTS=48,MAX_TOTAL_STROKE_POINTS=2048
+export const STROKE_RADII=[1.5,2.5,4,6] as const
+export const STROKE_STRENGTHS=[1,2,3] as const
+export const isStrokeKind=(s:string):s is StrokeKind=>s==='ridge'||s==='canyon'||s==='smooth'||s==='erase'
+export const strokeRadiusOK=(n:number)=>STROKE_RADII.some(r=>r===n)
+export const strokeStrengthOK=(n:number)=>STROKE_STRENGTHS.some(r=>r===n)
 export type RegionKind='valley'|'forest'|'mountain'|'lake'|'grass'|'wild'|'camp'|'village'|'city'|'ruin'
 export type Region=Point & {id:number,kind:RegionKind,name:string,radius:number,danger:number,note:string}
 export type Land = {
   seed:number, sites:Site[], regions:Region[], bridges:Point[], farBridges:Point[], roads:Point[][],
-  trees:Point[], rocks:Point[], woodland:Point[],boulders:Point[],earth:Earth[],
+  trees:Point[], rocks:Point[], woodland:Point[],boulders:Point[],earth:Earth[],strokes:TerrainStroke[],
   fordMask:number, crossings:Point[],
   obstacles:Map<number,Disc[]>, costs:Float32Array, edges:Uint8Array
 }
@@ -44,8 +53,72 @@ export function inLake(l:Land,x:number,z:number){
   for(const r of l.regions)if(r.kind==='lake'&&dist(r,{x,z})<r.radius*.96)return true
   return false
 }
+export const TERRAIN_WATER=-.28
+const STROKE_AMP=[0,1,1.8,2.8] as const
+const WALK_UP=.62,WALK_DOWN=.55,WALK_SLOPE=.72
+type StrokeBox={minX:number,maxX:number,minZ:number,maxZ:number,radius:number}
+const strokeBoxes=new WeakMap<TerrainStroke,StrokeBox>()
+function boxOf(s:TerrainStroke){
+  const cached=strokeBoxes.get(s)
+  if(cached?.radius===s.radius)return cached
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity
+  for(const p of s.points??[]){if(p.x<minX)minX=p.x;if(p.x>maxX)maxX=p.x;if(p.z<minZ)minZ=p.z;if(p.z>maxZ)maxZ=p.z}
+  const box={minX:minX-s.radius,maxX:maxX+s.radius,minZ:minZ-s.radius,maxZ:maxZ+s.radius,radius:s.radius}
+  strokeBoxes.set(s,box)
+  return box
+}
+function nearestOnStroke(s:TerrainStroke,x:number,z:number){
+  let d=Infinity,ux=0,uz=0
+  const pts=s.points
+  if(!pts?.length)return {d,ux,uz}
+  if(pts.length===1){
+    const dx=x-pts[0].x,dz=z-pts[0].z
+    d=Math.hypot(dx,dz)
+    if(d>1e-9){ux=dx/d;uz=dz/d}
+    return {d,ux,uz}
+  }
+  for(let i=1;i<pts.length;i++){
+    const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,dd=dx*dx+dz*dz
+    const t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dd||1),0,1)
+    const ex=x-(a.x+t*dx),ez=z-(a.z+t*dz),e=Math.hypot(ex,ez)
+    if(e<d){d=e;if(e>1e-9){ux=ex/e;uz=ez/e}else{ux=uz=0}}
+  }
+  return {d,ux,uz}
+}
+function throughStrokes(l:Land,x:number,z:number,delta:number){
+  let d=delta,gx=0,gz=0
+  if(!l.strokes?.length)return {d,gx,gz}
+  for(const s of l.strokes){
+    const r=s.radius
+    if(!(r>0)||!s.points?.length)continue
+    const box=boxOf(s)
+    if(x<box.minX||x>box.maxX||z<box.minZ||z>box.maxZ)continue
+    const {d:dist,ux,uz}=nearestOnStroke(s,x,z)
+    if(dist>=r)continue
+    const q=clamp(1-dist/r,0,1),w=smooth(q)
+    const dwdd=dist>1e-9?-6*q*(1-q)/r:0
+    if(s.kind==='ridge'||s.kind==='canyon'){
+      const amp=(STROKE_AMP[s.strength]??1)*(s.kind==='ridge'?1:-1)
+      d+=amp*w;gx+=amp*dwdd*ux;gz+=amp*dwdd*uz
+    }else{
+      const k=s.kind==='erase'?1:s.strength===1?.5:s.strength===2?.75:.9
+      const f=1-k*w,px=d,pgx=gx,pgz=gz
+      d=px*f;gx=pgx*f+px*(-k*dwdd*ux);gz=pgz*f+px*(-k*dwdd*uz)
+    }
+  }
+  return {d,gx,gz}
+}
+function baseShift(l:Land,x:number,z:number,y:number){
+  const e=earthAt(l,x,z)
+  return e?relief(l,e,x,z,y)-y:0
+}
+export function strokeBlocked(l:Land,x:number,z:number){
+  if(!l.strokes?.length)return false
+  const {d,gx,gz}=throughStrokes(l,x,z,0)
+  return d>WALK_UP||d<-WALK_DOWN||Math.hypot(gx,gz)>WALK_SLOPE
+}
 export function isWater(l:Land,x:number,z:number){
-  return Math.abs(x-river(l,z))<2.05||inLake(l,x,z)
+  return Math.abs(x-river(l,z))<2.05||inLake(l,x,z)||(!!l.strokes?.length&&ground(l,x,z)<TERRAIN_WATER)
 }
 function crossing(l:Land,x:number,z:number){
   return l.crossings.find(b=>Math.abs(b.z-z)<1.2 && Math.abs(x-b.x)<2.6)
@@ -106,7 +179,8 @@ export function relief(l:Land,e:Earth,x:number,z:number,base:number){
 }
 export function ground(l:Land,x:number,z:number){
   const y=originalGround(l,x,z),e=earthAt(l,x,z)
-  return e?relief(l,e,x,z,y):y
+  const shift=e?relief(l,e,x,z,y)-y:0
+  return y+shift+(l.strokes?.length?throughStrokes(l,x,z,0).d:0)
 }
 export function height(l:Land,x:number,z:number){
   return crossing(l,x,z)?.46:ground(l,x,z)
@@ -140,6 +214,7 @@ const empty:Disc[]=[]
 export function walkable(l:Land,x:number,z:number){
   if(!(x>=WORLD.minX&&x<=WORLD.maxX&&z>=WORLD.minZ&&z<=WORLD.maxZ))return false
   for(const e of l.earth)if((x-e.x)**2+(z-e.z)**2<barrier(e)**2)return false
+  if(strokeBlocked(l,x,z))return false
   if(inLake(l,x,z))return false
   if(Math.abs(x-river(l,z))<2.05 && !l.crossings.some(p=>Math.abs(z-p.z)<=.83))return false
   for(const b of l.obstacles.get(cell(x,z))??empty)
@@ -151,6 +226,10 @@ export function clearLine(l:Land,a:Point,b:Point){
   const dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz
   if(d2===0)return true
   for(const e of l.earth)if(e.kind!=='path'&&lineDist(e,a,b)<barrier(e))return false
+  if(l.strokes?.length){
+    const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.25))
+    for(let i=0;i<=n;i++)if(strokeBlocked(l,a.x+dx*i/n,a.z+dz*i/n))return false
+  }
   if(dz)for(const bridge of l.crossings){
     for(const z of [bridge.z-.83,bridge.z+.83]){
       const t=(z-a.z)/dz
@@ -185,13 +264,19 @@ export function knownCell(x:number,z:number){
   return i<0||i>=KNOWN_W||j<0||j>=KNOWN_H?-1:j*KNOWN_W+i
 }
 export function editedNear(l:Land,p:Point,r=2.7){
-  return l.earth.some(e=>dist(e,p)<=r+e.radius)
+  if(l.earth.some(e=>dist(e,p)<=r+e.radius))return true
+  for(const s of l.strokes??[]){
+    const box=boxOf(s)
+    if(p.x<box.minX-r||p.x>box.maxX+r||p.z<box.minZ-r||p.z>box.maxZ+r)continue
+    if(nearestOnStroke(s,p.x,p.z).d<=r+s.radius)return true
+  }
+  return false
 }
 const dirs=[-1,1,-W,W,-W-1,-W+1,W-1,W+1],opp=[1,0,3,2,7,6,5,4]
 export function makeLand(seed:number):Land{
   let s=seed>>>0
   const rng=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296)
-  const l:Land={seed:seed>>>0,sites:[],regions:[],trees:[],rocks:[],woodland:[],boulders:[],earth:[],
+  const l:Land={seed:seed>>>0,sites:[],regions:[],trees:[],rocks:[],woodland:[],boulders:[],earth:[],strokes:[],
     roads:[],bridges:[],farBridges:[],crossings:[],fordMask:0,
     obstacles:new Map(),costs:new Float32Array(N),edges:new Uint8Array(N)}
   const site=(x:number,z:number,kind:Site['kind'],name:string)=>{
@@ -330,10 +415,14 @@ export function makeLand(seed:number):Land{
 
 // 半米网格的通行边。全图与局部重建共用同一规则，改动附近地形只重算必要的区域。
 function buildGraph(l:Land,near?:Point,xRadius=4,zRadius=1.5){
-  const west=near?Math.max(0,Math.floor((near.x-xRadius-WORLD.minX)*2)):0
-  const east=near?Math.min(W-1,Math.ceil((near.x+xRadius-WORLD.minX)*2)):W-1
-  const from=near?Math.max(0,Math.floor((near.z-zRadius-WORLD.minZ)*2)):0
-  const to=near?Math.min(N/W-1,Math.ceil((near.z+zRadius-WORLD.minZ)*2)):N/W-1
+  if(near)buildGraphArea(l,{minX:near.x-xRadius,maxX:near.x+xRadius,minZ:near.z-zRadius,maxZ:near.z+zRadius},false)
+  else buildGraphArea(l,WORLD,true)
+}
+function buildGraphArea(l:Land,area:Bounds,full:boolean){
+  const west=clamp(Math.floor((area.minX-WORLD.minX)*2),0,W-1)
+  const east=clamp(Math.ceil((area.maxX-WORLD.minX)*2),0,W-1)
+  const from=clamp(Math.floor((area.minZ-WORLD.minZ)*2),0,GRID_H-1)
+  const to=clamp(Math.ceil((area.maxZ-WORLD.minZ)*2),0,GRID_H-1)
   for(let j=from;j<=to;j++)for(let i=j*W+west;i<=j*W+east;i++){
     const {x,z}=point(i)
     l.costs[i]=0
@@ -346,9 +435,9 @@ function buildGraph(l:Land,near?:Point,xRadius=4,zRadius=1.5){
   const link=(i:number,k:number,j:number)=>{
     const a=point(i),ok=!!(l.costs[i]&&l.costs[k]&&Math.abs(i%W-k%W)<=1&&clearLine(l,a,point(k)))
     if(ok){l.edges[i]|=1<<j;l.edges[k]|=1<<opp[j]}
-    else if(near){l.edges[i]&=~(1<<j);l.edges[k]&=~(1<<opp[j])}
+    else if(!full){l.edges[i]&=~(1<<j);l.edges[k]&=~(1<<opp[j])}
   }
-  if(!near){
+  if(full){
     for(let j=from;j<=to;j++)for(let i=j*W+west;i<=j*W+east;i++)if(l.costs[i]){
       for(const d of [1,3,6,7]){
         const k=i+dirs[d]
@@ -368,6 +457,10 @@ function buildGraph(l:Land,near?:Point,xRadius=4,zRadius=1.5){
 
 /** 包含门前已清理的灌木、建筑和相邻的一圈出入边。 */
 export function refreshLand(l:Land,near?:Point){buildGraph(l,near,5,5)}
+/** 只重建笔迹包围盒及邻接边，其他格子的缓存在范围外保持不变。 */
+export function refreshArea(l:Land,box:Bounds){
+  buildGraphArea(l,{minX:box.minX-1.25,maxX:box.maxX+1.25,minZ:box.minZ-1.25,maxZ:box.maxZ+1.25},false)
+}
 
 /** 双桥仍只用于巡防和商路灯。所有通行点另由 crossings 提供给路径与碰撞。 */
 export function setFords(l:Land,mask:number):void{
