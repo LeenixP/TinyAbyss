@@ -13,6 +13,7 @@
     "world:economy": "node --import tsx tools/living-economy.mjs",
     "world:watch": "npm run world && node tools/living-watch.mjs",
     "world:growth": "tsx tools/living-growth.ts",
+    "world:fair": "npm run world && node --import tsx tools/living-fair.mjs",
     "world:soak": "tsx tools/living-soak.ts",
     "duel": "node tools/duel-build.mjs",
     "duel:pairs": "tsx tools/duel-pairs.ts",
