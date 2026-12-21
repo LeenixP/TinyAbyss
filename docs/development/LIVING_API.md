@@ -81,6 +81,8 @@ Chrome 双击 `.tmp/v2/index.html`，第一次打开会看到「为你的世界�
 
 ## 维护和复验
 
+对话请求将洛安自己的问题、守护神的话和洛安已做出的决定分开发送。补充必须保持英雄第一人称，明显串台或过期时只显示本地答案。神力选择与效果结算均在本地完成。施法本身不向服务发出新请求，之后正常发生的认知事件仍按既有模式和预算处理。
+
 `src/living/provider.ts` 负责会话传输、队列和回退，`provider-usage.ts` 管理计数，`provider-ui.ts` 管理引导与设置。`compatible.ts` 组织角色的结构化输入并解析结果，`cognition.ts` 在模拟边界复查候选行为。密钥不进入认知上下文。
 
 - `node --import tsx --test tests/living-provider.test.ts` 验证协议、限额、队列、模式、切换、超时、退避、回显过滤与本机网关。

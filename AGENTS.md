@@ -9,4 +9,5 @@
 - 必须保留 Chrome 双击单文件运行。默认完全断网。仅 v2 玩家主动测试连接或明确启用智慧增强后，允许协议适配层向玩家选定的兼容接口发请求，禁止重定向或从模型执行代码。配置与进度隔离，测试用本地模拟服务，不读取私人凭据。其余路径禁止运行时 fetch、外部字体、CDN、外置模块、服务器依赖及安全开关。第三方素材记录来源与许可。
 - Node.js 24 下从干净源码 `npm ci`。依次执行 `npm run check`、`npm run validate`、`npm test`、`npm run examples`、`npm run build`、`npm run test:offline`。画面变动另跑 `npm run test:visual` 并看实拍。v2 另跑 `npm run world:check`、`npm run world:api`、`npm run world:soak`，截图和实录放在 `.tmp/v2/`。工坊用 `npm run studio`。详见[测试指南](docs/development/TESTING.md)和[发版流程](docs/development/RELEASE.md)。
 - 记忆和存档改动还需验证 `npm run world:vault`。JSON 是恢复依据，Markdown 是阅读副本，切换模型和目录不得清空角色经历。节费对照用 `npm run world:economy`。仅在玩家明确为当次测试提供凭据和授权时才调用真实服务，测试报告不收集原始答复或凭据。
+- 神谕只影响主观决定，神力由玩家显式选中后在本地模拟结算。改动神力或地形另跑 `npm run world:powers`、`npm run world:fords`。新增消息沿用五种署名和字体规范，见[守护神力](docs/design/LIVING_WORLD.md#神谕和神力)。
 - 每阶段更新 CURRENT 与 HANDOFF，记录真实结果、风险和下一步。检查暂存差异与 `git diff --cached --check`，用简洁英文 `type(scope): verb …` 建立单一职责本地检查点并复核身份。不得混入私人存档、临时产物或他人改动。推送、打发布标签和发布需另行授权。
