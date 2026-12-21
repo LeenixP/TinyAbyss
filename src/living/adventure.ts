@@ -9,6 +9,7 @@ import { needs, pauseJob, villageStep, lookout } from './village'
 import { stockCapacity } from './village-plan'
 import { clearLine, dist, LEGACY_BOUNDS, nearestLand, route, siteYield, walkable, type Land, type Point } from './map'
 import {newTribe,aliveMembers,campPoint,facilityPoint,detectRadius,FACILITY_NAMES,TRIBE_FACILITIES,TRIBE_GUARDS,TRIBE_NODES,TRIBE_PATROL,TRIBE_SLOTS,TRIBE_CAMP_SITE,tribeCaps,tribeIsMember,tribeRoleName,tribeRoleOf,type TribeState} from './tribe'
+import {newCity,CITY_FACILITIES,cityPoint,qimuPoint,cityFacilityPoint,cityCaps,guardPostOf,guardName,guardIsMember,neutralIsMember,neutralRoleOf,neutralRoleName,relationBetween,changeRelation,bumpFavor,cityNote,CITY_CENTER,type CityState} from './city'
 
 import { createSociety, stockLimit, type Society } from './society'
 import { createChronicle, type Chronicle } from './chronicle'
@@ -19,17 +20,17 @@ import { choose,homecoming,prepare,returnHome,socialStep,wayfarer } from './expe
 export const DT=1/30
 export const LEGACY_ACTOR_COUNT=13
 export type Actor=Point & {
-  id:number,kind:'hero'|'wolf'|'deer'|'goblin'|'archer',facing:number,hp:number,maxHp:number,
+  id:number,kind:'hero'|'wolf'|'deer'|'goblin'|'archer'|'guard'|'neutral',facing:number,hp:number,maxHp:number,
   action:'idle'|'walk'|'run'|'attack'|'shoot'|'gather'|'rest'|'down'|'drink',
   since:number,hitAt:number,aim:Point,target:number,spawn:Point,route:Point[],coolAt:number,respawnAt:number,nextAt:number,
-  carry?:'food'|'wood'|'ore'|null
+  carry?:'food'|'wood'|'ore'|'goods'|null
 }
 export type Weapon='sword'|'bow'
 export type Stock={wood:number,ore:number,herb:number,gold:number}
 export type World={
   seed:number,time:number,hero:Actor,actors:Actor[],level:number,village:Village,
   sites:{seen:boolean,readyAt:number}[],arrows:(Point & {from:Point,to:Point,owner:number})[],rng:number,
-  mind:Mind,society:Society,chronicle:Chronicle,divine:Divine,tribe:TribeState,stance:'safe'|'bold'|'balanced',weapon:Weapon,bow:boolean,rank:number,xp:number,
+  mind:Mind,society:Society,chronicle:Chronicle,divine:Divine,tribe:TribeState,city:CityState,stance:'safe'|'bold'|'balanced',weapon:Weapon,bow:boolean,rank:number,xp:number,
   bag:Stock,stock:Stock,trips:number,kills:number,falls:number,goal:Point|null,site:number,
   intent:string,log:{time:number,text:string}[],restUntil:number
 }
@@ -39,7 +40,9 @@ const stats={
   wolf:{hp:28,speed:3.25,sight:5.6,power:9,name:'灰狼'},
   deer:{hp:16,speed:2.85,sight:4,power:0,name:'林鹿'},
   goblin:{hp:36,speed:2.55,sight:4.8,power:12,name:'哥布林'},
-  archer:{hp:28,speed:2.4,sight:6,power:15,name:'弓手'}
+  archer:{hp:28,speed:2.4,sight:6,power:15,name:'弓手'},
+  guard:{hp:42,speed:2.4,sight:5.8,power:11,name:'城卫'},
+  neutral:{hp:30,speed:2.45,sight:5,power:7,name:'旅人'}
 }
 const point=({x,z}:Point)=>({x,z})
 function chance(w:World){
@@ -58,7 +61,7 @@ export function createWorld(l:Land):World {
   const forest=l.sites.find(s=>s.kind==='wood' && s.x<0)!
   const w:World={seed:l.seed,time:0,hero:actor(0,'hero',home),actors:[],level:1,village:newVillage(l.seed),
     sites:l.sites.map(s=>({seen:dist(s,home)<5,readyAt:0})),arrows:[],rng:l.seed,
-    mind:newMind(l.seed),society:createSociety(l),chronicle:createChronicle(),divine:newDivine(),tribe:newTribe(l),
+    mind:newMind(l.seed),society:createSociety(l),chronicle:createChronicle(),divine:newDivine(),tribe:newTribe(l),city:newCity(),
     stance:'balanced',weapon:'sword',bow:false,rank:1,xp:0,bag:empty(),stock:empty(),
     trips:0,kills:0,falls:0,goal:null,site:-1,intent:'在炉火边整装',log:[],restUntil:1.5}
   const add=(kind:Actor['kind'],x:number,z:number)=>{
@@ -89,6 +92,10 @@ export function createWorld(l:Land):World {
   // 黑牙部落的固定职业槽位；旧档按版本迁移补齐。
   add('goblin',33,-4);add('goblin',32,-2);add('goblin',36,-2)
   add('archer',38,-3);add('goblin',37,-8);add('goblin',31,-7)
+  // 望河城三名守卫与七类中立单位；id 与 city.ts 固定槽位对应。
+  add('guard',28.2,13.8);add('guard',32,16.2);add('guard',30.4,14.5)
+  add('neutral',28.2,13.1);add('neutral',29.4,14.9);add('neutral',26,16.2);add('neutral',26.2,14.2)
+  add('neutral',36.5,9);add('neutral',-32.5,1);add('neutral',33.3,10.3)
   return w
 }
 
@@ -178,8 +185,38 @@ function offset(a:Point,b:Point,d:number):Point {
 }
 const inLegacyBounds=(p:Point)=>p.x>=LEGACY_BOUNDS.minX&&p.x<=LEGACY_BOUNDS.maxX&&p.z>=LEGACY_BOUNDS.minZ&&p.z<=LEGACY_BOUNDS.maxZ
 const zoneOf=(a:Actor)=>a.id===0?(inLegacyBounds(a)?'valley':'outer'):(inLegacyBounds(a.spawn)?'valley':'outer')
-function hostile(a:Actor,b:Actor){
+const factionOf=(a:Actor):'valley'|'city'|'tribe'|'free'|null=>{
+  if(a.id===0)return 'valley'
+  if(tribeIsMember(a.id))return 'tribe'
+  if(a.kind==='guard')return 'city'
+  if(a.kind==='neutral')return 'free'
+  return null
+}
+function hostile(a:Actor,b:Actor,w?:World){
   if(a===b || !b.hp) return false
+  if(a.kind==='neutral'&&neutralRoleOf(a.id)==='hunter'&&b.kind==='deer')return true
+  const fa=factionOf(a),fb=factionOf(b)
+  if(fa==='city'||fb==='city'||fa==='free'||fb==='free'){
+    if(fa&&fb){
+      if(fa===fb)return false
+      if((fa==='city'&&fb==='free')||(fa==='free'&&fb==='city'))return false
+      if(fa==='valley'||fb==='valley'){
+        const other=(fa==='valley'?fb:fa) as 'city'|'free'
+        return w?relationBetween(w,other,'valley')==='hostile':false
+      }
+      if(fa==='tribe'||fb==='tribe'){
+        const other=(fa==='tribe'?fb:fa) as 'city'|'free'
+        return w?relationBetween(w,other,'tribe')==='hostile':other==='city'
+      }
+      return fa!==fb
+    }
+    const other=fa?b:a
+    if(other.id>0&&zoneOf(a)!==zoneOf(b))return false
+    if(other.kind==='wolf')return true
+    if(other.kind==='deer')return false
+    if(other.kind==='goblin'||other.kind==='archer')return true
+    return false
+  }
   // 旧谷生态与外层生态各自结算；英雄亲自走出旧谷后才会与外围生灵为敌。
   if(zoneOf(a)!==zoneOf(b))return false
   if(a.kind==='wolf') return b.kind!=='wolf'
@@ -202,6 +239,11 @@ function harm(w:World,a:Actor,b:Actor){
 // 世界伤害与普通攻击共享死亡、在途箭及再生规则，神迹不代领英雄战利品。
 function applyDamage(w:World,b:Actor,power:number,a?:Actor){
   if(!b.hp)return
+  if(a&&!a.id&&w.city){
+    if(b.kind==='guard')changeRelation(w,'valley','city','hostile','洛安袭击望河城守卫')
+    else if(b.kind==='neutral')changeRelation(w,'valley','free','hostile','洛安袭击中立旅人')
+  }
+  if(a&&tribeIsMember(a.id)&&b.kind==='neutral')changeRelation(w,'tribe','free','hostile','黑牙部落袭击旅人')
   if(a&&!a.id&&w.tribe&&tribeIsMember(b.id)&&w.tribe.facilities.palisade>15)power=Math.max(1,power-2)
   b.hp=Math.max(0,b.hp-Math.max(1,power))
   b.hitAt=w.time
@@ -210,6 +252,21 @@ function applyDamage(w:World,b:Actor,power:number,a?:Actor){
   b.route=[]
   b.target=-1
   b.respawnAt=w.time+(b.id?(b.id>LEGACY_ACTOR_COUNT?23+regionRoll(b.id,Math.round(w.time*30),7)*22:23+chance(w)*22):2)
+  if(w.city){
+    if(a&&a.kind==='neutral'&&neutralRoleOf(a.id)==='hunter'&&b.kind==='deer'){
+      const caps=cityCaps(w.city)
+      w.city.food=Math.min(caps.food,w.city.food+2);w.city.deliveries++
+      note(w,'猎人 青羽 把猎物送回了望河城')
+    }
+    if(a&&(a.kind==='guard'||a.kind==='neutral')&&(b.kind==='wolf'||b.kind==='goblin'||b.kind==='archer'||tribeIsMember(b.id)))w.city.incidents++
+    if(b.kind==='guard'||b.kind==='neutral'){
+      w.city.alert=Math.min(100,w.city.alert+22);w.city.alarmUntil=Math.max(w.city.alarmUntil,w.time+14)
+      if(a){w.city.threatAt=w.time;w.city.threatX=a.x;w.city.threatZ=a.z}
+    }
+    if(a&&!a.id&&(b.kind==='wolf'||b.kind==='goblin'||b.kind==='archer')&&dist(b,CITY_CENTER)<16){
+      bumpFavor(w,'city',1,'洛安在城郊击退威胁');bumpFavor(w,'free',1,'洛安在城郊击退威胁')
+    }
+  }
   if(w.tribe&&tribeIsMember(b.id)){
     b.carry=null
     w.tribe.deaths++
@@ -255,7 +312,7 @@ function flight(w:World,l:Land,all:Actor[]){
     const p=w.arrows[i],source=unit(w,p.owner)
     const d=dist(p,p.to),n=d<=10*DT?p.to:offset(p,p.to,10*DT)
     const blocked=!clearLine(l,p,n)
-    const hit=!blocked && all.find(b=>hostile(source,b) && touches(p,n,b,.44))
+    const hit=!blocked && all.find(b=>hostile(source,b,w) && touches(p,n,b,.44))
     if(hit) harm(w,source,hit)
     if(blocked||hit||d<=10*DT) w.arrows.splice(i,1)
     else Object.assign(p,n)
@@ -318,7 +375,7 @@ function wild(w:World,l:Land,all:Actor[],a:Actor,rng?:()=>number){
   const sight=cfg.sight+(a.kind==='wolf'?(w.mind.lightUntil>w.time?-2.4:w.time%150>95?1.5:0):0)
   let prey:Actor|undefined,nearest=sight
   if(!leash&&!hurt) for(const b of all){
-    if(!hostile(a,b)||!b.id&&dist(b,b.spawn)<3) continue
+    if(!hostile(a,b,w)||!b.id&&dist(b,b.spawn)<3) continue
     const d=dist(a,b)
     if(d<nearest && clearLine(l,a,b)){prey=b;nearest=d}
   }
@@ -404,12 +461,12 @@ function tribeTurn(w:World,l:Land){
   for(const b of all){
     if(!b.hp||tribeIsMember(b.id))continue
     const attacking=b.target>=0&&tribeIsMember(b.target)
-    if(!attacking&&!members.some(m=>hostile(m,b)))continue
+    if(!attacking&&!members.some(m=>hostile(m,b,w)))continue
     const dc=dist(b,camp)
     if(dc>detect+8&&!attacking)continue
     let seen=dc<detect
     if(!seen)for(const m of members){
-      if(!hostile(m,b)&&!attacking)continue
+      if(!hostile(m,b,w)&&!attacking)continue
       const d=dist(m,b)
       if((d<5.8||(attacking&&d<12&&dc<detect+8))&&clearLine(l,m,b)){seen=true;break}
     }
@@ -517,7 +574,7 @@ function tribeActor(w:World,l:Land,all:Actor[],a:Actor){
   if(alarm){
     let prey:Actor|undefined,best=Infinity
     for(const b of all){
-      if(!b.hp||tribeIsMember(b.id)||!hostile(a,b))continue
+      if(!b.hp||tribeIsMember(b.id)||!hostile(a,b,w))continue
       if(dist(b,camp)>16)continue
       const d=dist(a,b),range=role==='archer'?7.5:9.5
       if(d<range&&d<best&&clearLine(l,a,b)){prey=b;best=d}
@@ -539,6 +596,307 @@ function tribeActor(w:World,l:Land,all:Actor[],a:Actor){
     if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,target)){a.route=route(l,a,target);a.nextAt=w.time+2.6}
     advance(w,a,role==='patroller'?1.9:1.5,false)
   }else{a.route=[];act(w,a,'idle')}
+}
+
+function cityHomePoint(w:World,l:Land,person:{home:'city'|'qimu'}){
+  return nearestLand(l,person.home==='city'?cityPoint():qimuPoint())
+}
+function personOf(w:World,a:Actor){
+  return w.city.people.find(p=>p.id===a.id)!
+}
+function moveToTarget(w:World,l:Land,a:Actor,target:Point,speed:number,run:boolean,reach:number){
+  if(dist(a,target)<=reach){a.route=[];return true}
+  if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,target)){a.route=route(l,a,target);a.nextAt=w.time+2.2}
+  advance(w,a,speed,run)
+  return false
+}
+function cityTurn(w:World,l:Land){
+  const t=w.city
+  if(!t)return
+  const caps=cityCaps(t)
+  t.food=Math.min(t.food,caps.food);t.wood=Math.min(t.wood,caps.wood);t.ore=Math.min(t.ore,caps.ore)
+  t.goods=Math.min(t.goods,caps.goods);t.coins=Math.min(t.coins,caps.coins)
+  for(const p of t.people){
+    p.hunger=Math.min(100,p.hunger+DT*(p.role==='adventurer'||p.role==='hunter'?.27:.34))
+    p.fear=Math.max(0,p.fear-DT*.55)
+  }
+  if(w.time>=t.nextMeal){
+    t.nextMeal=w.time+60
+    if(t.food>=t.citizens){
+      t.food-=t.citizens
+      if(t.citizens<8&&t.food>=caps.food-2){t.citizens++;cityNote(w,'望河城添了新住户，人口增至 '+t.citizens)}
+    }else{
+      t.food=0;t.alert=Math.min(100,t.alert+12)
+      t.citizens=Math.max(3,t.citizens-1)
+      const mover=t.people.find(p=>p.home==='city'&&p.role!=='trader')
+      if(mover){mover.home='qimu';t.migrations++;cityNote(w,neutralRoleName(mover.id)+'因望河城口粮紧张迁往栖木集')}
+      else cityNote(w,'望河城口粮告急')
+    }
+  }
+  if(w.time>=t.nextWork){
+    t.nextWork=w.time+35
+    if(t.facilities.fields>30&&t.food<caps.food)t.food=Math.min(caps.food,t.food+4)
+    if(t.facilities.workshop>25&&t.wood>=1&&t.ore>=1&&t.goods<caps.goods){t.wood--;t.ore--;t.goods=Math.min(caps.goods,t.goods+2)}
+    if(t.qimu.food<24)t.qimu.food=Math.min(24,t.qimu.food+2)
+    if(t.qimu.wood<24)t.qimu.wood=Math.min(24,t.qimu.wood+2)
+    if(t.qimu.coins<24)t.qimu.coins=Math.min(24,t.qimu.coins+1)
+  }
+  if(w.time>=t.alarmUntil&&t.alert>0)t.alert=Math.max(0,t.alert-4*DT)
+  if(w.time>=t.nextGuard){
+    const dead=w.actors.find(a=>guardIsMember(a.id)&&!a.hp)
+    if(dead&&t.facilities.keep>20&&t.food>=4&&t.coins>=2){
+      const p=nearestLand(l,{x:cityPoint().x-3.6,z:cityPoint().z+.6})
+      Object.assign(dead,actor(dead.id,dead.kind,dead.spawn),{since:w.time,hitAt:-10,respawnAt:0,coolAt:0,nextAt:w.time+.2,carry:null})
+      dead.x=p.x;dead.z=p.z;dead.action='idle';dead.target=-1;dead.route=[]
+      t.food-=4;t.coins-=2;t.nextGuard=w.time+30
+      cityNote(w,'望河城用储备补入一名'+guardName(dead.id))
+    }
+  }
+  if(w.time>=t.nextArrival){
+    const dead=w.actors.find(a=>neutralIsMember(a.id)&&!a.hp)
+    if(dead&&t.facilities.keep>20&&t.food>=3&&t.coins>=1&&t.citizens>3){
+      const p=nearestLand(l,{x:cityPoint().x-4.2,z:cityPoint().z+((dead.id%3)-1)*.8})
+      const person=t.people.find(x=>x.id===dead.id)
+      if(person){person.home='city';person.hunger=10;person.fear=0;person.carry=0;person.carryKind=null}
+      Object.assign(dead,actor(dead.id,dead.kind,dead.spawn),{since:w.time,hitAt:-10,respawnAt:0,coolAt:0,nextAt:w.time+.2,carry:null})
+      dead.x=p.x;dead.z=p.z;dead.action='idle';dead.target=-1;dead.route=[]
+      t.food-=3;t.coins-=1;t.nextArrival=w.time+70;t.migrations++
+      cityNote(w,'新旅人来到望河城：'+neutralRoleName(dead.id))
+    }
+  }
+}
+function guardActor(w:World,l:Land,all:Actor[],a:Actor){
+  const t=w.city
+  if(!t)return
+  const c=cityPoint(),home=nearestLand(l,{x:c.x-3.1,z:c.z+.5})
+  if(a.hp<=a.maxHp*.34){
+    if(moveToTarget(w,l,a,home,2.6,true,1.8)){
+      a.route=[];a.target=-1;act(w,a,'idle')
+      if(w.time>=a.nextAt&&t.food>=1&&a.hp<a.maxHp){t.food--;a.hp=Math.min(a.maxHp,a.hp+14);a.nextAt=w.time+4}
+    }
+    return
+  }
+  const post=guardPostOf(a.id)??'gate',range=post==='tower'?8.6:6.6
+  let prey:Actor|undefined,best=Infinity
+  for(const b of all){
+    if(!b.hp||guardIsMember(b.id)||neutralIsMember(b.id))continue
+    if(!hostile(a,b,w))continue
+    const dc=dist(b,c),d=dist(a,b)
+    if(dc>16&&d>range)continue
+    if(d<=range&&d<best&&clearLine(l,a,b)){prey=b;best=d}
+  }
+  if(prey){
+    const fresh=w.time>=t.alarmUntil
+    t.alert=Math.min(100,t.alert+28);t.threatAt=w.time;t.alarmUntil=Math.max(t.alarmUntil,w.time+14)
+    t.threatX=prey.x;t.threatZ=prey.z
+    if(fresh)cityNote(w,'望河城守卫发现了入侵者，钟声响起')
+    fight(w,l,a,prey);return
+  }
+  if(w.time<t.alarmUntil){
+    if(a.target>=0){a.target=-1;a.route=[]}
+    const threat=nearestLand(l,{x:t.threatX,z:t.threatZ})
+    if(dist(threat,c)<16){if(moveToTarget(w,l,a,threat,2.3,true,2.2))act(w,a,'idle')}
+    else{a.route=[];act(w,a,'idle')}
+    return
+  }
+  if(a.target>=0){a.target=-1;a.route=[]}
+  const spots=post==='gate'?[[-4.2,.1],[-3.6,.9],[-2.7,.1]]:
+    post==='tower'?[[0,3.5],[1.2,3.1],[-1.2,3.1],[0,3.5]]:
+    [[-1.7,1.3],[-.4,-.2],[-2.2,-.8],[.4,1.2]]
+  const period=post==='tower'?8:9,off=spots[Math.floor((w.time+a.id*2.3)/period)%spots.length]
+  const target=nearestLand(l,{x:c.x+off[0],z:c.z+off[1]})
+  if(moveToTarget(w,l,a,target,1.7,false,1.2)){a.route=[];act(w,a,'idle')}
+}
+function neutralActor(w:World,l:Land,all:Actor[],a:Actor){
+  const t=w.city
+  if(!t)return
+  const p=personOf(w,a),role=neutralRoleOf(a.id)
+  if(!p||!role)return
+  const c=cityPoint(),home=cityHomePoint(w,l,p)
+  if(p.hunger>=60){
+    let ate=false
+    if(p.home==='city'&&t.food>=1){t.food--;ate=true}
+    else if(p.home==='qimu'&&t.qimu.food>=1){t.qimu.food--;ate=true}
+    else if(p.carryKind==='food'&&p.carry>0){p.carry--;ate=true}
+    if(ate)p.hunger=0
+  }
+  if(a.hp<=a.maxHp*.34){
+    if(moveToTarget(w,l,a,home,2.8,true,1.8)){
+      a.route=[];a.target=-1;act(w,a,'idle')
+      if(w.time>=a.nextAt){
+        const source=p.home==='city'?t:t.qimu
+        if(source.food>=1){source.food--;a.hp=Math.min(a.maxHp,a.hp+12);a.nextAt=w.time+5}
+      }
+    }
+    return
+  }
+  if(w.time>=a.nextAt){
+    let ally:Actor|undefined,best=Infinity
+    for(const b of all){
+      if(b===a||!b.hp||!neutralIsMember(b.id)||b.hp>=b.maxHp*.55)continue
+      const d=dist(a,b)
+      if(d<3.2&&d<best){best=d;ally=b}
+    }
+    if(ally){
+      let paid=false
+      if(p.home==='city'&&t.food>=2){t.food--;paid=true}
+      else if(p.home==='qimu'&&t.qimu.food>=2){t.qimu.food--;paid=true}
+      else if(p.carryKind==='food'&&p.carry>0){p.carry--;paid=true}
+      if(paid){
+        ally.hp=Math.min(ally.maxHp,ally.hp+12);t.aids++;a.nextAt=w.time+9;a.route=[];a.target=-1;act(w,a,'idle')
+        cityNote(w,neutralRoleName(a.id)+'为'+neutralRoleName(ally.id)+'包扎了伤口')
+        return
+      }
+    }
+  }
+  const combatant=role==='adventurer'||role==='hunter'
+  if(!combatant){
+    let danger:Actor|undefined
+    for(const b of all){
+      if(!b.hp||neutralIsMember(b.id)||guardIsMember(b.id))continue
+      if(hostile(a,b,w)&&dist(a,b)<5.6){danger=b;break}
+    }
+    if(danger){
+      if(p.fear<25)p.fear=30
+      p.fear=Math.min(100,p.fear+8*DT)
+      const safe=nearestLand(l,p.home==='city'?cityPoint():qimuPoint())
+      if(moveToTarget(w,l,a,safe,2.9,true,1.6)){a.route=[];a.target=-1;act(w,a,'idle')}
+      return
+    }
+  }
+  if(combatant){
+    let prey:Actor|undefined,best=Infinity
+    const range=role==='adventurer'?7:6.5
+    for(const b of all){
+      if(!b.hp||neutralIsMember(b.id)||guardIsMember(b.id))continue
+      if(!hostile(a,b,w))continue
+      const d=dist(a,b)
+      if(d<range&&d<best&&clearLine(l,a,b)){prey=b;best=d}
+    }
+    if(prey){fight(w,l,a,prey);return}
+    if(a.target>=0){a.target=-1;a.route=[]}
+    if(role==='adventurer'){
+      const trader=w.actors.find(x=>x.id===38&&x.hp>0)
+      if(t.escortUntil<=w.time&&trader&&dist(a,trader)<3.6){
+        const tp=personOf(w,trader)
+        if(tp.carry>0){t.escortUntil=w.time+25;t.escorts++;cityNote(w,'独立冒险者 砾风 护送旅行商人 陇沙上路')}
+      }
+      if(t.escortUntil>w.time&&trader){
+        if(moveToTarget(w,l,a,trader,2.55,true,2.1))act(w,a,'idle')
+        return
+      }
+    }
+  }
+  if(role==='trader'){
+    const market=nearestLand(l,cityFacilityPoint('market')),qp=nearestLand(l,qimuPoint())
+    if(p.carry>0){
+      const goodsCarry=p.carryKind==='goods'
+      const dest=goodsCarry?qp:market
+      if(!moveToTarget(w,l,a,dest,2.3,false,1.8))return
+      if(goodsCarry){
+        t.qimu.goods=Math.min(999,t.qimu.goods+p.carry)
+        const pay=Math.min(t.qimu.coins,p.carry*2)
+        t.qimu.coins-=pay;t.coins=Math.min(cityCaps(t).coins,t.coins+pay);t.trades++
+        p.carry=0;p.carryKind=null
+        const kind=t.wood<8&&t.qimu.wood>3?'wood':t.qimu.food>3?'food':null
+        if(kind){
+          const take=Math.min(2,kind==='wood'?t.qimu.wood-2:t.qimu.food-2)
+          if(take>0){if(kind==='wood')t.qimu.wood-=take;else t.qimu.food-=take;p.carry=take;p.carryKind=kind}
+        }
+      }else if(p.carryKind==='food'||p.carryKind==='wood'){
+        const caps=cityCaps(t)
+        if(p.carryKind==='food')t.food=Math.min(caps.food,t.food+p.carry)
+        else t.wood=Math.min(caps.wood,t.wood+p.carry)
+        const pay=Math.min(t.coins,p.carry*2)
+        t.coins-=pay;t.qimu.coins=Math.min(999,t.qimu.coins+pay);t.trades++;t.deliveries++
+        p.carry=0;p.carryKind=null
+      }else{p.carry=0;p.carryKind=null}
+      return
+    }
+    if(!moveToTarget(w,l,a,market,2.2,false,1.8))return
+    if(t.goods>0){const take=Math.min(2,t.goods);t.goods-=take;p.carry=take;p.carryKind='goods';a.nextAt=w.time+.3}
+    else{a.route=[];act(w,a,'idle')}
+    return
+  }
+  if(role==='farmer'){
+    const field=nearestLand(l,p.home==='city'?cityFacilityPoint('fields'):{x:qimuPoint().x+2.4,z:qimuPoint().z+1.2})
+    if(p.carry>0){
+      const dest=nearestLand(l,p.home==='city'?cityFacilityPoint('granary'):qimuPoint())
+      if(!moveToTarget(w,l,a,dest,2.15,true,1.8))return
+      if(p.home==='city'){if(t.facilities.fields>20){t.food=Math.min(cityCaps(t).food,t.food+p.carry);t.deliveries++}}
+      else t.qimu.food=Math.min(999,t.qimu.food+p.carry)
+      p.carry=0;p.carryKind=null;return
+    }
+    if(p.home==='city'&&t.facilities.fields<=20){a.route=[];act(w,a,'idle');return}
+    if(!moveToTarget(w,l,a,field,2.05,false,1.7))return
+    a.route=[];a.target=-1;if(a.action!=='idle')act(w,a,'idle')
+    if(w.time-a.since>=2.6){p.carry=2;p.carryKind='food';a.nextAt=w.time+.1;act(w,a,'walk')}
+    return
+  }
+  if(role==='miner'){
+    const node=nearestLand(l,{x:c.x+5,z:c.z-5})
+    if(p.carry>0){
+      const dest=nearestLand(l,cityFacilityPoint('granary'))
+      if(!moveToTarget(w,l,a,dest,2.15,true,1.8))return
+      t.ore=Math.min(cityCaps(t).ore,t.ore+p.carry);t.deliveries++;p.carry=0;p.carryKind=null;return
+    }
+    if(!moveToTarget(w,l,a,node,2.05,false,1.7))return
+    a.route=[];a.target=-1;if(a.action!=='idle')act(w,a,'idle')
+    if(w.time-a.since>=2.8){p.carry=1;p.carryKind='ore';a.nextAt=w.time+.1;act(w,a,'walk')}
+    return
+  }
+  if(role==='artisan'){
+    const damaged=CITY_FACILITIES.map(k=>({k,hp:t.facilities[k]})).filter(x=>x.hp<80).sort((x,y)=>x.hp-y.hp)[0]
+    if(damaged){
+      const ore=damaged.k==='tower'||damaged.k==='workshop'?1:0
+      if(t.wood>=2&&t.ore>=ore){
+        const pt=nearestLand(l,cityFacilityPoint(damaged.k))
+        if(!moveToTarget(w,l,a,pt,2.15,false,1.8))return
+        a.route=[];a.target=-1;if(a.action!=='idle')act(w,a,'idle')
+        if(w.time-a.since>=2.4){
+          t.wood-=2;t.ore-=ore;t.facilities[damaged.k]=Math.min(100,t.facilities[damaged.k]+20);t.repairs++
+          act(w,a,'walk');a.nextAt=w.time+1
+        }
+        return
+      }
+    }
+    const ws=nearestLand(l,cityFacilityPoint('workshop'))
+    if(!moveToTarget(w,l,a,ws,2.05,false,1.7))return
+    a.route=[];a.target=-1;if(a.action!=='idle')act(w,a,'idle')
+    if(w.time-a.since>=2.4){
+      const caps=cityCaps(t)
+      if(t.facilities.workshop>20&&t.wood>=1&&t.ore>=1&&t.goods<caps.goods){t.wood--;t.ore--;t.goods=Math.min(caps.goods,t.goods+2);t.deliveries++}
+      act(w,a,'walk');a.nextAt=w.time+1
+    }
+    return
+  }
+  // 冒险者/猎人无目标时巡游；流浪者按口粮与住房在望河城与栖木集之间迁居。
+  if(role==='wanderer'){
+    const qp=nearestLand(l,qimuPoint()),gate=nearestLand(l,{x:c.x-4.8,z:c.z+.6})
+    if(p.home==='city'&&(t.citizens<=4||t.food<4)){
+      p.home='qimu';t.migrations++;cityNote(w,'流浪者 云舟 离开口粮紧张的望河城，迁往栖木集');a.nextAt=w.time+2;return
+    }
+    if(p.home==='qimu'&&t.food>=10&&t.facilities.houses>30&&t.citizens>=5&&dist(a,c)<13&&w.time>=a.nextAt-1){
+      p.home='city';t.migrations++;cityNote(w,'流浪者 云舟 在望河城落脚');a.nextAt=w.time+120;return
+    }
+    const spots=p.home==='city'?[[-4.0,.4],[-2.0,1.2],[1.2,-.2],[0,3.0]]:
+      [[qp.x+2,qp.z+.6],[qp.x+2.8,qp.z-1.2],[c.x-6.4,c.z+.6],[qp.x-.6,qp.z+2.2]]
+    const idx=Math.floor((w.time+a.id*2.7)/11)%spots.length
+    const dest=nearestLand(l,{x:spots[idx][0],z:spots[idx][1]})
+    if(moveToTarget(w,l,a,dest,1.95,false,1.3)){a.route=[];act(w,a,'idle')}
+    return
+  }
+  if(role==='hunter'){
+    const spots=[[c.x-6.6,c.z+2.0],[c.x-5.8,c.z-2.5],[c.x-4.2,c.z-4.1],[c.x-7.0,c.z-.5]]
+    const idx=Math.floor((w.time+a.id*2.1)/10)%spots.length
+    const dest=nearestLand(l,{x:spots[idx][0],z:spots[idx][1]})
+    if(moveToTarget(w,l,a,dest,1.95,false,1.4)){a.route=[];act(w,a,'idle')}
+    return
+  }
+  const spots=[[c.x-5.8,c.z+.3],[c.x-2.6,c.z+1.4],[c.x-5.4,c.z-.4],[c.x-1.6,c.z-.6]]
+  const idx=Math.floor((w.time+a.id*2.3)/12)%spots.length
+  const dest=nearestLand(l,{x:spots[idx][0],z:spots[idx][1]})
+  if(moveToTarget(w,l,a,dest,2.05,false,1.4)){a.route=[];act(w,a,'idle')}
 }
 
 function collect(w:World,l:Land){
@@ -635,7 +993,7 @@ function adventure(w:World,l:Land){
     return
   }
   const warning=lookout(w,l)
-  const threats=w.actors.filter(b=>hostile(h,b) && dist(h,b)<(warning?7:5.8) && clearLine(l,h,b))
+  const threats=w.actors.filter(b=>hostile(h,b,w) && dist(h,b)<(warning?7:5.8) && clearLine(l,h,b))
   const low=h.hp<h.maxHp*(riskThreshold(w)+Math.min(.26,Math.max(0,threats.length-1)*.12))
   if(w.site!==0 && (low||load(w)>=capacity(w)||w.mind.returning)){
     pauseJob(w,low)
@@ -700,13 +1058,14 @@ export function step(w:World,l:Land){
   advanceDivine(w,l,applyDamage)
   upkeep(w)
   tribeTurn(w,l)
+  cityTurn(w,l)
   const before=w.falls
   const all=[w.hero,...w.actors]
   // 仅推进既有箭矢，保留离弦原点一帧，飞行不依赖射手存活。
   flight(w,l,all)
   for(const a of all){
     if(!a.hp){
-      if(tribeIsMember(a.id))continue
+      if(tribeIsMember(a.id)||guardIsMember(a.id)||neutralIsMember(a.id))continue
       if(a.id && dist(a.spawn,l.sites[1])<3) a.respawnAt=Math.max(a.respawnAt,w.sites[1].readyAt)
       if(w.time>=a.respawnAt){
         Object.assign(a,actor(a.id,a.kind,a.spawn),{maxHp:a.maxHp,hp:a.id?a.maxHp:15,since:w.time})
@@ -717,6 +1076,8 @@ export function step(w:World,l:Land){
       if(w.time-a.since>=.8) act(w,a,'idle')
     }else if(a.id){
       if(tribeIsMember(a.id)) tribeActor(w,l,all,a)
+      else if(guardIsMember(a.id)) guardActor(w,l,all,a)
+      else if(neutralIsMember(a.id)) neutralActor(w,l,all,a)
       else if(a.id>LEGACY_ACTOR_COUNT){
         const tick=Math.round(w.time*30);let salt=0
         wild(w,l,all,a,()=>regionRoll(a.id,tick,salt++))

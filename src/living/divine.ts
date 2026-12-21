@@ -4,6 +4,7 @@ import {ask,mood,record,remember,type InputRecord} from './mind'
 import {merchantWitness} from './society'
 import {villageMiracle,recordDay} from './village-effects'
 import {damageTribe} from './tribe'
+import {damageCity,bumpFavor,changeRelation,CITY_CENTER} from './city'
 import {aimStroke,brush,brushError,sculpt,sculptStroke,sizeOK,strokeError,undoTerrain,type Brush} from './earth'
 export {aimStroke}
 import {editedNear,type Earth} from './map'
@@ -407,7 +408,10 @@ export function miracleInput(r:InputRecord):Miracle|null{
 type Hurt=(w:World,a:Actor,power:number)=>void
 function hit(w:World,l:Land,p:Point,radius:number,e:Event,damage:Hurt){
   villageMiracle(w,e.kind,p,radius)
-  if(e.kind==='rain'||e.kind==='bolt')damageTribe(w,l,p,radius,e.kind==='bolt'?34:20)
+  const holy=e.kind==='rain'||e.kind==='bolt'
+  if(holy)damageTribe(w,l,p,radius,e.kind==='bolt'?34:20)
+  const cityDamage=holy?damageCity(w,p,radius,e.kind==='bolt'?34:20):0
+  const nearEnemy=holy&&w.actors.some(a=>a.hp&&a.kind!=='deer'&&(a.kind==='wolf'||a.kind==='goblin'||a.kind==='archer')&&dist(p,a)<=radius)
   for(const a of w.actors){
     if(!a.hp||a.kind==='deer')continue
     const distance=dist(p,a)
@@ -415,6 +419,13 @@ function hit(w:World,l:Land,p:Point,radius:number,e:Event,damage:Hurt){
     damage(w,a,e.kind==='bolt'?42:distance<=1.2?38:21)
     e.affected++
     if(!a.hp){e.kills++;w.divine.kills++}
+  }
+  if(holy){
+    if(w.actors.some(a=>a.kind==='guard'&&dist(p,a)<=radius))changeRelation(w,'valley','city','hostile','神迹波及望河城守卫')
+    if(w.actors.some(a=>a.kind==='neutral'&&dist(p,a)<=radius))changeRelation(w,'valley','free','hostile','神迹波及中立旅人')
+    if(cityDamage===0&&nearEnemy&&dist(p,CITY_CENTER)<16){
+      bumpFavor(w,'city',1,'洛安在城郊击退威胁');bumpFavor(w,'free',1,'洛安在城郊击退威胁')
+    }
   }
 }
 function ignite(w:World,l:Land,p:Point){

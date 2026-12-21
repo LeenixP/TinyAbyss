@@ -31,8 +31,8 @@ async function run(width,height){
   await p.waitForTimeout(200)
   const state=await p.evaluate(()=>valley.read())
   const w=state.w,t=w.tribe
-  assert.equal(state.version,10)
-  assert.equal(w.actors.length,34)
+  assert.equal(state.version,11)
+  assert.equal(w.actors.length,44)
   assert.equal(t.collapsed,false)
   assert.ok(t.gathered>0,'部落应已有真实采集产出')
   const roles=w.actors.filter(a=>[25,26,29,30,31,32,33,34].includes(a.id))

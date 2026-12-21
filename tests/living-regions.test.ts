@@ -75,7 +75,7 @@ test('新版存档保存外层生灵与活动，八版旧档原位迁移并补�
   const l=makeLand(42),w=createWorld(l)
   for(let i=0;i<120;i++)step(w,l)
   const raw=encode({w,known}),parsed=JSON.parse(raw)
-  assert.equal(parsed.version,10)
+  assert.equal(parsed.version,11)
   const copy=restore(raw)
   assert.deepEqual(copy.w,w)
   assert.equal(copy.w.actors.length,w.actors.length)

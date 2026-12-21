@@ -223,7 +223,7 @@ function travel(w:World,l:Land){
 function threat(w:World,l:Land){
   const s=w.society,m=s.merchant
   if(dist(m,l.sites[0])<4||l.bridges.some((b,i)=>i<s.lamps&&dist(m,b)<6))return false
-  return w.actors.some(a=>a.hp&&a.kind!=='deer'&&dist(m,a)<3&&clearLine(l,m,a))
+  return w.actors.some(a=>a.hp&&a.kind!=='deer'&&a.kind!=='guard'&&a.kind!=='neutral'&&dist(m,a)<3&&clearLine(l,m,a))
 }
 export function stepSociety(w:World,l:Land){
   const s=w.society,m=s.merchant

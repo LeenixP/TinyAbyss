@@ -30,7 +30,7 @@ for(const seed of seeds){
   assert.ok(seenOuter>=3,'外层地标发现不足: '+seenOuter)
   assert.ok(visited.size>=3,'外层活动区域不足: '+[...visited])
   assert.ok(surveyedOuter>=1,'未完成外层踏勘')
-  assert.equal(w.actors.length,34)
+  assert.equal(w.actors.length,44)
   const raw=encode({w,known}),back=restore(raw)
   assert.deepEqual(back.w,w)
   assert.deepEqual(back.land.edges,land.edges)

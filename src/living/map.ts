@@ -23,6 +23,9 @@ export type Land = {
 }
 export const WORLD={minX:-44,maxX:44,minZ:-28,maxZ:28} as const
 export const LEGACY_BOUNDS={minX:-22,maxX:22,minZ:-14,maxZ:14} as const
+export const CITY_CENTER={x:32,z:13} as const
+export const QIMU_CENTER={x:-34,z:0} as const
+export const CITY_WALL_RADIUS=5.2,CITY_GATE_HALF=.34,CITY_WALL_SEGMENTS=32
 export const VIEW={minX:-46,maxX:46,minZ:-30,maxZ:30} as const
 export const GRID_W=177,GRID_H=113,GRID_N=GRID_W*GRID_H
 export const KNOWN_W=44,KNOWN_H=28,KNOWN_CELLS=KNOWN_W*KNOWN_H
@@ -399,7 +402,7 @@ export function makeLand(seed:number):Land{
     const p={x,z},region=regionAt(l,p)
     if(x>=WORLD.minX&&x<=WORLD.maxX&&z>=WORLD.minZ&&z<=WORLD.maxZ){
       if(region?.kind==='lake'&&dist(region,p)<region.radius*1.18)return
-      if(region&&(region.kind==='city'||region.kind==='village')&&dist(region,p)<region.radius*.64)return
+      if(region&&(region.kind==='city'||region.kind==='village')&&dist(region,p)<region.radius*(region.kind==='city'?.88:.64))return
     }
     if(Math.abs(x-river(l,z))<2.9||inLake(l,x,z)||roadDistance(l,x,z)<1.26)return
     if(l.sites.some(b=>dist(b,p)<(b.kind==='home'||b.kind==='camp'||b.kind==='ruin'?3.4:2.15)||
@@ -426,6 +429,12 @@ export function makeLand(seed:number):Land{
   for(let i=0;i<460;i++){
     const a=er()*Math.PI*2,d=Math.sqrt(er())*9.5
     plant(32+Math.cos(a)*d,-19+Math.sin(a)*d,er()<.78)
+  }
+  // 望河城石墙：留出西侧城门缺口，城内与城外只能经此门相通。
+  for(let i=0;i<CITY_WALL_SEGMENTS;i++){
+    const a=i*Math.PI*2/CITY_WALL_SEGMENTS
+    if(Math.abs(Math.atan2(Math.sin(a-Math.PI),Math.cos(a-Math.PI)))<CITY_GATE_HALF)continue
+    block(l,{x:CITY_CENTER.x+Math.cos(a)*CITY_WALL_RADIUS,z:CITY_CENTER.z+Math.sin(a)*CITY_WALL_RADIUS},.55)
   }
   l.woodland=l.trees.slice()
   l.boulders=l.rocks.slice()

@@ -54,12 +54,24 @@ function hatchet(f:Forge) {
 }
 
 /** 在既有旅人骨架上增加背囊、短弓、工具与分离的脚支点。 */
-export function traveller(root:Group,hero:boolean,archer:boolean,farmer=false) {
+const roleColors:Record<string,{hair:number,body:number,armor:number,cloth:number,trim:number,leather:number}>={
+  guard:{hair:0x3d2a24,body:0x27405e,armor:0x8da2b6,cloth:0x4c7fa3,trim:0xe6c15a,leather:0x4b3326},
+  trader:{hair:0x4b2a20,body:0x374a45,armor:0x8a7e69,cloth:0x2a9b93,trim:0xffd06a,leather:0x6d4428},
+  adventurer:{hair:0x6a3720,body:0x2e443b,armor:0x7c8c80,cloth:0x3f8a55,trim:0xf1c85b,leather:0x5b3a25},
+  hunter:{hair:0x4e2f22,body:0x34422e,armor:0x7f7a63,cloth:0x5b7c3a,trim:0xd8b46a,leather:0x5a3c28},
+  farmer:{hair:0x5a3424,body:0x3d5b42,armor:0x9c8e72,cloth:0xe0b24a,trim:0x4b9b62,leather:0x6b472c},
+  miner:{hair:0x4a3025,body:0x3b444c,armor:0x9a9c9d,cloth:0x6f7c88,trim:0xffc857,leather:0x513b2d},
+  wanderer:{hair:0x2f2826,body:0x353f56,armor:0x87857c,cloth:0x5978a8,trim:0xc9b287,leather:0x5b4636},
+  artisan:{hair:0x382720,body:0x49392f,armor:0x8d8778,cloth:0xb56b3e,trim:0xffd37f,leather:0x6a4329}
+}
+export function traveller(root:Group,hero:boolean,archer:boolean,farmer=false,role?:string) {
   const style=costume('hero',farmer?{
     hair:'crop',armor:'mail',accessory:'none',
     colors:{body:0x1e875c,armor:0x60ba7e,hair:0x4b2346,cloth:0xffbc32,trim:0xffe7aa,leather:0x783828}
   }:hero?{
     colors:{body:0x1c4899,armor:0x4085cb,hair:0xaa4119,cloth:0xff3034,trim:0xffca45}
+  }:role&&roleColors[role]?{
+    hair:'crop',armor:'mail',accessory:'none',colors:roleColors[role]
   }:{
     armor:'mail',accessory:'none',
     colors:{body:0x412938,armor:0x65516b,cloth:archer?0x834984:0xb23722,trim:0xc4824c}
@@ -80,8 +92,16 @@ export function traveller(root:Group,hero:boolean,archer:boolean,farmer=false) {
     f.turn([0,.135,-.525],[0,Math.PI,0],()=>diamond(f,0xffc241,0,0,.017,.048,.055))
   })
   const head=part(torso,'head',[0,.87,.043],f=>{
-    if(!hero&&!farmer)return goblin(f,archer)
+    if(!hero&&!farmer&&!role)return goblin(f,archer)
     portrait(f,style)
+    if(role==='guard')f.lathe([0x5f7488,0x93a7ba,0xc7d4dd],[[.13,.5,.49],[.25,.5,.49],[.35,.43,.42],[.42,.24,.23]],8)
+    else if(role==='trader')f.lathe([0x7b5a2e,0xcaa055,0xf0c968],[[.29,.64,.61],[.36,.63,.6],[.44,.28,.27]],10)
+    else if(role==='adventurer')f.lathe([0xb58a3a,0xf1c85b],[[.29,.505,.495],[.34,.505,.495]],8)
+    else if(role==='hunter')f.lathe([0x31592f,0x4d7b3f,0x355a32],[[.18,.47,.46],[.36,.42,.41],[.48,.17,.16]],8)
+    else if(role==='farmer')f.lathe([0xdcb04b,0xf6d98a],[[.27,.6,.58],[.33,.58,.56],[.43,.22,.21]],9)
+    else if(role==='miner')f.lathe([0x545c63,0x9ca5aa,0xd1b25a],[[.18,.49,.48],[.33,.46,.45],[.41,.24,.23]],8)
+    else if(role==='wanderer')f.lathe([0x344c78,0x5979ab],[[.2,.5,.49],[.37,.4,.39],[.43,.14,.13]],8)
+    else if(role==='artisan')f.lathe([0x7a3e26,0xc97944],[[.27,.51,.5],[.39,.45,.44],[.45,.2,.2]],8)
     if(farmer){
       // 禾音的高发髻、花扣与薄荷绿头巾，俯视仍有独立轮廓。
       f.rock(0x612244,[0,.444,-.328],[.281,.25,.224],9)
@@ -149,7 +169,8 @@ export function traveller(root:Group,hero:boolean,archer:boolean,farmer=false) {
       shield.visible=!ranged&&equipped
       shield.rotation.set(.41*alert,-1.126+.687*alert,.173,'YXZ')
     }
-    blade.visible=!ranged&&equipped
+    const pacifist=role==='trader'||role==='farmer'||role==='miner'||role==='wanderer'||role==='artisan'
+    blade.visible=!ranged&&equipped&&!pacifist
     blade.rotation.set(1.035+.062*breath+.743*carry-.825*wind+1.27*hit+.287*step-.162*move,.339-.597*hit,.421-.62*wind,'YXZ')
     if(bow){
       bow.visible=ranged&&equipped

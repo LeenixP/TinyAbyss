@@ -11,6 +11,7 @@ import { villageScenery } from './scenery-village'
 import { divineFx } from './divine-fx'
 import { causeways } from './causeways'
 import { tribeScenery } from './scenery-tribe'
+import { cityScenery } from './scenery-city'
 
 function homestead(land:Land, m:Masonry, glow:Masonry, root:T.Group){
   const {x,z}=land.sites[0]
@@ -82,6 +83,7 @@ export function createScenery(scene:T.Scene, land:Land){
   const grow=workshops(root,land)
   const village=villageScenery(root,land)
   const tribe=tribeScenery(root,land)
+  const city=cityScenery(root,land)
   const wonders=divineFx(root,land),terrain=causeways(root,land)
   const ruin=land.sites[2]
   ruins(decor,lights,ruin.x,ground(land,ruin.x,ruin.z-2.15),ruin.z-2.15)
@@ -149,6 +151,7 @@ export function createScenery(scene:T.Scene, land:Land){
       grow(w)
       village.update(w,low,day)
       tribe(w,low)
+      city(w,low)
       terrain(w,low)
       wonders(w,low)
       const n=w.village.npc

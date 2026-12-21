@@ -10,6 +10,7 @@ import { bill, projectSteps, stockCapacity, villageReason, villageTitle } from '
 import type { Loaded, Session } from './save'
 import { KNOWN_CELLS, knownCell, regionAt } from './map'
 import { FACILITY_NAMES, TRIBE_FACILITIES, aliveMembers, tribeCaps, tribeRoleName, tribeRoleOf } from './tribe'
+import { CITY_FACILITIES, CITY_FACILITY_NAMES, cityCaps, guardIsMember, guardName, neutralIsMember, neutralRoleName, relationBetween, type Faction } from './city'
 
 const paths={
   pause:'M8 5v14M16 5v14',
@@ -82,9 +83,9 @@ const choice=(id:string,name:string,on=false,disabled=false)=>`<button id="${id}
 const days=(t:number)=>`第 ${Math.floor(t/150)+1} 天`
 const when=(t:number)=>days(t)+' · '+Math.floor(t%150)+'s'
 export const danger={ok:'',conflict:'另一窗口已写入，暂停保存 · 请导出或重载',broken:'原档损坏，已保护 · 可导入备份',disabled:'浏览器存储不可用 · 请备份到文件夹或导出'}
-const wildlife={hero:'洛安',deer:'林鹿',wolf:'灰狼',goblin:'哥布林',archer:'弓手'}
+const wildlife={hero:'洛安',deer:'林鹿',wolf:'灰狼',goblin:'哥布林',archer:'弓手',guard:'城卫',neutral:'旅人'}
 function sighting(a:Actor){
-  const action=a.action,name=tribeRoleOf(a.id)?tribeRoleName(a.id):wildlife[a.kind]
+  const action=a.action,name=tribeRoleOf(a.id)?tribeRoleName(a.id):guardIsMember(a.id)?guardName(a.id):neutralIsMember(a.id)?neutralRoleName(a.id):wildlife[a.kind]
   return name+' · '+(a.hp===0?'倒下':a.target>=0?'交战中':action==='run'?'奔跑中':action==='walk'?'巡视中':'停留中')
 }
 function headline(w:World){
@@ -291,15 +292,18 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
     const living=w.actors.filter(a=>a.hp>0)
     const groups=new Map<string,typeof living>()
     for(const a of living){
-      const r=regionAt(land,a.spawn),role=tribeRoleOf(a.id),key=(r?.id??0)+':'+a.kind+(role?':'+role:'')
+      const r=regionAt(land,a.spawn),tribe=tribeRoleOf(a.id)
+      const role=guardIsMember(a.id)?'guard':neutralIsMember(a.id)?'free':tribe??''
+      const key=(r?.id??0)+':'+a.kind+':'+role
       if(!groups.has(key))groups.set(key,[])
       groups.get(key)!.push(a)
     }
     const actors=[...groups.values()].flatMap(group=>{
       const a=group.find(a=>a.target>=0||a.action==='run')??group[0]
-      const r=regionAt(land,a.spawn),role=tribeRoleOf(a.id)
-      const place=role?' · 黑牙营地':r&&r.kind!=='valley'?' · '+r.name:''
-      return a?[choice('watch-'+a.id,sighting(a)+place)]:[]
+      if(!a)return[]
+      const r=regionAt(land,a.spawn)
+      const place=guardIsMember(a.id)?' · 望河城':neutralIsMember(a.id)?' · '+(w.city.people.find(p=>p.id===a.id)?.home==='qimu'?'栖木集':'望河城'):tribeRoleOf(a.id)?' · 黑牙营地':r&&r.kind!=='valley'?' · '+r.name:''
+      return [choice('watch-'+a.id,sighting(a)+place)]
     })
     body.innerHTML=`<b>${when(w.time)}　·　已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/KNOWN_CELLS)}%</b>
       <div class="row">${choice('showmap','查看全图')}${choice('follow','跟随洛安')}</div>
@@ -321,6 +325,18 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
           <p>储备　食物 ${t.food}/${caps.food}　木材 ${t.wood}/${caps.wood}　矿石 ${t.ore}/${caps.ore}<br>
           设施　${TRIBE_FACILITIES.map(k=>FACILITY_NAMES[k]+' '+Math.ceil(t.facilities[k])+'%').join('　')}<br>
           采集 ${t.gathered}　修复 ${t.repairs}　补员 ${t.spawned}　倒下 ${t.deaths}　击退 ${t.repels}</p></details>`
+      })()}
+      ${(()=>{
+        const t=w.city,caps=cityCaps(t)
+        const pairs:[Faction,Faction,string][]=[['valley','city','洛安↔望河城'],['valley','free','洛安↔旅人'],['city','tribe','望河城↔黑牙'],['free','tribe','旅人↔黑牙']]
+        const people=t.people.map(p=>neutralRoleName(p.id)+'（'+(p.home==='city'?'城':'栖木集')+'） 饥'+Math.round(p.hunger)+' 惧'+Math.round(p.fear)).join('　')
+        const last=t.relationEvents[0]
+        return `<details ${t.alert>0?'open':''}><summary>望河城 · ${t.citizens} 居民 · 警戒 ${Math.round(t.alert)}</summary>
+          <p>储备　食物 ${t.food}/${caps.food}　木材 ${t.wood}/${caps.wood}　矿石 ${t.ore}/${caps.ore}　货物 ${t.goods}/${caps.goods}　金币 ${t.coins}/${caps.coins}<br>
+          设施　${CITY_FACILITIES.map(k=>CITY_FACILITY_NAMES[k]+' '+Math.ceil(t.facilities[k])+'%').join('　')}<br>
+          关系　${pairs.map(([a,b,n])=>n+' '+({friendly:'友好',neutral:'中立',hostile:'敌对'} as const)[relationBetween(w,a,b)]).join('　')}<br>
+          交易 ${t.trades}　入库 ${t.deliveries}　互助 ${t.aids}　护送 ${t.escorts}　迁居 ${t.migrations}　修复 ${t.repairs}　冲突 ${t.incidents}</p>
+          <p>${people}</p>${last?'<small>最近关系事件：'+last.reason+' → '+({friendly:'友好',neutral:'中立',hostile:'敌对'} as const)[last.to]+'</small>':''}</details>`
       })()}
       <details><summary>谷地地标</summary><div class="dest">${land.sites.map(p=>{
         const k=p.kind,site=w.sites[p.id]

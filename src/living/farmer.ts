@@ -172,7 +172,7 @@ export function farmer(w:World,l:Land){
   n.hunger=Math.min(100,n.hunger+DT*.52)
   n.fatigue=Math.min(100,n.fatigue+DT*(n.route.length?.72:.35))
   rememberMeeting(w,l)
-  if(w.time>=n.fearUntil&&dist(n,hut)>3&&w.actors.some(a=>a.hp&&a.kind!=='deer'&&
+  if(w.time>=n.fearUntil&&dist(n,hut)>3&&w.actors.some(a=>a.hp&&a.kind!=='deer'&&a.kind!=='guard'&&a.kind!=='neutral'&&
     dist(a,n)<(n.trait==='谨慎'?4:2.9)&&clearLine(l,n,a))){
     n.fearUntil=w.time+12
     recall(w,'林边有动静。下次还是结伴去吧。')

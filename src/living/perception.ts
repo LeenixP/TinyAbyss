@@ -32,7 +32,7 @@ export function envelope(w:World,l:Land,actor:'hero'|'merchant',limit=4){
   const version=hero?m.serial:s.revision
   const perception=perceive(w,l,actor,limit)
   // 鹿离开视野不会让战略过期。新敌人、遇袭、能力或资源变化必须重新判断。
-  const dangers=hero?w.actors.filter(a=>a.kind!=='deer'&&a.hp&&dist(w.hero,a)<5.8&&clearLine(l,w.hero,a))
+  const dangers=hero?w.actors.filter(a=>a.kind!=='deer'&&a.kind!=='guard'&&a.kind!=='neutral'&&a.hp&&dist(w.hero,a)<5.8&&clearLine(l,w.hero,a))
     .map(a=>[a.id,a.target===0]):[]
   const v=w.village
   const snapshot=JSON.stringify([w.divine.revision,hero?[m.goal,m.started,w.hero.hitAt,w.falls,w.rank,w.level,w.bow,

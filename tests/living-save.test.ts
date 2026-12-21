@@ -21,7 +21,7 @@ test('旧版 JSON 迁移关系与既有记忆，新版带长期档案和独立�
   assert.ok(migrated.w.chronicle)
   const id='cbfd1881-d598-4a70-b4c1-aaa1095ae567'
   const data=JSON.parse(encode({...migrated,id}))
-  assert.equal(data.version,10)
+  assert.equal(data.version,11)
   const copy=restore(JSON.stringify(data))
   assert.equal(copy.id,id)
   assert.deepEqual(copy.w,migrated.w)

@@ -206,7 +206,7 @@ export function villageStep(w:World,l:Land,move:Move):boolean{
 export function lookout(w:World,l:Land){
   const tower=usable(w,'tower')
   if(!tower||dist(tower,w.hero)>10)return false
-  if(w.actors.some(a=>a.hp&&a.kind!=='deer'&&dist(a,tower)<10&&clearLine(l,door(tower),a))){
+  if(w.actors.some(a=>a.hp&&a.kind!=='deer'&&a.kind!=='guard'&&a.kind!=='neutral'&&dist(a,tower)<10&&clearLine(l,door(tower),a))){
     if(w.time-tower.usedAt>25)use(w,tower)
     return true
   }

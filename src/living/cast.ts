@@ -6,6 +6,7 @@ import type { Actor, World } from './adventure'
 import { traveller } from './cast-travellers'
 import { wildlife } from './cast-wildlife'
 import { merchantFigure } from './cast-merchant'
+import { neutralRoleOf } from './city'
 import type { Motion } from './village-types'
 
 export interface Pose {
@@ -46,8 +47,9 @@ function figure(parent:Group,land:Land,a:Actor) {
   const hero=a.kind==='hero',animal=a.kind==='wolf'||a.kind==='deer'
   const base=part(parent,a.kind,[0,0,0])
   const rig=part(base,'rig',[0,0,0])
-  const scale=hero?.969:animal?.93:.755
-  const pose=animal?wildlife(rig,a.kind==='deer'):traveller(rig,hero,a.kind==='archer')
+  const role=a.kind==='guard'?'guard':a.kind==='neutral'?neutralRoleOf(a.id):undefined
+  const scale=hero?.969:animal?.93:a.kind==='guard'?.86:a.kind==='neutral'?.8:.755
+  const pose=animal?wildlife(rig,a.kind==='deer'):traveller(rig,hero,a.kind==='archer',false,role)
   const surfaces:MeshStandardMaterial[]=[]
   const solids:Mesh[]=[]
   rig.traverse(obj=>{

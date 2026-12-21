@@ -32,8 +32,8 @@ async function run(width,height){
   await p.waitForTimeout(220)
   const state=await p.evaluate(()=>valley.read())
   const w=state.w
-  assert.equal(state.version,10)
-  assert.equal(w.actors.length,34)
+  assert.equal(state.version,11)
+  assert.equal(w.actors.length,44)
   assert.ok(w.bow,'长时模拟应取得星枝弓')
   const outerSeen=w.sites.slice(13).filter(s=>s.seen).length
   assert.ok(outerSeen>=3,'应实际发现多个外层地标，实际 '+outerSeen)

@@ -55,7 +55,7 @@ export function place(w:World,l:Land,kind:Kind):Plot|undefined{
   const home=l.sites[0],v=w.village,best:{p:Point,score:number}[]=[]
   const resources=l.sites.filter(s=>w.sites[s.id].seen&&(s.kind==='wood'||s.kind==='ore'))
   const house=v.plots.find(a=>a.kind==='house')??home
-  const danger=w.actors.filter(a=>a.hp&&a.kind!=='deer'&&dist(a,home)<7)
+  const danger=w.actors.filter(a=>a.hp&&a.kind!=='deer'&&a.kind!=='guard'&&a.kind!=='neutral'&&dist(a,home)<7)
   for(let z=-8;z<=12;z+=.5)for(let x=-20;x<=-5;x+=.5){
     const p={x,z}
     if(!legalPlot(l,p,v.plots)||occupied(w,p))continue
