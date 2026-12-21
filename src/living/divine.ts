@@ -3,6 +3,7 @@ import {dist,fordSite,insideWorld,isStrokeKind,river,route,setFords,walkable,WOR
 import {ask,mood,record,remember,type InputRecord} from './mind'
 import {merchantWitness} from './society'
 import {villageMiracle,recordDay} from './village-effects'
+import {damageTribe} from './tribe'
 import {aimStroke,brush,brushError,sculpt,sculptStroke,sizeOK,strokeError,undoTerrain,type Brush} from './earth'
 export {aimStroke}
 import {editedNear,type Earth} from './map'
@@ -404,8 +405,9 @@ export function miracleInput(r:InputRecord):Miracle|null{
   return null
 }
 type Hurt=(w:World,a:Actor,power:number)=>void
-function hit(w:World,p:Point,radius:number,e:Event,damage:Hurt){
+function hit(w:World,l:Land,p:Point,radius:number,e:Event,damage:Hurt){
   villageMiracle(w,e.kind,p,radius)
+  if(e.kind==='rain'||e.kind==='bolt')damageTribe(w,l,p,radius,e.kind==='bolt'?34:20)
   for(const a of w.actors){
     if(!a.hp||a.kind==='deer')continue
     const distance=dist(p,a)
@@ -484,7 +486,7 @@ export function advanceDivine(w:World,l:Land,damage:Hurt){
     if(!b.landed&&t>=b.start+.28){
       const e=d.events.find(a=>a.kind==='bolt')!
       b.landed=true
-      hit(w,b,powers.bolt.radius,e,damage)
+      hit(w,l,b,powers.bolt.radius,e,damage)
       observe(w,e,e.kills?'落雷击倒 '+e.kills+' 个敌人':'雷声散去，落点没有敌人',
         e.kills?'我看到落雷击倒了敌人':'我看见闪电落在身边','刚才那道雷就在我身边！')
     }
@@ -495,7 +497,7 @@ export function advanceDivine(w:World,l:Land,damage:Hurt){
   const paths=strikes(r)
   while(r.hits<paths.length&&t>=paths[r.hits].at){
     const p=paths[r.hits++],e=d.events.find(a=>a.kind==='rain')!
-    hit(w,p,impactRadius,e,damage)
+    hit(w,l,p,impactRadius,e,damage)
     // 帐篷在哨营交互点以北。倒塌时沿用原有的废墟、补给和守军再生计时。
     const camp=l.sites[1]
     if(!e.camp&&dist(p,{x:camp.x,z:camp.z-2.15})<=impactRadius&&w.sites[1].readyAt<=t){

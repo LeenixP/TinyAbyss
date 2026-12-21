@@ -71,11 +71,11 @@ test('踏勘延伸到外层区域，真实抵达后记入测绘并发现外层�
   assert.equal(w.sites[13].seen,true,'走到外层地标附近应真正发现它')
 })
 
-test('九版存档保存外层生灵与活动，八版旧档原位迁移并补齐角色',()=>{
+test('新版存档保存外层生灵与活动，八版旧档原位迁移并补齐角色',()=>{
   const l=makeLand(42),w=createWorld(l)
   for(let i=0;i<120;i++)step(w,l)
   const raw=encode({w,known}),parsed=JSON.parse(raw)
-  assert.equal(parsed.version,9)
+  assert.equal(parsed.version,10)
   const copy=restore(raw)
   assert.deepEqual(copy.w,w)
   assert.equal(copy.w.actors.length,w.actors.length)

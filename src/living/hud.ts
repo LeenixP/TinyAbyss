@@ -9,6 +9,7 @@ import { plotName, type Plot } from './village-types'
 import { bill, projectSteps, stockCapacity, villageReason, villageTitle } from './village-plan'
 import type { Loaded, Session } from './save'
 import { KNOWN_CELLS, knownCell, regionAt } from './map'
+import { FACILITY_NAMES, TRIBE_FACILITIES, aliveMembers, tribeCaps, tribeRoleName, tribeRoleOf } from './tribe'
 
 const paths={
   pause:'M8 5v14M16 5v14',
@@ -83,8 +84,8 @@ const when=(t:number)=>days(t)+' · '+Math.floor(t%150)+'s'
 export const danger={ok:'',conflict:'另一窗口已写入，暂停保存 · 请导出或重载',broken:'原档损坏，已保护 · 可导入备份',disabled:'浏览器存储不可用 · 请备份到文件夹或导出'}
 const wildlife={hero:'洛安',deer:'林鹿',wolf:'灰狼',goblin:'哥布林',archer:'弓手'}
 function sighting(a:Actor){
-  const action=a.action
-  return wildlife[a.kind]+' · '+(a.hp===0?'倒下':a.target>=0?'交战中':action==='run'?'奔跑中':action==='walk'?'巡视中':'停留中')
+  const action=a.action,name=tribeRoleOf(a.id)?tribeRoleName(a.id):wildlife[a.kind]
+  return name+' · '+(a.hp===0?'倒下':a.target>=0?'交战中':action==='run'?'奔跑中':action==='walk'?'巡视中':'停留中')
 }
 function headline(w:World){
   const {job,motion}=w.village
@@ -290,14 +291,15 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
     const living=w.actors.filter(a=>a.hp>0)
     const groups=new Map<string,typeof living>()
     for(const a of living){
-      const r=regionAt(land,a.spawn),key=(r?.id??0)+':'+a.kind
+      const r=regionAt(land,a.spawn),role=tribeRoleOf(a.id),key=(r?.id??0)+':'+a.kind+(role?':'+role:'')
       if(!groups.has(key))groups.set(key,[])
       groups.get(key)!.push(a)
     }
     const actors=[...groups.values()].flatMap(group=>{
       const a=group.find(a=>a.target>=0||a.action==='run')??group[0]
-      const r=regionAt(land,a.spawn)
-      return a?[choice('watch-'+a.id,sighting(a)+(r&&r.kind!=='valley'?' · '+r.name:''))]:[]
+      const r=regionAt(land,a.spawn),role=tribeRoleOf(a.id)
+      const place=role?' · 黑牙营地':r&&r.kind!=='valley'?' · '+r.name:''
+      return a?[choice('watch-'+a.id,sighting(a)+place)]:[]
     })
     body.innerHTML=`<b>${when(w.time)}　·　已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/KNOWN_CELLS)}%</b>
       <div class="row">${choice('showmap','查看全图')}${choice('follow','跟随洛安')}</div>
@@ -313,6 +315,13 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
         const cell=knownCell(r.x,r.z),seen=cell>=0&&!!known[cell]
         return choice('region-'+r.id,`${seen?r.name:'未探明地域'}<small>${seen?'危险 '+r.danger+' · '+r.note:'雾中尚未探明'}</small>`)
       }).join('')}</div></details>
+      ${(()=>{
+        const t=w.tribe,caps=tribeCaps(t),pop=aliveMembers(w).length
+        return `<details ${t.alert>0||t.collapsed?'open':''}><summary>黑牙部落 · ${t.collapsed?'已溃散':'存活 '+pop+'/8 · 警戒 '+Math.round(t.alert)}</summary>
+          <p>储备　食物 ${t.food}/${caps.food}　木材 ${t.wood}/${caps.wood}　矿石 ${t.ore}/${caps.ore}<br>
+          设施　${TRIBE_FACILITIES.map(k=>FACILITY_NAMES[k]+' '+Math.ceil(t.facilities[k])+'%').join('　')}<br>
+          采集 ${t.gathered}　修复 ${t.repairs}　补员 ${t.spawned}　倒下 ${t.deaths}　击退 ${t.repels}</p></details>`
+      })()}
       <details><summary>谷地地标</summary><div class="dest">${land.sites.map(p=>{
         const k=p.kind,site=w.sites[p.id]
         const tag=k==='camp'?'哨营':k==='ruin'?'遗迹':k==='home'?'家园':names[k]

@@ -167,7 +167,7 @@ test('连续笔迹与撤销随存档往返、可固定步重放，七版旧档�
   for(let i=0;i<40;i++)step(w,l)
   const rawSave=encode({w,known})
   const parsed=JSON.parse(rawSave)
-  assert.equal(parsed.version,9)
+  assert.equal(parsed.version,10)
   const copy=restore(rawSave)
   assert.deepEqual(copy.w,w)
   assert.deepEqual(copy.land.edges,l.edges)

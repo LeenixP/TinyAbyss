@@ -10,6 +10,7 @@ import { workshops } from './scenery-workshops'
 import { villageScenery } from './scenery-village'
 import { divineFx } from './divine-fx'
 import { causeways } from './causeways'
+import { tribeScenery } from './scenery-tribe'
 
 function homestead(land:Land, m:Masonry, glow:Masonry, root:T.Group){
   const {x,z}=land.sites[0]
@@ -80,6 +81,7 @@ export function createScenery(scene:T.Scene, land:Land){
   const fire=homestead(land,decor,lights,root)
   const grow=workshops(root,land)
   const village=villageScenery(root,land)
+  const tribe=tribeScenery(root,land)
   const wonders=divineFx(root,land),terrain=causeways(root,land)
   const ruin=land.sites[2]
   ruins(decor,lights,ruin.x,ground(land,ruin.x,ruin.z-2.15),ruin.z-2.15)
@@ -146,6 +148,7 @@ export function createScenery(scene:T.Scene, land:Land){
       fire(w,low,day)
       grow(w)
       village.update(w,low,day)
+      tribe(w,low)
       terrain(w,low)
       wonders(w,low)
       const n=w.village.npc
@@ -159,8 +162,9 @@ export function createScenery(scene:T.Scene, land:Land){
         tree.rotation.set(-sway*.658,0,-sway)
       }
       for(let i=0;i<variants.length;i++){
+        const collapsed=land.sites[i].kind==='camp'&&land.sites[i].id===w.tribe.site&&w.tribe.collapsed
         const visible=i===0 ? w.level-1 : Number(w.sites[i].readyAt>w.time)
-        for(let j=0;j<variants[i].length;j++)variants[i][j].visible=visible===j
+        for(let j=0;j<variants[i].length;j++)variants[i][j].visible=!collapsed&&visible===j
       }
     },
     dispose(){village.dispose();disposeTree(root)}

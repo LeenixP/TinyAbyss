@@ -7,7 +7,8 @@ import { consumeBounty } from './divine'
 import { farmer } from './farmer'
 import { needs, pauseJob, villageStep, lookout } from './village'
 import { stockCapacity } from './village-plan'
-import { clearLine, dist, LEGACY_BOUNDS, route, siteYield, walkable, type Land, type Point } from './map'
+import { clearLine, dist, LEGACY_BOUNDS, nearestLand, route, siteYield, walkable, type Land, type Point } from './map'
+import {newTribe,aliveMembers,campPoint,facilityPoint,detectRadius,FACILITY_NAMES,TRIBE_FACILITIES,TRIBE_GUARDS,TRIBE_NODES,TRIBE_PATROL,TRIBE_SLOTS,TRIBE_CAMP_SITE,tribeCaps,tribeIsMember,tribeRoleName,tribeRoleOf,type TribeState} from './tribe'
 
 import { createSociety, stockLimit, type Society } from './society'
 import { createChronicle, type Chronicle } from './chronicle'
@@ -20,14 +21,15 @@ export const LEGACY_ACTOR_COUNT=13
 export type Actor=Point & {
   id:number,kind:'hero'|'wolf'|'deer'|'goblin'|'archer',facing:number,hp:number,maxHp:number,
   action:'idle'|'walk'|'run'|'attack'|'shoot'|'gather'|'rest'|'down'|'drink',
-  since:number,hitAt:number,aim:Point,target:number,spawn:Point,route:Point[],coolAt:number,respawnAt:number,nextAt:number
+  since:number,hitAt:number,aim:Point,target:number,spawn:Point,route:Point[],coolAt:number,respawnAt:number,nextAt:number,
+  carry?:'food'|'wood'|'ore'|null
 }
 export type Weapon='sword'|'bow'
 export type Stock={wood:number,ore:number,herb:number,gold:number}
 export type World={
   seed:number,time:number,hero:Actor,actors:Actor[],level:number,village:Village,
   sites:{seen:boolean,readyAt:number}[],arrows:(Point & {from:Point,to:Point,owner:number})[],rng:number,
-  mind:Mind,society:Society,chronicle:Chronicle,divine:Divine,stance:'safe'|'bold'|'balanced',weapon:Weapon,bow:boolean,rank:number,xp:number,
+  mind:Mind,society:Society,chronicle:Chronicle,divine:Divine,tribe:TribeState,stance:'safe'|'bold'|'balanced',weapon:Weapon,bow:boolean,rank:number,xp:number,
   bag:Stock,stock:Stock,trips:number,kills:number,falls:number,goal:Point|null,site:number,
   intent:string,log:{time:number,text:string}[],restUntil:number
 }
@@ -56,7 +58,7 @@ export function createWorld(l:Land):World {
   const forest=l.sites.find(s=>s.kind==='wood' && s.x<0)!
   const w:World={seed:l.seed,time:0,hero:actor(0,'hero',home),actors:[],level:1,village:newVillage(l.seed),
     sites:l.sites.map(s=>({seen:dist(s,home)<5,readyAt:0})),arrows:[],rng:l.seed,
-    mind:newMind(l.seed),society:createSociety(l),chronicle:createChronicle(),divine:newDivine(),
+    mind:newMind(l.seed),society:createSociety(l),chronicle:createChronicle(),divine:newDivine(),tribe:newTribe(l),
     stance:'balanced',weapon:'sword',bow:false,rank:1,xp:0,bag:empty(),stock:empty(),
     trips:0,kills:0,falls:0,goal:null,site:-1,intent:'在炉火边整装',log:[],restUntil:1.5}
   const add=(kind:Actor['kind'],x:number,z:number)=>{
@@ -81,9 +83,12 @@ export function createWorld(l:Land):World {
   add('deer',-34,17);add('deer',-30,19)
   add('deer',12,-25.9)
   add('wolf',27,-13);add('deer',29,-16)
-  add('wolf',25,-4);add('goblin',28,-1);add('archer',31,-2)
+  add('wolf',23,1);add('goblin',28,-1);add('archer',31,-2)
   add('goblin',34,-4);add('archer',37,-6)
   add('archer',33,21);add('goblin',37,23)
+  // 黑牙部落的固定职业槽位；旧档按版本迁移补齐。
+  add('goblin',33,-4);add('goblin',32,-2);add('goblin',36,-2)
+  add('archer',38,-3);add('goblin',37,-8);add('goblin',31,-7)
   return w
 }
 
@@ -171,8 +176,12 @@ function offset(a:Point,b:Point,d:number):Point {
   const f=d/(dist(a,b)||1)
   return {x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f}
 }
+const inLegacyBounds=(p:Point)=>p.x>=LEGACY_BOUNDS.minX&&p.x<=LEGACY_BOUNDS.maxX&&p.z>=LEGACY_BOUNDS.minZ&&p.z<=LEGACY_BOUNDS.maxZ
+const zoneOf=(a:Actor)=>a.id===0?(inLegacyBounds(a)?'valley':'outer'):(inLegacyBounds(a.spawn)?'valley':'outer')
 function hostile(a:Actor,b:Actor){
   if(a===b || !b.hp) return false
+  // 旧谷生态与外层生态各自结算；英雄亲自走出旧谷后才会与外围生灵为敌。
+  if(zoneOf(a)!==zoneOf(b))return false
   if(a.kind==='wolf') return b.kind!=='wolf'
   if(a.kind==='deer') return b.kind==='wolf'
   if(b.kind==='deer') return false
@@ -193,6 +202,7 @@ function harm(w:World,a:Actor,b:Actor){
 // 世界伤害与普通攻击共享死亡、在途箭及再生规则，神迹不代领英雄战利品。
 function applyDamage(w:World,b:Actor,power:number,a?:Actor){
   if(!b.hp)return
+  if(a&&!a.id&&w.tribe&&tribeIsMember(b.id)&&w.tribe.facilities.palisade>15)power=Math.max(1,power-2)
   b.hp=Math.max(0,b.hp-Math.max(1,power))
   b.hitAt=w.time
   if(b.hp) return
@@ -200,6 +210,14 @@ function applyDamage(w:World,b:Actor,power:number,a?:Actor){
   b.route=[]
   b.target=-1
   b.respawnAt=w.time+(b.id?(b.id>LEGACY_ACTOR_COUNT?23+regionRoll(b.id,Math.round(w.time*30),7)*22:23+chance(w)*22):2)
+  if(w.tribe&&tribeIsMember(b.id)){
+    b.carry=null
+    w.tribe.deaths++
+    w.tribe.alert=Math.min(100,w.tribe.alert+25)
+    w.tribe.threatAt=w.time
+    w.tribe.alarmUntil=Math.max(w.tribe.alarmUntil,w.time+14)
+    note(w,'黑牙部落的'+tribeRoleName(b.id)+'倒下了')
+  }
   if(!b.id){
     w.falls++
     clearGoal(w)
@@ -309,8 +327,7 @@ function wild(w:World,l:Land,all:Actor[],a:Actor,rng?:()=>number){
     return
   }
   if(a.target>=0){a.target=-1;a.route=[]}
-  const legacy=a.spawn.x>=LEGACY_BOUNDS.minX&&a.spawn.x<=LEGACY_BOUNDS.maxX&&a.spawn.z>=LEGACY_BOUNDS.minZ&&a.spawn.z<=LEGACY_BOUNDS.maxZ
-  const inLegacy=(p:Point)=>p.x>=LEGACY_BOUNDS.minX&&p.x<=LEGACY_BOUNDS.maxX&&p.z>=LEGACY_BOUNDS.minZ&&p.z<=LEGACY_BOUNDS.maxZ
+  const legacy=inLegacyBounds(a.spawn),inLegacy=inLegacyBounds
   const confines=legacy?LEGACY_BOUNDS:undefined
   if(prey){
     if(!a.route.length||a.nextAt<=w.time){
@@ -338,6 +355,191 @@ function wild(w:World,l:Land,all:Actor[],a:Actor,rng?:()=>number){
   advance(w,a,1.28,false)
 }
 
+const endsNear=(path:Point[],p:Point)=>!!path.length&&dist(path[path.length-1],p)<1.5
+function tribeNode(l:Land,camp:Point,kind:'food'|'wood'|'ore',id:number){
+  const nodes=TRIBE_NODES.filter(n=>n.kind===kind),n=nodes[id%nodes.length]
+  return nearestLand(l,{x:camp.x+n.dx,z:camp.z+n.dz})
+}
+function chooseGather(w:World,a:Actor,t:TribeState):'food'|'wood'|'ore'{
+  const caps=tribeCaps(t),members=aliveMembers(w).length
+  if(t.food<Math.max(3,members*1.6))return 'food'
+  if(a.id===33){
+    if(t.wood<Math.max(4,caps.wood*.5))return 'wood'
+    if(t.food<caps.food*.8)return 'food'
+    return t.wood<=t.ore?'wood':'ore'
+  }
+  if(t.wood<Math.max(4,caps.wood*.5))return 'wood'
+  if(t.ore<Math.max(2,caps.ore*.5))return 'ore'
+  if(t.food<caps.food*.8)return 'food'
+  return t.wood<=t.ore?'wood':'ore'
+}
+function depositGather(w:World,a:Actor){
+  const t=w.tribe,caps=tribeCaps(t),kind=a.carry
+  if(kind==='food')t.food=Math.min(caps.food,t.food+2)
+  else if(kind==='wood')t.wood=Math.min(caps.wood,t.wood+2)
+  else if(kind==='ore')t.ore=Math.min(caps.ore,t.ore+1)
+  else return
+  t.gathered++;a.carry=null
+}
+function tribeTurn(w:World,l:Land){
+  const t=w.tribe
+  if(!t||t.collapsed)return
+  const camp=campPoint(l),members=aliveMembers(w)
+  if(!members.length){t.collapsed=true;t.alert=0;t.alarmUntil=-1;note(w,'黑牙部落最后一名成员倒下，营地溃散');return}
+  const caps=tribeCaps(t)
+  t.food=Math.min(t.food,caps.food);t.wood=Math.min(t.wood,caps.wood);t.ore=Math.min(t.ore,caps.ore)
+  if(w.time>=t.nextMeal){
+    t.nextMeal=w.time+75
+    if(t.food>=members.length)t.food-=members.length
+    else{
+      const short=members.length-t.food
+      t.food=0
+      note(w,'黑牙部落断粮，成员开始衰弱')
+      for(const a of members.slice(0,short))applyDamage(w,a,6)
+    }
+  }
+  const all=[w.hero,...w.actors]
+  let spotted:Actor|undefined,best=Infinity
+  const detect=detectRadius(t)
+  for(const b of all){
+    if(!b.hp||tribeIsMember(b.id))continue
+    const attacking=b.target>=0&&tribeIsMember(b.target)
+    if(!attacking&&!members.some(m=>hostile(m,b)))continue
+    const dc=dist(b,camp)
+    if(dc>detect+8&&!attacking)continue
+    let seen=dc<detect
+    if(!seen)for(const m of members){
+      if(!hostile(m,b)&&!attacking)continue
+      const d=dist(m,b)
+      if((d<5.8||(attacking&&d<12&&dc<detect+8))&&clearLine(l,m,b)){seen=true;break}
+    }
+    if(seen){
+      const score=dc-(attacking?5:0)
+      if(score<best){best=score;spotted=b}
+    }
+  }
+  if(spotted){
+    const fresh=w.time>=t.alarmUntil
+    t.alert=Math.min(100,t.alert+38)
+    t.threatAt=w.time
+    t.alarmUntil=Math.max(t.alarmUntil,w.time+16)
+    t.threatX=spotted.x;t.threatZ=spotted.z
+    if(fresh)note(w,'黑牙部落发现了入侵者，号角声在营地间回荡')
+  }else if(w.time>=t.alarmUntil&&t.alert>0){
+    const before=t.alert
+    t.alert=Math.max(0,t.alert-5*DT)
+    if(before>0&&t.alert===0)t.repels++
+  }
+  const alive=aliveMembers(w)
+  if(w.time>=t.nextSpawn&&alive.length<TRIBE_SLOTS.length&&t.facilities.hut>20&&t.food>=5&&t.wood>=4){
+    const dead=TRIBE_SLOTS.map(slot=>({slot,actor:w.actors.find(a=>a.id===slot.id)})).filter(x=>x.actor&&!x.actor.hp)
+    if(dead.length){
+      const count=(role:string)=>alive.filter(a=>tribeRoleOf(a.id)===role).length
+      const pick=dead.find(x=>x.slot.role==='gatherer'&&count('gatherer')===0)
+        ??dead.find(x=>x.slot.role==='warrior'&&count('warrior')<2)
+        ??dead.find(x=>x.slot.role==='archer'&&count('archer')<1)
+        ??dead[0]
+      const a=pick.actor as Actor
+      Object.assign(a,actor(a.id,a.kind,a.spawn),{since:w.time,hitAt:-10,respawnAt:0,coolAt:0,nextAt:w.time+.2,carry:null})
+      const p=nearestLand(l,{x:camp.x+((a.id%3)-1)*.8,z:camp.z+((a.id%2)?.7:-.7)})
+      a.x=p.x;a.z=p.z;a.action='idle';a.target=-1;a.route=[]
+      t.food-=5;t.wood-=4;t.nextSpawn=w.time+28;t.spawned++
+      note(w,'黑牙部落用储备补入一名'+tribeRoleName(a.id))
+    }
+  }
+}
+function tribeActor(w:World,l:Land,all:Actor[],a:Actor){
+  const t=w.tribe
+  if(t.collapsed)return
+  const role=tribeRoleOf(a.id)??'warrior',camp=campPoint(l),home=nearestLand(l,camp)
+  if(a.hp<=a.maxHp*.34){
+    if(dist(a,home)>1.8){
+      if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,home)){a.route=route(l,a,home);a.nextAt=w.time+1.5}
+      advance(w,a,2.5,true);return
+    }
+    a.route=[];a.target=-1;act(w,a,'idle')
+    if(w.time>=a.nextAt&&t.food>=1&&a.hp<a.maxHp){t.food--;a.hp=Math.min(a.maxHp,a.hp+14);a.nextAt=w.time+4}
+    return
+  }
+  const alarm=w.time<t.alarmUntil
+  if(role==='gatherer'){
+    if(alarm){
+      if(a.carry){
+        const store=nearestLand(l,facilityPoint(l,'store'))
+        if(dist(a,store)<=1.8){depositGather(w,a);a.route=[];act(w,a,'idle');return}
+        if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,store)){a.route=route(l,a,store);a.nextAt=w.time+1.2}
+        advance(w,a,2.5,true);return
+      }
+      if(dist(a,home)>2){
+        if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,home)){a.route=route(l,a,home);a.nextAt=w.time+1.5}
+        advance(w,a,2.6,true);return
+      }
+      a.route=[];act(w,a,'idle');return
+    }
+    if(a.carry){
+      const store=nearestLand(l,facilityPoint(l,'store'))
+      if(dist(a,store)<=1.8){depositGather(w,a);a.route=[];a.nextAt=w.time+.3;act(w,a,'idle');return}
+      if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,store)){a.route=route(l,a,store);a.nextAt=w.time+1.4}
+      advance(w,a,2.2,true);return
+    }
+    const kind=chooseGather(w,a,t),node=tribeNode(l,camp,kind,a.id)
+    if(dist(a,node)>1.7){
+      if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,node)){a.route=route(l,a,node);a.nextAt=w.time+2.2}
+      advance(w,a,2.1,false);return
+    }
+    a.route=[];a.target=-1
+    if(a.action!=='idle')act(w,a,'idle')
+    if(w.time-a.since>=2.6){a.carry=kind;a.nextAt=w.time+.1;act(w,a,'walk')}
+    return
+  }
+  if(role==='chief'&&!alarm){
+    const damaged=TRIBE_FACILITIES.map(k=>({k,hp:t.facilities[k]})).filter(x=>x.hp<100).sort((x,y)=>x.hp-y.hp)[0]
+    if(damaged){
+      const cost=damaged.k==='watch'?{wood:2,ore:1}:{wood:2,ore:0}
+      if(t.wood>=cost.wood&&t.ore>=cost.ore){
+        const pt=nearestLand(l,facilityPoint(l,damaged.k))
+        if(dist(a,pt)>1.8){
+          if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,pt)){a.route=route(l,a,pt);a.nextAt=w.time+1.6}
+          advance(w,a,2.1,false);return
+        }
+        a.route=[];a.target=-1;act(w,a,'idle')
+        if(w.time-a.since>=2.4){
+          t.wood-=cost.wood;t.ore-=cost.ore
+          t.facilities[damaged.k]=Math.min(100,t.facilities[damaged.k]+22)
+          t.repairs++
+          if(t.facilities[damaged.k]>=100)note(w,'黑牙部落修好了'+FACILITY_NAMES[damaged.k])
+          act(w,a,'walk');a.nextAt=w.time+1
+        }
+        return
+      }
+    }
+  }
+  if(alarm){
+    let prey:Actor|undefined,best=Infinity
+    for(const b of all){
+      if(!b.hp||tribeIsMember(b.id)||!hostile(a,b))continue
+      if(dist(b,camp)>16)continue
+      const d=dist(a,b),range=role==='archer'?7.5:9.5
+      if(d<range&&d<best&&clearLine(l,a,b)){prey=b;best=d}
+    }
+    if(prey){fight(w,l,a,prey);return}
+    if(a.target>=0){a.target=-1;a.route=[]}
+    const threat=nearestLand(l,{x:t.threatX,z:t.threatZ})
+    if(dist(a,threat)>2.2){
+      if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,threat)){a.route=route(l,a,threat);a.nextAt=w.time+1.1}
+      advance(w,a,2.3,true);return
+    }
+    a.route=[];act(w,a,'idle');return
+  }
+  if(a.target>=0){a.target=-1;a.route=[]}
+  const points=role==='patroller'?TRIBE_PATROL:TRIBE_GUARDS,period=role==='patroller'?12:9
+  const off=points[Math.floor((w.time+a.id*3.1)/period)%points.length]
+  const target=nearestLand(l,{x:camp.x+off.dx,z:camp.z+off.dz})
+  if(dist(a,target)>1.5){
+    if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,target)){a.route=route(l,a,target);a.nextAt=w.time+2.6}
+    advance(w,a,role==='patroller'?1.9:1.5,false)
+  }else{a.route=[];act(w,a,'idle')}
+}
 
 function collect(w:World,l:Land){
   const h=w.hero,p=l.sites[w.site],s=w.sites[w.site],k=p.kind
@@ -354,8 +556,15 @@ function collect(w:World,l:Land){
       ask(w,'找到一把弓！趁势深入，还是把它安全带回去？')
     }else note(w,p.name+' · 金币 +'+n)
     s.readyAt=w.time+(k==='ruin'?112:66)
+    if(p.id===TRIBE_CAMP_SITE&&w.tribe&&!w.tribe.collapsed){
+      w.tribe.food=Math.max(0,w.tribe.food-3)
+      w.tribe.alert=Math.min(100,w.tribe.alert+30)
+      w.tribe.threatAt=w.time
+      w.tribe.alarmUntil=Math.max(w.tribe.alarmUntil,w.time+16)
+      w.tribe.threatX=w.hero.x;w.tribe.threatZ=w.hero.z
+    }
     if(k==='camp') for(const a of w.actors){
-      if(!a.hp && dist(a.spawn,p)<3) a.respawnAt=Math.max(a.respawnAt,s.readyAt)
+      if(!a.hp && !tribeIsMember(a.id) && dist(a.spawn,p)<3) a.respawnAt=Math.max(a.respawnAt,s.readyAt)
     }
   }else{
     const tool=w.village.tools>0&&k!=='herb',bonus=siteYield(l,p)
@@ -490,12 +699,14 @@ export function step(w:World,l:Land){
   needs(w)
   advanceDivine(w,l,applyDamage)
   upkeep(w)
+  tribeTurn(w,l)
   const before=w.falls
   const all=[w.hero,...w.actors]
   // 仅推进既有箭矢，保留离弦原点一帧，飞行不依赖射手存活。
   flight(w,l,all)
   for(const a of all){
     if(!a.hp){
+      if(tribeIsMember(a.id))continue
       if(a.id && dist(a.spawn,l.sites[1])<3) a.respawnAt=Math.max(a.respawnAt,w.sites[1].readyAt)
       if(w.time>=a.respawnAt){
         Object.assign(a,actor(a.id,a.kind,a.spawn),{maxHp:a.maxHp,hp:a.id?a.maxHp:15,since:w.time})
@@ -505,7 +716,8 @@ export function step(w:World,l:Land){
     else if(a.action==='drink'){
       if(w.time-a.since>=.8) act(w,a,'idle')
     }else if(a.id){
-      if(a.id>LEGACY_ACTOR_COUNT){
+      if(tribeIsMember(a.id)) tribeActor(w,l,all,a)
+      else if(a.id>LEGACY_ACTOR_COUNT){
         const tick=Math.round(w.time*30);let salt=0
         wild(w,l,all,a,()=>regionRoll(a.id,tick,salt++))
       }else wild(w,l,all,a)

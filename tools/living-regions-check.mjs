@@ -27,13 +27,13 @@ async function run(width,height){
   p.setDefaultTimeout(15000)
   await p.goto(root+'?capture&seed=42')
   await p.waitForSelector('body[data-ready]')
-  // 推进 20 个模拟分钟：前期取得星枝弓，随后踏勘并发现外层地标。
-  await p.evaluate(()=>valley.advance(30*1200))
+  // 推进 30 个模拟分钟：前期取得星枝弓，随后踏勘并发现外层地标。
+  await p.evaluate(()=>valley.advance(30*1800))
   await p.waitForTimeout(220)
   const state=await p.evaluate(()=>valley.read())
   const w=state.w
-  assert.equal(state.version,9)
-  assert.equal(w.actors.length,28)
+  assert.equal(state.version,10)
+  assert.equal(w.actors.length,34)
   assert.ok(w.bow,'长时模拟应取得星枝弓')
   const outerSeen=w.sites.slice(13).filter(s=>s.seen).length
   assert.ok(outerSeen>=3,'应实际发现多个外层地标，实际 '+outerSeen)

@@ -5,6 +5,7 @@ import { validateVillage } from './village-save'
 import {loadTerrain,terrainConnected} from './earth'
 
 import { validSociety } from './society'
+import { validTribe } from './tribe'
 import { goals,kinds,adviceIds,surveyCount,type Mind } from './mind'
 import { backfill,validateChronicle } from './chronicle'
 
@@ -23,7 +24,7 @@ export function chart(known:number[],p:Point){
     }
 }
 export function encode({w,known,id}:Journey){
-  return JSON.stringify({format:'TinyAbyss/Living',version:9,id,w,known})
+  return JSON.stringify({format:'TinyAbyss/Living',version:10,id,w,known})
 }
 const uint=(n:number,max=0xffffffff,min=0)=>Number.isInteger(n)&&n>=min&&n<=max
 const real=(n:number,min=0,max=1e10)=>Number.isFinite(n)&&n>=min&&n<=max
@@ -44,6 +45,7 @@ function validateUnit(a:Actor,base:Actor,w:World){
   check(a.action!=='gather'||(!a.id&&w.site>0))
   check(real(a.since,0,w.time)&&real(a.hitAt,-10,w.time)&&real(a.nextAt)&&real(a.coolAt)&&real(a.respawnAt))
   check(uint(a.target,w.actors.length,-1)&&Array.isArray(a.route)&&a.route.length<=256&&a.route.every(point))
+  check(a.carry===undefined||a.carry===null||a.carry==='food'||a.carry==='wood'||a.carry==='ore')
 }
 const strings=(items:string[],max:number)=>Array.isArray(items)&&items.length<=max&&items.every(label)
 function validateMind(w:World){
@@ -84,7 +86,7 @@ export function restore(raw:string):Loaded{
     check(!/^(?:api[_-]?key|authorization|bearer|__proto__)$/i.test(key))
     return value
   })
-  check(data?.format==='TinyAbyss/Living'&&[1,2,3,4,5,6,7,8,9].includes(data.version))
+  check(data?.format==='TinyAbyss/Living'&&[1,2,3,4,5,6,7,8,9,10].includes(data.version))
   const {w,id}=data as Journey
   const legacy=data.version<7
   check(Array.isArray(data.known)&&data.known.length===(legacy?384:KNOWN_CELLS)&&data.known.every((n:number)=>n===0||n===1))
@@ -105,11 +107,17 @@ export function restore(raw:string):Loaded{
   if(legacy)for(const s of land.sites.slice(LEGACY_SITE_COUNT))w.sites.push({seen:false,readyAt:0})
   if(data.version<9){
     check(Array.isArray(w.actors)&&w.actors.length===LEGACY_ACTOR_COUNT)
-    w.actors.push(...base.actors.slice(LEGACY_ACTOR_COUNT).map((a:Actor)=>structuredClone(a)))
+    w.actors.push(...base.actors.slice(LEGACY_ACTOR_COUNT,28).map((a:Actor)=>structuredClone(a)))
+  }
+  if(data.version<10){
+    check(Array.isArray(w.actors)&&w.actors.length===28)
+    w.actors.push(...base.actors.slice(28).map((a:Actor)=>structuredClone(a)))
+    w.tribe=structuredClone(base.tribe)
   }
   check(Array.isArray(w.actors)&&w.actors.length===base.actors.length)
   validateUnit(w.hero,base.hero,w)
   w.actors.forEach((a,i)=>validateUnit(a,base.actors[i],w))
+  check(validTribe(w,land,base.tribe))
   check(Array.isArray(w.arrows)&&w.arrows.length<=64&&w.arrows.every(a=>point(a)&&point(a.from)&&point(a.to)&&uint(a.owner,w.actors.length)))
   check(Array.isArray(w.log)&&w.log.length<=32&&w.log.every(m=>real(m.time,0,w.time)&&label(m.text)))
   if(data.version===1){

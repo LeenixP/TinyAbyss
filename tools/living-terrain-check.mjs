@@ -55,7 +55,7 @@ async function run(width,height){
   const p=await open(width,height)
   const entry={width,height}
   const initial=await read(p)
-  assert.equal(initial.version,8)
+  assert.equal(initial.version,10)
   assert.equal(initial.w.divine.strokes.length,0)
   // 选择山脉：检查控件与循环，再设为 2.5 米 / 中级强度。
   await pick(p,'ridge')

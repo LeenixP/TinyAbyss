@@ -23,7 +23,7 @@ test('扩图后世界面积是旧谷四倍，十类区域与旧谷十三个地�
   }
 })
 
-test('旧版六版存档迁移到九版：探索格居中展开，新地标归零，新区域仍可寻路',()=>{
+test('旧版六版存档迁移到十版：探索格居中展开，新地标归零，新区域仍可寻路',()=>{
   const land=makeLand(42),w=createWorld(land)
   const legacy:any=JSON.parse(encode({w,known:Array(KNOWN_CELLS).fill(0)}))
   legacy.version=6
@@ -42,7 +42,7 @@ test('旧版六版存档迁移到九版：探索格居中展开，新地标归�
     assert.ok(route(land,land.sites[0],s).length>0,s.name)
   }
   const round=JSON.parse(encode({w:migrated.w,known:migrated.known}))
-  assert.equal(round.version,9)
+  assert.equal(round.version,10)
   assert.equal(round.known.length,KNOWN_CELLS)
 })
 
