@@ -35,3 +35,10 @@ test('非法目的地就近上岸，建筑、树干与山石不可穿越',()=>{
     assert.ok(walkable(land,end.x,end.z))
   }
 })
+
+test('斜切南桥出口即使两个端点可达也不能越过栏杆',()=>{
+  const land=makeLand(42),z=5.83,x=river(land,z)+2.04
+  const a={x:x-.03,z:z-.03},b={x:x+.04,z:z+.04}
+  assert.ok(walkable(land,a.x,a.z)&&walkable(land,b.x,b.z))
+  assert.equal(clearLine(land,a,b),false)
+})

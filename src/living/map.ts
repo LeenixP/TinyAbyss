@@ -27,7 +27,7 @@ export function ground(l:Land,x:number,z:number){
   return bank*(.44+hills*(y-.44))
 }
 export function height(l:Land,x:number,z:number){
-  return crossing(l,x,z)?.z!==undefined ? .46 : ground(l,x,z)
+  return crossing(l,x,z) ? .46 : ground(l,x,z)
 }
 function lineDist(p:Point,a:Point,b:Point){
   const dx=b.x-a.x,dz=b.z-a.z
@@ -58,11 +58,31 @@ export function walkable(l:Land,x:number,z:number){
   return true
 }
 export function clearLine(l:Land,a:Point,b:Point){
-  const n=Math.ceil(dist(a,b)*10)
-  for(let i=1;i<n;i++){
-    if(!walkable(l,a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false
+  if(!walkable(l,b.x,b.z))return false
+  const dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz
+  if(d2===0)return true
+  // 对角线切入桥边时，精确检查连续线段穿过两条护栏所在直线的位置。
+  if(dz)for(const bridge of l.bridges){
+    for(const z of [bridge.z-.83,bridge.z+.83]){
+      const t=(z-a.z)/dz
+      if(t>0&&t<1&&Math.abs(a.x+t*dx-river(l,z))<2.051)return false
+    }
   }
-  return walkable(l,b.x,b.z)
+  // 检测整个线段到树干的距离，避免寻路采样和实际步长恰好跨过不同切点。
+  const n=Math.ceil(Math.sqrt(d2)*10)
+  let prev=-Infinity
+  for(let i=0;i<=n;i++){
+    const x=a.x+dx*i/n,z=a.z+dz*i/n
+    if(Math.abs(x-river(l,z))<2.05 && !l.bridges.some(p=>Math.abs(z-p.z)<=.83))return false
+    const key=cell(x,z)
+    if(prev===key)continue
+    prev=key
+    for(const o of l.obstacles.get(key)??empty){
+      const t=clamp(((o.x-a.x)*dx+(o.z-a.z)*dz)/d2,0,1)
+      if((a.x+t*dx-o.x)**2+(a.z+t*dz-o.z)**2<o.r**2)return false
+    }
+  }
+  return true
 }
 
 // 半米网格仅用于绕障。渲染与移动均为连续坐标，地标和终点保留小数。

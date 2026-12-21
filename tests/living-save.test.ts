@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createWorld,step,go } from '../src/living/adventure'
+import { makeLand } from '../src/living/map'
+import { restore,encode,chart,Session,KEY } from '../src/living/save'
+
+test('世界与途中的决策完整恢复，继续冒险与原进程一致',()=>{
+  const land=makeLand(42),w=createWorld(land),known=Array(384).fill(0)
+  go(w,land,land.sites[2],2)
+  let shots=0
+  for(let i=0;i<6000;i++){
+    step(w,land)
+    chart(known,w.hero)
+    if(i%310===0||w.arrows.length&&shots<4){
+      if(w.arrows.length)shots++
+      const other=restore(encode({w,known}))
+      assert.deepEqual(other.known,known)
+      assert.deepEqual(other.w,w)
+      const clone=structuredClone(w)
+      for(let k=0;k<120;k++){step(clone,land);step(other.w,other.land)}
+      assert.deepEqual(other.w,clone)
+    }
+  }
+  assert.ok(shots)
+})
+test('拒绝错版、非法角色、非法目标和损坏的探索数据',()=>{
+  const w=createWorld(makeLand(38)), known=Array(384).fill(0)
+  for(const change of [(v:any)=>v.version--,(v:any)=>v.w.actors.pop(),(v:any)=>v.w.site=123,
+    (v:any)=>v.w.hero.x=50,(v:any)=>v.w.hero.target=222,(v:any)=>v.w.hero.route=[null],
+    (v:any)=>v.w.weapon='bow',(v:any)=>v.w.stock.wood=-1,(v:any)=>v.known[0]=8]){
+    const v=JSON.parse(encode({w,known}))
+    change(v)
+    assert.throws(()=>restore(JSON.stringify(v)))
+  }
+  assert.throws(()=>restore('{"v":1}'))
+})
+test('过期窗口停止写入，坏档原样保留，存储受限可导出',()=>{
+  const store=new Map<string,string>([['tiny-abyss','旧档']])
+  const storage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>store.set(k,v)}
+  const a=new Session(storage),b=new Session(storage)
+  const data={w:createWorld(makeLand(23)),known:Array(384).fill(0)}
+  assert.equal(a.save(data),true)
+  assert.equal(b.save(data),false)
+  assert.equal(b.status,'conflict')
+  store.set(KEY,'错误')
+  const c=new Session(storage)
+  assert.equal(c.save(data),false)
+  assert.equal(store.get(KEY),'错误')
+  assert.equal(store.get('tiny-abyss'),'旧档')
+  assert.equal(new Session(null).save(data),false)
+})
