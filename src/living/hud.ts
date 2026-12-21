@@ -8,6 +8,7 @@ import { facilities, merchantIntent, nextFacility, roadPrice } from './society'
 import { plotName, type Plot } from './village-types'
 import { bill, projectSteps, stockCapacity, villageReason, villageTitle } from './village-plan'
 import type { Loaded, Session } from './save'
+import { KNOWN_CELLS, knownCell } from './map'
 
 const paths={
   pause:'M8 5v14M16 5v14',
@@ -121,7 +122,7 @@ export function update({w,land,known}:Loaded,status:Session['status'],pause:bool
   el('oracle').classList.toggle('ready',notify&&mind.unread>0)
   const event=mind.memories[0],moment=w.village.history[0]
   let source:Voice|''=''
-  let tip=danger[status]||(pause?'已暂停':mode==='atlas'?`已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/384)}%　·　点标记查看`:mode==='free'?'自由观察　·　拖动平移，滚轮缩放':'')
+  let tip=danger[status]||(pause?'已暂停':mode==='atlas'?`已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/KNOWN_CELLS)}%　·　点标记查看`:mode==='free'?'自由观察　·　拖动平移，滚轮缩放':'')
   const outcome=feedback(w)
   if(outcome&&!danger[status]&&!pause){source='worldEvent';tip=outcome}
   else if(!tip&&notify&&moment&&w.time-moment.time<5){
@@ -292,7 +293,7 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
       const a=group.find(a=>a.target>=0||a.action==='run')??group[0]
       return a?[choice('watch-'+a.id,sighting(a))]:[]
     })
-    body.innerHTML=`<b>${when(w.time)}　·　已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/384)}%</b>
+    body.innerHTML=`<b>${when(w.time)}　·　已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/KNOWN_CELLS)}%</b>
       <div class="row">${choice('showmap','查看全图')}${choice('follow','跟随洛安')}</div>
       ${chronicle()}
       ${line('farmer',slot(npc.intent))}
@@ -302,6 +303,10 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
       <div class="row">${choice('watch-merchant','跟随绮罗')}</div>
       <details><summary>绮罗的见闻</summary>${list(s.memory,'trader')||'<p>还没有留下见闻。</p>'}</details>
       <b>跟拍生灵</b><div class="dest">${actors.join('')}</div>
+      <details><summary>广域地域 · 探索与危险</summary><div class="dest">${land.regions.filter(r=>r.kind!=='valley').map(r=>{
+        const cell=knownCell(r.x,r.z),seen=cell>=0&&!!known[cell]
+        return choice('region-'+r.id,`${seen?r.name:'未探明地域'}<small>${seen?'危险 '+r.danger+' · '+r.note:'雾中尚未探明'}</small>`)
+      }).join('')}</div></details>
       <details><summary>谷地地标</summary><div class="dest">${land.sites.map(p=>{
         const k=p.kind,site=w.sites[p.id]
         const tag=k==='camp'?'哨营':k==='ruin'?'遗迹':k==='home'?'家园':names[k]

@@ -76,7 +76,7 @@ export function createScenery(scene:T.Scene, land:Land){
   const lawn=meadow(original,decor)
   partition(root,lawn)
   root.add(water.mesh,flies.mesh)
-  for(const b of land.bridges)bridge(decor,lights,b.x,b.z)
+  for(const b of [...land.bridges,...land.farBridges])bridge(decor,lights,b.x,b.z)
   const fire=homestead(land,decor,lights,root)
   const grow=workshops(root,land)
   const village=villageScenery(root,land)

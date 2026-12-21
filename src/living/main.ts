@@ -1,4 +1,4 @@
-import { makeLand } from './map'
+import { makeLand, KNOWN_CELLS } from './map'
 import { createWorld, step, DT } from './adventure'
 import { answer, readOracle, setFrequency, toggleNotifications } from './oracle'
 import { Provider } from './provider'
@@ -21,7 +21,7 @@ const session=new Session(capture?null:local())
 function start():Loaded{
   const seed=capture&&params.has('seed')?Number(params.get('seed'))>>>0:42
   const land=makeLand(seed)
-  return {land,w:createWorld(land),known:Array(384).fill(0)}
+  return {land,w:createWorld(land),known:Array(KNOWN_CELLS).fill(0)}
 }
 let game=session.initial??start()
 game.id??=crypto.randomUUID()
@@ -212,6 +212,7 @@ function command(key:string,choiceId?:string){
     const plot=w.village.plots[Number(key.slice(5))]
     if(plot){view.lookAt(plot,8);close()}
   }
+  else if(key.startsWith('region-')){const r=land.regions[Number(key.slice(7))];if(r){view.lookAt(r,22);close()}}
   else if(key.startsWith('focus-')){view.inspect(Number(key.slice(6)));close()}
   else if(key.startsWith('freq-')){
     const value=key.slice(5)

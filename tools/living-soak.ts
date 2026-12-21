@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createWorld, DT, step } from '../src/living/adventure'
-import { makeLand, walkable } from '../src/living/map'
+import { makeLand, walkable,KNOWN_CELLS} from '../src/living/map'
 import { encode, restore } from '../src/living/save'
 
 const seeds=[42,1,7,99,138,987,101,2,3,10,21,17,37,55,64,87,128,456,123,999]
@@ -38,7 +38,7 @@ function measure(seed:number){
       if(w.site>=0) goals.add(w.site)
       // 只对照模拟状态，探索图层由浏览器另外验收。
       if(i%(360*hz)===0){
-        const restored=restore(encode({w,known:Array(384).fill(0)}))
+        const restored=restore(encode({w,known:Array(KNOWN_CELLS).fill(0)}))
         const original=structuredClone(w)
         for(let j=0;j<3*hz;j++){
           step(restored.w,restored.land)

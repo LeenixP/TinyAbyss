@@ -10,12 +10,12 @@ const root='.tmp/v2',origin='https://vault.invalid/'
 const {outputFiles}=await build({bundle:true,write:false,format:'iife',globalName:'testVault',stdin:{
   resolveDir:process.cwd(),loader:'ts',contents:`
     import {createWorld,step} from './src/living/adventure'
-    import {makeLand} from './src/living/map'
+    import {makeLand,KNOWN_CELLS} from './src/living/map'
     import {encode,restore,chart} from './src/living/save'
     import {markdown} from './src/living/chronicle'
     import {Vault} from './src/living/vault'
     const land=makeLand(42)
-    export const game={id:crypto.randomUUID(),land,w:createWorld(land),known:Array(384).fill(0)}
+    export const game={id:crypto.randomUUID(),land,w:createWorld(land),known:Array(KNOWN_CELLS).fill(0)}
     window.showDirectoryPicker=()=>navigator.storage.getDirectory()
     window.confirm=()=>true
     export const fresh=()=>new Vault(markdown,()=>{})

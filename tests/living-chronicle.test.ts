@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld,step,type World} from '../src/living/adventure'
-import {makeLand} from '../src/living/map'
+import {makeLand,KNOWN_CELLS} from '../src/living/map'
 import {injured,remember,settleAdvice} from '../src/living/mind'
 import {answer,oracle} from '../src/living/oracle'
 import {perceive} from '../src/living/perception'
@@ -9,7 +9,7 @@ import {archiveRows,backfill,createChronicle,keepMerchant,markdown,validateChron
 import {stepSociety} from '../src/living/society'
 import {encode,restore} from '../src/living/save'
 
-const land=makeLand(42),fresh=()=>createWorld(land),known=Array(384).fill(0)
+const land=makeLand(42),fresh=()=>createWorld(land),known=Array(KNOWN_CELLS).fill(0)
 function run(w:World,seconds:number){for(let n=0;n<seconds*30;n++)step(w,land)}
 function speak(w:World,key:string){
   const option=oracle(w,land).find(o=>o.id.endsWith('-'+key))

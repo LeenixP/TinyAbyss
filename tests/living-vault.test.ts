@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld,step} from '../src/living/adventure'
-import {makeLand} from '../src/living/map'
+import {makeLand,KNOWN_CELLS} from '../src/living/map'
 import {encode,restore,type Loaded} from '../src/living/save'
 import {Vault,type VaultIO,type Binding} from '../src/living/vault'
 
 const land=makeLand(42)
-const fresh=():Loaded=>({land,id:crypto.randomUUID(),w:createWorld(land),known:Array(384).fill(0)})
+const fresh=():Loaded=>({land,id:crypto.randomUUID(),w:createWorld(land),known:Array(KNOWN_CELLS).fill(0)})
 const world='世界.json',backup='上次备份.json',journal='人生档案.md'
 const missing=()=>new DOMException('','NotFoundError')
 class Folder {

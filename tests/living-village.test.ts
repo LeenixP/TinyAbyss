@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld,step} from '../src/living/adventure'
-import {dist,makeLand,walkable,route} from '../src/living/map'
+import {dist,makeLand,walkable,route,KNOWN_CELLS} from '../src/living/map'
 import {door} from '../src/living/village-types'
 import {encode,restore} from '../src/living/save'
 
@@ -29,7 +29,7 @@ test('施工中的在途材料随档恢复，进度、角色和工地材料不�
   const l=makeLand(7),w=createWorld(l)
   for(let i=0;i<30*600&&w.village.motion!=='carry';i++)step(w,l)
   assert.equal(w.village.motion,'carry')
-  const raw=encode({w,known:Array(384).fill(0)})
+  const raw=encode({w,known:Array(KNOWN_CELLS).fill(0)})
   const restored=restore(raw)
   for(let i=0;i<1200;i++){step(w,l);step(restored.w,restored.land)}
   assert.deepEqual(restored.w,w)

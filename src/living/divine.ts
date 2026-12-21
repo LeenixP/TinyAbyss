@@ -1,5 +1,5 @@
 import type {Actor,World} from './adventure'
-import {dist,fordSite,river,route,setFords,walkable,type Land,type Point} from './map'
+import {dist,fordSite,insideWorld,river,route,setFords,walkable,WORLD,type Land,type Point} from './map'
 import {ask,mood,record,remember,type InputRecord} from './mind'
 import {merchantWitness} from './society'
 import {villageMiracle,recordDay} from './village-effects'
@@ -99,10 +99,10 @@ export const impactRadius=2.1
 const clamp=(x:number,edge:number)=>Math.max(-edge,Math.min(edge,x))
 export function strikes(rain:Point&{start:number}){
   return offsets.map(([dx,dz],i)=>({
-    x:clamp(rain.x+dx,22),z:clamp(rain.z+dz,14),at:rain.start+1.1+i*.38
+    x:clamp(rain.x+dx,WORLD.maxX),z:clamp(rain.z+dz,WORLD.maxZ),at:rain.start+1.1+i*.38
   }))
 }
-const inside=(p:Point)=>Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=22&&Math.abs(p.z)<=14
+const inside=(p:Point)=>Number.isFinite(p.x)&&Number.isFinite(p.z)&&insideWorld(p)
 export function cooldown(w:World,k:Power){
   const d=w.divine,t=d.used[k]
   const min=k==='rain'?5:k==='bolt'?1.6:k==='heal'?1.8:k==='shower'?12:k==='bless'?24:0
@@ -142,9 +142,11 @@ export function centerOf(w:World,l:Land,a:Miracle):Point{
   return 'x' in a?quantize(a):{x:w.hero.x,z:w.hero.z}
 }
 function plantable(l:Land,p:Point){
-  return Math.abs(p.x-river(l,p.z))>=3.3&&Math.abs(p.x)<=21&&Math.abs(p.z)<=13&&
-    walkable(l,p.x,p.z)&&!l.sites.some(s=>dist(p,s)<(s.id<3?2.8:1.6))&&
-    !l.sites.slice(0,3).some(s=>dist(p,{x:s.x,z:s.z-2.15})<3)
+  const landmark=(s:Land['sites'][number])=>s.kind==='home'||s.kind==='camp'||s.kind==='ruin'
+  return Math.abs(p.x-river(l,p.z))>=3.3&&Math.abs(p.x)<=WORLD.maxX-1&&Math.abs(p.z)<=WORLD.maxZ-1&&
+    walkable(l,p.x,p.z)&&!l.sites.some(s=>dist(p,s)<(landmark(s)?2.8:1.6))&&
+    !l.sites.filter(landmark).some(s=>dist(p,{x:s.x,z:s.z-2.15})<3)&&
+    !l.regions.some(r=>(r.kind==='city'||r.kind==='village')&&dist(p,r)<r.radius*.6)
 }
 const patients=(w:World,p:Point)=>live(w).filter(a=>(!a.id||a.kind==='deer')&&a.hp<a.maxHp&&dist(a,p)<=powers.heal.radius)
 export function invalidTarget(w:World,l:Land,a:Miracle,cursor?:Point){
@@ -370,7 +372,7 @@ function hit(w:World,p:Point,radius:number,e:Event,damage:Hurt){
 function ignite(w:World,l:Land,p:Point){
   const d=w.divine
   if((d.shower&&dist(p,d.shower)<=powers.shower.radius)||Math.abs(p.x-river(l,p.z))<2.2||
-    l.sites.slice(0,3).some(b=>dist(b,p)<2.9||dist({x:b.x,z:b.z-2},p)<3))return
+    l.sites.some(b=>(b.kind==='home'||b.kind==='camp'||b.kind==='ruin')&&(dist(b,p)<2.9||dist({x:b.x,z:b.z-2},p)<3)))return
   d.fires.push({x:p.x,z:p.z,start:w.time})
   if(d.fires.length>7)d.fires.shift()
   for(const s of l.sites)if((s.kind==='wood'||s.kind==='herb')&&dist(s,p)<=1.9)

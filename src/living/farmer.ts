@@ -1,5 +1,5 @@
 import {DT,type World} from './adventure'
-import {clearLine,dist,route,earthAt,type Land,type Point} from './map'
+import {clearLine,dist,route,earthAt,LEGACY_SITE_COUNT,type Land,type Point} from './map'
 import {consumeBounty,knownBounty} from './divine'
 import {remember} from './mind'
 import {recall,recordDay,use} from './village-effects'
@@ -143,7 +143,7 @@ function choose(w:World,l:Land){
     const kind=wild?'herb':'wood'
     const score=(s:Land['sites'][number])=>dist(n,s)-(knownBounty(w,s.id,true)?12:0)
     // 禾音熟悉西岸的林缘与草甸，不读取洛安的探索记录。
-    const site=l.sites.filter(s=>s.x<0&&s.kind===kind&&w.sites[s.id].readyAt<=w.time&&w.site!==s.id&&
+    const site=l.sites.filter(s=>s.id<LEGACY_SITE_COUNT&&s.x<0&&s.kind===kind&&w.sites[s.id].readyAt<=w.time&&w.site!==s.id&&
       (wild||dist(s,hut)<10)).sort((a,b)=>score(a)-score(b))[0]
     if(site){
       n.goal=wild?'储备口粮和药草':'为邻里备木料'

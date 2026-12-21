@@ -1,5 +1,5 @@
 import type { World, Stock } from './adventure'
-import { dist, nearestLand, type Land, type Point } from './map'
+import { dist, LEGACY_SITE_COUNT, nearestLand, type Land, type Point } from './map'
 import { localProvider } from './decision'
 import { strategyRequest } from './perception'
 import { merchantGoal, nextFacility } from './society'
@@ -125,10 +125,11 @@ export function ask(w:World,text:string,major=true){
 export function updateNeeds(w:World){
   const m=w.mind,t=m.traits
   const b=building(w)
+  const old=w.sites.slice(0,LEGACY_SITE_COUNT)
   m.needs={
     safety:Math.min(100,Math.round(100*(1-w.hero.hp/w.hero.maxHp)+dangerAt(w,-1)*2)),
     home:b?Math.round(52+30/w.level+missing(w,b.cost).length*3):0,
-    discovery:Math.round(100*w.sites.filter(s=>!s.seen).length/w.sites.length),
+    discovery:Math.round(100*old.filter(s=>!s.seen).length/Math.max(1,old.length)),
     friendship:w.society.met?Math.min(100,Math.round(t.kindness*.65+w.society.bond*.4)):0
   }
 }
@@ -183,6 +184,7 @@ export function discovered(w:World,l:Land,id:number){
 
 // 只用道路测绘点探索未知区域。坐标与具体资源的种类、名称、刷新状态无关。
 const posts=[[-10,7],[-8,-2],[-18,-5],[-12,-8],[-5,11],[-5,-9],[7,-7],[11,5],[9,10],[18,9],[17,1],[16,-8]]
+export const surveyCount=posts.length
 export function frontier(w:World,l:Land){
   const m=w.mind
   let best=Infinity,goal:Point|null=null
@@ -196,7 +198,7 @@ export function frontier(w:World,l:Land){
 }
 export function observeRoad(w:World){
   const m=w.mind
-  for(const [i,[x,z]] of posts.entries())if(Math.abs(x-w.hero.x)<1.9&&Math.hypot(x-w.hero.x,z-w.hero.z)<1.9&&!m.surveyed.includes(i))
+  for(const [i,[x,z]] of posts.entries())if(Math.hypot(x-w.hero.x,z-w.hero.z)<1.9&&!m.surveyed.includes(i))
     m.surveyed.push(i)
 }
 export function availableGoals(w:World,l:Land):Goal[]{

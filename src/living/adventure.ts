@@ -7,7 +7,7 @@ import { consumeBounty } from './divine'
 import { farmer } from './farmer'
 import { needs, pauseJob, villageStep, lookout } from './village'
 import { stockCapacity } from './village-plan'
-import { clearLine, dist, route, walkable, type Land, type Point } from './map'
+import { clearLine, dist, LEGACY_BOUNDS, route, walkable, type Land, type Point } from './map'
 
 import { createSociety, stockLimit, type Society } from './society'
 import { createChronicle, type Chronicle } from './chronicle'
@@ -295,9 +295,12 @@ function wild(w:World,l:Land,all:Actor[],a:Actor){
     return
   }
   if(a.target>=0){a.target=-1;a.route=[]}
+  const legacy=a.spawn.x>=LEGACY_BOUNDS.minX&&a.spawn.x<=LEGACY_BOUNDS.maxX&&a.spawn.z>=LEGACY_BOUNDS.minZ&&a.spawn.z<=LEGACY_BOUNDS.maxZ
+  const inLegacy=(p:Point)=>p.x>=LEGACY_BOUNDS.minX&&p.x<=LEGACY_BOUNDS.maxX&&p.z>=LEGACY_BOUNDS.minZ&&p.z<=LEGACY_BOUNDS.maxZ
+  const confines=legacy?LEGACY_BOUNDS:undefined
   if(prey){
     if(!a.route.length||a.nextAt<=w.time){
-      a.route=route(l,a,offset(a,prey,-4))
+      a.route=route(l,a,offset(a,prey,-4),confines)
       a.nextAt=w.time+.56
     }
     advance(w,a,cfg.speed,true)
@@ -315,7 +318,7 @@ function wild(w:World,l:Land,all:Actor[],a:Actor){
   if(!a.route.length && w.time>=a.nextAt){
     const theta=chance(w)*Math.PI*2,r=1+chance(w)*4
     const p={x:a.spawn.x+Math.sin(theta)*r,z:a.spawn.z+Math.cos(theta)*r}
-    if(walkable(l,p.x,p.z)) a.route=route(l,a,p)
+    if((!legacy||inLegacy(p))&&walkable(l,p.x,p.z)) a.route=route(l,a,p,confines)
     a.nextAt=w.time+2+chance(w)*4
   }
   advance(w,a,1.28,false)

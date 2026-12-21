@@ -1,4 +1,4 @@
-import {barrier,dist,refreshLand,river,route,walkable,setFords,type Earth,type Land,type Point} from './map'
+import {barrier,dist,refreshLand,river,route,walkable,setFords,WORLD,type Earth,type Land,type Point} from './map'
 import type {World} from './adventure'
 import {door} from './village-types'
 
@@ -8,8 +8,11 @@ export const sizeOK=(n:number)=>n===1.5||n===2
 const occupants=(w:World)=>[w.village.npc,w.society.merchant,...[w.hero,...w.actors].filter(a=>a.hp)]
 function sheltered(w:World,l:Land,e:Earth){
   const r=e.radius
-  return Math.abs(e.x)+r>21.5||Math.abs(e.z)+r>13.5||Math.abs(e.x-river(l,e.z))<3.4+r||
-    l.sites.some(s=>dist(e,s)<r+(s.id<3?2.6:1.45)||s.id<3&&dist(e,{x:s.x,z:s.z-2.15})<r+(s.id===0?4.4:3))||
+  return e.x-r<WORLD.minX+.5||e.x+r>WORLD.maxX-.5||e.z-r<WORLD.minZ+.5||e.z+r>WORLD.maxZ-.5||
+    Math.abs(e.x-river(l,e.z))<3.4+r||
+    l.sites.some(s=>dist(e,s)<r+(s.kind==='home'||s.kind==='camp'||s.kind==='ruin'?2.6:1.45)||
+      (s.kind==='home'||s.kind==='camp'||s.kind==='ruin')&&dist(e,{x:s.x,z:s.z-2.15})<r+(s.kind==='home'?4.4:3))||
+    l.regions.some(g=>(g.kind==='city'||g.kind==='village')&&dist(e,g)<r+3.6)||
     w.village.plots.some(p=>dist(e,p)<=r+2.7)||w.divine.groves.some(p=>dist(e,p)<r+1)||
     w.actors.some(a=>dist(e,a.spawn)<barrier(e)+.35)
 }

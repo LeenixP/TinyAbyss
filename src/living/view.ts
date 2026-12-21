@@ -4,7 +4,7 @@ import { createScenery } from './scenery'
 import type { World } from './adventure'
 import {aimAt,centerOf,fordNames,impactRadius,invalidTarget,powers,strikes,type Power} from './divine'
 import {tints} from './powers-ui'
-import { fordSite,height, type Land, type Point } from './map'
+import { fordSite,height,knownCell,WORLD,KNOWN_W, type Land, type Point } from './map'
 import type { Loaded } from './save'
 
 const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(x,max))
@@ -114,15 +114,15 @@ export class View {
   private get aspectFactor(){return Math.max(1,this.W/this.H*.83)}
   wheel(delta:number){
     if(this.mode==='atlas'){this.mode='free';this.zoom=this.width/this.aspectFactor}
-    this.zoom=clamp(this.zoom*Math.exp(clamp(delta,-180,180)*.002),7,62)
+    this.zoom=clamp(this.zoom*Math.exp(clamp(delta,-180,180)*.002),7,118)
   }
   drag(dx:number,dy:number){
     this.mode='free'
     this.zoom=this.width/this.aspectFactor
     const a=this.unproject(0,0,0),b=this.unproject(dx,dy,0)
     this.dest.copy(this.center)
-    this.dest.x=clamp(this.dest.x+a.x-b.x,-23,23)
-    this.dest.z=clamp(this.dest.z+a.z-b.z,-15,15)
+    this.dest.x=clamp(this.dest.x+a.x-b.x,WORLD.minX,WORLD.maxX)
+    this.dest.z=clamp(this.dest.z+a.z-b.z,WORLD.minZ,WORLD.maxZ)
     this.center.copy(this.dest)
   }
   private unproject(x:number,y:number,h:number){
@@ -257,7 +257,8 @@ export class View {
     }
     const scale=1-Math.exp(-delta*9)
     const overview=this.mode==='atlas'
-    const frame=Math.min(90,Math.max(61,43*W/Math.max(200,H-154)))
+    const spanX=WORLD.maxX-WORLD.minX+8,spanZ=WORLD.maxZ-WORLD.minZ+8
+    const frame=Math.max(spanX,spanZ*W/Math.max(180,H-154))*1.02
     this.width+=((overview?frame:this.zoom*this.aspectFactor)-this.width)*scale
     const watched=this.mode!=='watch'?null:this.watchId===w.society.merchant.id?w.society.merchant:
       this.watchId===w.village.npc.id?w.village.npc:w.actors[this.watchId-1]
@@ -307,7 +308,7 @@ export class View {
       g.beginPath()
       for(let i=0;i<known.length;i++){
         if(known[i])continue
-        const x=(i%24)*2-24,z=Math.floor(i/24)*2-16
+        const x=WORLD.minX+(i%KNOWN_W)*2,z=WORLD.minZ+Math.floor(i/KNOWN_W)*2
         for(const [dx,dz] of [[0,0],[2,0],[2,2],[0,2]]){
           const p=this.project({x:x+dx,z:z+dz},.3)
           if(dx===0&&dz===0)g.moveTo(p.x,p.y)
@@ -324,6 +325,18 @@ export class View {
       g.stroke();g.setLineDash([])
       const p=this.project(w.goal)
       dot(p.x,p.y,8,'#ffbe3750','#ffefa1')
+    }
+    if(wide){
+      g.textAlign='center';g.textBaseline='middle';g.font='600 10px "Microsoft YaHei",sans-serif'
+      for(const r of this.land.regions){
+        if(r.kind==='valley')continue
+        const cell=knownCell(r.x,r.z)
+        if(cell<0||!known[cell])continue
+        const p=this.project(r,2.1),label=r.name
+        const wlabel=Math.ceil(g.measureText(label).width)+10
+        g.fillStyle='rgba(8,24,31,.64)';g.fillRect(p.x-wlabel/2,p.y-8,wlabel,16)
+        g.fillStyle='#eaf4de';g.fillText(label,p.x,p.y+.5)
+      }
     }
     g.textAlign='center';g.textBaseline='middle'
     g.font='bold 11px "Microsoft YaHei",sans-serif'

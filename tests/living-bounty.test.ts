@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld,step} from '../src/living/adventure'
 import {aimAt,cast,consumeBounty,knownBounty,miracleInput} from '../src/living/divine'
-import {makeLand,fordSite} from '../src/living/map'
+import {makeLand,fordSite,KNOWN_CELLS} from '../src/living/map'
 import {encode,restore} from '../src/living/save'
 import {replay} from '../src/living/cognition'
 
-const known=Array(384).fill(0)
+const known=Array(KNOWN_CELLS).fill(0)
 test('丰林和矿脉仅恢复匹配的采集点，亲眼发现后才记住额外产出，三轮耗尽',()=>{
   const land=makeLand(42),w=createWorld(land)
   for(const kind of ['forest','vein'] as const){

@@ -1,12 +1,12 @@
 import { createWorld, capacity, load, type World, type Actor } from './adventure'
-import { makeLand, setFords, type Point, type Land, dist } from './map'
+import { makeLand, setFords, KNOWN_W, KNOWN_H, KNOWN_CELLS, LEGACY_SITE_COUNT, WORLD, insideWorld, type Point, type Land, dist } from './map'
 import { fordMask, miracleInput, newDivine, validDivine, migrateDivine, restoreEarth } from './divine'
 import { validateVillage } from './village-save'
 import {migrateBrush} from './divine'
 import {loadTerrain,terrainConnected} from './earth'
 
 import { validSociety } from './society'
-import { goals,kinds,adviceIds,type Mind } from './mind'
+import { goals,kinds,adviceIds,surveyCount,type Mind } from './mind'
 import { backfill,validateChronicle } from './chronicle'
 
 export const KEY='tiny-abyss.living.2'
@@ -16,19 +16,26 @@ export const MAX_SAVE_BYTES=400000
 export type Journey={w:World,known:number[],id?:string}
 export type Loaded=Journey & {land:Land}
 export function chart(known:number[],p:Point){
-  const x=Math.floor((p.x+24)/2),z=Math.floor((p.z+16)/2)
-  for(let j=Math.max(0,z-3);j<Math.min(16,z+4);j++)
-    for(let i=Math.max(0,x-3);i<Math.min(24,x+4);i++)
-      if((i*2-23-p.x)**2+(j*2-15-p.z)**2<29)known[j*24+i]=1
+  const x=Math.floor((p.x-WORLD.minX)/2),z=Math.floor((p.z-WORLD.minZ)/2)
+  for(let j=Math.max(0,z-3);j<Math.min(KNOWN_H,z+4);j++)
+    for(let i=Math.max(0,x-3);i<Math.min(KNOWN_W,x+4);i++){
+      const u=WORLD.minX+i*2+1,v=WORLD.minZ+j*2+1
+      if((u-p.x)**2+(v-p.z)**2<29)known[j*KNOWN_W+i]=1
+    }
 }
 export function encode({w,known,id}:Journey){
-  return JSON.stringify({format:'TinyAbyss/Living',version:6,id,w,known})
+  return JSON.stringify({format:'TinyAbyss/Living',version:7,id,w,known})
 }
 const uint=(n:number,max=0xffffffff,min=0)=>Number.isInteger(n)&&n>=min&&n<=max
 const real=(n:number,min=0,max=1e10)=>Number.isFinite(n)&&n>=min&&n<=max
-const point=(p:Point)=>p && real(p.x,-22,22)&&real(p.z,-14,14)
+const point=(p:Point)=>p && real(p.x,-44,44)&&real(p.z,-28,28)&&insideWorld(p)
 const label=(s:string)=>typeof s==='string'&&s.length<100&&!/[<>]/.test(s)
 function check(ok:unknown):asserts ok {if(!ok)throw new Error('无法识别或已损坏的松灯谷存档')}
+function migrateKnown(old:number[]){
+  const next=Array(KNOWN_CELLS).fill(0)
+  for(let j=0;j<16;j++)for(let i=0;i<24;i++)if(old[j*24+i])next[(j+6)*KNOWN_W+(i+10)]=1
+  return next
+}
 function validateUnit(a:Actor,base:Actor,w:World){
   check(point(a)&&point(a.spawn)&&dist(a.spawn,base.spawn)<.001&&point(a.aim))
   check(a.id===base.id&&a.kind===base.kind&&real(a.facing,-10,10))
@@ -45,7 +52,7 @@ function validateMind(w:World){
   const time=(v:number)=>real(v,0,w.time)
   const score=(v:number)=>uint(v,100)
   const goal=(id:string)=>typeof id==='string'&&Object.hasOwn(goals,id)
-  const list=(ids:number[],max:number)=>Array.isArray(ids)&&ids.every(v=>uint(v,max))&&new Set(ids).size===ids.length
+  const list=(ids:number[],max:number)=>Array.isArray(ids)&&ids.length<=max+1&&ids.every(v=>uint(v,max))&&new Set(ids).size===ids.length
   check(m&&m.traits&&m.needs)
   const {courage,curiosity,kindness,independence}=m.traits
   const {safety,home,discovery,friendship}=m.needs
@@ -55,7 +62,7 @@ function validateMind(w:World){
   check([m.returning,m.notifications,m.reconsider].every(v=>typeof v==='boolean'))
   check([m.moodUntil,m.lightUntil,m.nextAsk,m.quietUntil,m.voiceUntil].every(t=>real(t,0,w.time+500)))
   check(time(m.started)&&real(m.lastDanger,-100,w.time)&&real(m.lastNeed,-1,w.time))
-  check(list(m.visited,1)&&list(m.surveyed,11)&&strings(m.options,4)&&m.options.every(k=>adviceIds.some(a=>a===k)))
+  check(list(m.visited,1)&&list(m.surveyed,surveyCount-1)&&strings(m.options,4)&&m.options.every(k=>adviceIds.some(a=>a===k)))
   check(['often','normal','major','silent','auto'].includes(m.frequency))
   check(['dialogue','major','discovery','plan'].includes(m.event))
   check(m.question===null||label(m.question.text)&&real(m.question.until,w.time,w.time+27))
@@ -76,10 +83,12 @@ export function restore(raw:string):Loaded{
     check(!/^(?:api[_-]?key|authorization|bearer|__proto__)$/i.test(key))
     return value
   })
-  check(data?.format==='TinyAbyss/Living'&&[1,2,3,4,5,6].includes(data.version))
-  const {w,known,id}=data as Journey
+  check(data?.format==='TinyAbyss/Living'&&[1,2,3,4,5,6,7].includes(data.version))
+  const {w,id}=data as Journey
+  const legacy=data.version<7
+  check(Array.isArray(data.known)&&data.known.length===(legacy?384:KNOWN_CELLS)&&data.known.every((n:number)=>n===0||n===1))
+  const known=legacy?migrateKnown(data.known):data.known
   check(id===undefined||data.version>=3&&typeof id==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id))
-  check(Array.isArray(known)&&known.length===384&&known.every(n=>n===0||n===1))
   check(w&&uint(w.seed)&&uint(w.rng)&&real(w.time)&&real(w.restUntil))
   const land=makeLand(w.seed),base=createWorld(land)
   check(uint(w.level,3,1)&&uint(w.rank,6,1)&&uint(w.xp,w.rank*10-1))
@@ -88,9 +97,11 @@ export function restore(raw:string):Loaded{
   check(w.weapon==='sword'||w.weapon==='bow'&&w.bow)
   for(const s of [w.stock,w.bag])check(s&&[s.wood,s.ore,s.herb,s.gold].every(v=>uint(v)))
   check(load(w)<=capacity(w))
-  check(Array.isArray(w.sites)&&w.sites.length===land.sites.length&&w.sites.every(s=>typeof s.seen==='boolean'&&real(s.readyAt)))
+  const expectedSites=legacy?LEGACY_SITE_COUNT:land.sites.length
+  check(Array.isArray(w.sites)&&w.sites.length===expectedSites&&w.sites.every(s=>typeof s.seen==='boolean'&&real(s.readyAt)))
   check(uint(w.site,w.sites.length-1,-1)&&(w.goal===null||point(w.goal)))
   check(w.site<0||w.goal&&dist(w.goal,land.sites[w.site])<.001)
+  if(legacy)for(const s of land.sites.slice(LEGACY_SITE_COUNT))w.sites.push({seen:false,readyAt:0})
   check(Array.isArray(w.actors)&&w.actors.length===base.actors.length)
   validateUnit(w.hero,base.hero,w)
   w.actors.forEach((a,i)=>validateUnit(a,base.actors[i],w))

@@ -3,13 +3,13 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {createWorld,step} from '../src/living/adventure'
 import {cast,aimAt} from '../src/living/divine'
-import {makeLand,route,walkable,refreshLand,clearLine} from '../src/living/map'
+import {makeLand,route,walkable,refreshLand,clearLine,KNOWN_CELLS} from '../src/living/map'
 import {restore,encode} from '../src/living/save'
 import {door} from '../src/living/village-types'
 
 const samples=[]
 for(const seed of [42,7,123,2,987,99]){
-  const land=makeLand(seed),w=createWorld(land),known=Array(384).fill(0)
+  const land=makeLand(seed),w=createWorld(land),known=Array(KNOWN_CELLS).fill(0)
   const totals={seed,hill:0,path:0,pond:0,restore:0,rejected:0,checks:0,reachable:0,steps:0}
   let state=seed
   const next=()=>(state=Math.imul(state,1664525)+1013904223>>>0)/4294967296

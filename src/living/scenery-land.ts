@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Masonry, randomStream, tint, type XYZ } from '../engine/scene/masonry'
-import { earthAt,originalGround, ground, river, roadDistance, type Land, type Point } from './map'
+import { earthAt,originalGround, ground, isWater, regionAt, river, roadDistance, VIEW, type Land, type Point } from './map'
 import { beam } from './scenery-kit'
 
 const tau = 2*Math.PI
@@ -10,12 +10,13 @@ const clamp = (v:number) => Math.max(0,Math.min(1,v))
  * 包围盒由实际顶点确定，镜头近看时可跳过远处山林。 */
 export function partition(root:T.Group, mesh:T.Mesh){
   const vertices=mesh.geometry.getAttribute('position')
-  const cells=Array.from({length:12},()=>({indices:[] as number[],box:new T.Box3()}))
+  const tile=12,cols=Math.ceil((VIEW.maxX-VIEW.minX)/tile),rows=Math.ceil((VIEW.maxZ-VIEW.minZ)/tile)
+  const cells=Array.from({length:cols*rows},()=>({indices:[] as number[],box:new T.Box3()}))
   const p=new T.Vector3()
   for(let i=0;i<vertices.count;i+=3){
-    const x=Math.max(0,Math.min(3,Math.floor(vertices.getX(i)/12+2)))
-    const z=Math.max(0,Math.min(2,Math.floor(vertices.getZ(i)*3/32+1.5)))
-    const {indices,box}=cells[x+z*4]
+    const x=Math.max(0,Math.min(cols-1,Math.floor((vertices.getX(i)-VIEW.minX)/tile)))
+    const z=Math.max(0,Math.min(rows-1,Math.floor((vertices.getZ(i)-VIEW.minZ)/tile)))
+    const {indices,box}=cells[x+z*cols]
     indices.push(i,i+1,i+2)
     for(let j=i;j<i+3;j++)box.expandByPoint(p.fromBufferAttribute(vertices,j))
   }
@@ -24,52 +25,66 @@ export function partition(root:T.Group, mesh:T.Mesh){
     for(const [name,attribute] of Object.entries(mesh.geometry.attributes))geo.setAttribute(name,attribute)
     geo.setIndex(indices)
     geo.boundingSphere=box.getBoundingSphere(new T.Sphere())
-    const tile=new T.Mesh(geo,mesh.material)
-    tile.receiveShadow=mesh.receiveShadow
-    tile.castShadow=mesh.castShadow
-    root.add(tile)
+    const tileMesh=new T.Mesh(geo,mesh.material)
+    tileMesh.receiveShadow=mesh.receiveShadow
+    tileMesh.castShadow=mesh.castShadow
+    root.add(tileMesh)
   }
 }
-
 /** 每个坡面采样一次高度与固有色。岸线、草甸和道路共用相邻顶点，
  * 让路径沿地面自然起伏，避免叠放平面造成的闪烁。 */
 export function meadow(land: Land, m: Masonry) {
   const r=m.random, p:number[]=[], rgb:number[]=[]
   const humus = 0x905a41, basalt = 0x4d5963
-  const shadow = [...land.trees,...land.rocks,...land.sites]
+  const halfX=Math.round((VIEW.maxX-VIEW.minX)/.8),halfZ=Math.round((VIEW.maxZ-VIEW.minZ)/.8)
+  const shadows=new Map<number,Point[]>()
+  const skey=(x:number,z:number)=>Math.floor(x/2)+Math.floor(z/2)*64
+  for(const o of [...land.trees,...land.rocks,...land.sites]){
+    const k=skey(o.x,o.z)
+    if(!shadows.has(k))shadows.set(k,[])
+    shadows.get(k)!.push(o)
+  }
   function sample(i:number,j:number){
-    const x=i*.4+(Math.abs(i)===60?0:r()*.22-.11)
-    const z=j*.4+(Math.abs(j)===40?0:r()*.22-.11)
-    const y=ground(land,x,z), bank=Math.abs(x-river(land,z))
+    const x=i*.4+(Math.abs(i)===halfX?0:r()*.22-.11)
+    const z=j*.4+(Math.abs(j)===halfZ?0:r()*.22-.11)
+    const y=ground(land,x,z), bank=Math.abs(x-river(land,z)), region=regionAt(land,{x,z})
     const road=roadDistance(land,x,z)
     const w=.19*Math.sin(x*1.7+z*.26)+.15*Math.sin(z*1.94-x*.89)+.35*Math.sin(x*.67+z*.94)
     const c=new T.Color(0x67af58).lerp(new T.Color(0xb6cb67),clamp(.47+w))
     const cold=clamp((-z*.54+x*.44-4+w*2)*.2)
     c.lerp(new T.Color(0x51928b),cold)
     c.lerp(new T.Color(0x768f3e),clamp((z-6)*.16+.36*w))
-    c.lerp(new T.Color(0x54784b),clamp(y-1.15))
+    if(region?.kind==='forest')c.lerp(new T.Color(0x347a50),.38)
+    else if(region?.kind==='mountain')c.lerp(new T.Color(0x7d8d92),clamp((y-1.05)*.28))
+    else if(region?.kind==='grass')c.lerp(new T.Color(0xb7c45e),.25)
+    else if(region?.kind==='wild')c.lerp(new T.Color(0x737b48),.32)
+    else if(region?.kind==='camp'||region?.kind==='ruin')c.lerp(new T.Color(0x8a8061),.28)
+    else if(region?.kind==='city'||region?.kind==='village')c.lerp(new T.Color(0xa9b478),.24)
+    c.lerp(new T.Color(0x54784b),clamp((y-1.15)*.62))
     c.lerp(new T.Color(0xd9b877),clamp((2.3-bank)*3.5))
-    if(road<1.26)c.lerp(new T.Color(0xe7bf7c),clamp((.97-road+.1*w)*2.95))
-    // 低占用关闭动态阴影时仍保留脚底接触和林下色差。
-    let shade = 1
-    for(const o of shadow){
-      if(Math.abs(x-o.x)>1.52 || Math.abs(z-o.z)>1.52)continue
-      const d=(x-o.x-.21)**2+(z-o.z+.17)**2
-      shade=Math.min(shade,.56+d*.29)
+    if(region?.kind==='lake'){
+      const q=Math.hypot(x-region.x,z-region.z)/region.radius
+      c.lerp(new T.Color(0xd8bd7f),clamp((1.34-q)*2.5))
     }
+    if(road<1.26)c.lerp(new T.Color(0xe7bf7c),clamp((.97-road+.1*w)*2.95))
+    let shade = 1
+    const ix=Math.floor(x/2),iz=Math.floor(z/2)
+    for(let oz=iz-1;oz<=iz+1;oz++)for(let ox=ix-1;ox<=ix+1;ox++)
+      for(const o of shadows.get(ox+oz*64)??[]){
+        if(Math.abs(x-o.x)>1.52||Math.abs(z-o.z)>1.52)continue
+        const d=(x-o.x-.21)**2+(z-o.z+.17)**2
+        shade=Math.min(shade,.56+d*.29)
+      }
     c.multiplyScalar(shade*(.95+r()*.12))
     return { xyz:[x,y,z] as XYZ,c }
   }
   type Sample = ReturnType<typeof sample>
   const tri=(a:Sample,b:Sample,c:Sample) => {
-    for(const v of [a,b,c]){
-      p.push(...v.xyz)
-      rgb.push(v.c.r,v.c.g,v.c.b)
-    }
+    for(const v of [a,b,c]){p.push(...v.xyz);rgb.push(v.c.r,v.c.g,v.c.b)}
   }
   function edge(a:XYZ,b:XYZ){
     const [x,y,z]=a,[u,h,v]=b
-    if(Math.abs((u+x)*.5-river(land,z))<1.64)return
+    if(isWater(land,(u+x)*.5,(v+z)*.5))return
     m.quad(a,b,[u,h-.31,v],[x,y-.31,z],m.vary(humus,.08),.88)
     m.quad([x,y-.31,z],[u,h-.31,v],[u,-2.1,v],[x,-2.1,z],m.vary(basalt,.12),.66)
     if(r()>.37 || Math.abs(x-river(land,z))<1.8)return
@@ -77,15 +92,14 @@ export function meadow(land: Land, m: Masonry) {
     m.rock(x,y-depth*.53,z,.65+r()*.75,depth,1.04,m.vary(basalt,.28),[r()*.11,r(),r()*.13])
   }
   let prev:Sample[]=[]
-  for(let j=-40;j<=40;j++){
-    const row=Array.from({length:121},(_,i)=>sample(i-60,j))
-    for(let i=0;i<=120;i++){
-      if(Math.abs(j)===40&&i>0)edge(row[i-1].xyz,row[i].xyz)
-      if(prev.length&&(i===0||i===120))edge(prev[i].xyz,row[i].xyz)
+  for(let j=-halfZ;j<=halfZ;j++){
+    const row=Array.from({length:halfX*2+1},(_,i)=>sample(i-halfX,j))
+    for(let i=0;i<row.length;i++){
+      if(Math.abs(j)===halfZ&&i>0)edge(row[i-1].xyz,row[i].xyz)
+      if(prev.length&&(i===0||i===row.length-1))edge(prev[i].xyz,row[i].xyz)
       if(!prev.length||!i)continue
       const a=prev[i-1],b=prev[i],c=row[i],d=row[i-1]
-      if(r()<.5){tri(a,d,c);tri(a,c,b)}
-      else {tri(a,d,b);tri(b,d,c)}
+      if(r()<.5){tri(a,d,c);tri(a,c,b)}else{tri(a,d,b);tri(b,d,c)}
     }
     prev=row
   }
@@ -97,7 +111,6 @@ export function meadow(land: Land, m: Masonry) {
   mesh.receiveShadow=true
   return mesh
 }
-
 function fir(m: Masonry, x:number, y:number, z:number, h:number) {
   const r=m.random,s=h*.34
   m.cylinder(x,y+h*.21,z,s*.2,s*.1,h*.55,6,0x704433)
@@ -220,8 +233,11 @@ export function bindWoods(land:Land,canopy:T.Mesh,spans:ReturnType<typeof woods>
 
 export function details(land:Land, m:Masonry) {
   const r=m.random
-  for(let i=0;i<2300;i++){
-    const x=r()*47.8-23.9,z=r()*31.8-15.9
+  for(let i=0;i<5600;i++){
+    const x=r()*92-46,z=r()*60-30
+    if(isWater(land,x,z))continue
+    const region=regionAt(land,{x,z})
+    if(region&&(region.kind==='city'||region.kind==='village')&&Math.hypot(x-region.x,z-region.z)<region.radius*.58)continue
     const road=roadDistance(land,x,z),bank=Math.abs(x-river(land,z))
     if(bank<1.57) continue
     const y=ground(land,x,z)
@@ -232,7 +248,7 @@ export function details(land:Land, m:Masonry) {
       continue
     }
     const h=.1+r()*.19
-    const col=m.vary(r()>.5?0x609b42:0xaac945,.25)
+    const col=m.vary(region?.kind==='mountain'?0x7f9a65:r()>.5?0x609b42:0xaac945,.25)
     for(let j=0;j<4;j++) {
       const a=x+(r()-.5)*.29,b=z+(r()-.5)*.27
       m.tri([a-.042,y-.04,b],[a+r()*.19-.07,y+h*(.55+r()*.7),b+r()*.15-.04],[a+.042,y-.04,b+.06],col)
@@ -243,9 +259,10 @@ export function details(land:Land, m:Masonry) {
     }
   }
   // 芦苇、睡莲与卵石按河岸取样，桥下不种高草。
-  for(let i=0;i<115;i++){
-    const z=r()*31.28-15.64
-    if(land.bridges.some(b=>Math.abs(z-b.z)<1.64))continue
+  const spans=[...land.bridges,...land.farBridges]
+  for(let i=0;i<235;i++){
+    const z=r()*59.2-29.6
+    if(spans.some(b=>Math.abs(z-b.z)<1.64))continue
     const sign=r()>.5?1:-1
     const x=river(land,z)+sign*(1.48+r()*.27)
     if(r()>.45){
@@ -264,16 +281,16 @@ export function details(land:Land, m:Masonry) {
     }
   }
 }
-
 /** 水纹沿河心的局部 UV 流动。与地表相交形成浅滩。 */
 export function stream(land:Land){
-  const p:number[]=[],uv:number[]=[],indices:number[]=[]
-  for(let i=0;i<=129;i++){
-    const z=Math.min(16,i*.25-16),x=river(land,z)
+  const mesh=new T.Group(),p:number[]=[],uv:number[]=[],indices:number[]=[]
+  const segments=Math.round((VIEW.maxZ-VIEW.minZ)/.25)
+  for(let i=0;i<=segments+1;i++){
+    const z=Math.min(VIEW.maxZ,VIEW.minZ+i*.25),x=river(land,z)
     for(const side of [-1,1]){
-      const w=i===129?1.46:i===128||i===0?1.74:2.04
-      p.push(x+side*w,i===129?-2.18:0,z)
-      uv.push(side*w,i===129?18.18:z)
+      const w=i===segments+1?1.46:i===segments||i===0?1.74:2.04
+      p.push(x+side*w,i===segments+1?-2.18:0,z)
+      uv.push(side*w,i===segments+1?18.18:z)
     }
     const j=i*2
     if(i>0)indices.push(j-2,j,j+1,j+1,j-1,j-2)
@@ -310,9 +327,19 @@ export function stream(land:Land){
       }
     `
   })
-  return {mesh:new T.Mesh(geometry,material),time,day}
+  mesh.add(new T.Mesh(geometry,material))
+  for(const r of land.regions)if(r.kind==='lake'){
+    const lake=new T.CircleGeometry(1,48),pos=lake.attributes.position,tex=lake.attributes.uv
+    for(let i=0;i<pos.count;i++)tex.setXY(i,pos.getX(i)*1.7,pos.getY(i)*1.7)
+    tex.needsUpdate=true
+    const surface=new T.Mesh(lake,material)
+    surface.rotation.x=-Math.PI/2
+    surface.position.set(r.x,-.18,r.z)
+    surface.scale.set(r.radius*.94,r.radius*.76,1)
+    mesh.add(surface)
+  }
+  return {mesh,time,day}
 }
-
 /** 仅夜间绘制一批萤火和桥灯光晕，低占用不启用。 */
 export function nightLights(land:Land){
   const points:number[]=[],phases:number[]=[],r=randomStream(land.seed+18)
@@ -320,7 +347,7 @@ export function nightLights(land:Land){
     points.push(x+.63,ground(land,x,z)+.94,z+.62)
     phases.push(r()*tau)
   }
-  for(const {x,z} of land.bridges)for(const s of [-1,1])for(const i of [-1,1]){
+  for(const {x,z} of [...land.bridges,...land.farBridges])for(const s of [-1,1])for(const i of [-1,1]){
     points.push(x+i*2.46,1.45,z+s*1.24)
     phases.push(-1)
   }

@@ -5,12 +5,12 @@ import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {createWorld,DT,step} from '../src/living/adventure'
 import {cast,fordMask,validDivine} from '../src/living/divine'
-import {clearLine,dist,fordSite,makeLand,nearestLand,river,route,setFords,walkable,type Point} from '../src/living/map'
+import {clearLine,dist,fordSite,makeLand,nearestLand,river,route,setFords,walkable,type Point,KNOWN_CELLS} from '../src/living/map'
 import {chart,encode,restore} from '../src/living/save'
 
 const seconds=220,period=80
 function probe(seed:number){
-  const land=makeLand(seed),w=createWorld(land),known=Array(384).fill(0)
+  const land=makeLand(seed),w=createWorld(land),known=Array(KNOWN_CELLS).fill(0)
   const actors=[w.hero,...w.actors,w.society.merchant,w.village.npc]
   const sites=[0,1,2].map(id=>fordSite(land,id))
   const inFord=new Map<number,number>()

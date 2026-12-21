@@ -17,7 +17,7 @@ test('生成可重放，所有地标都能走到，过河只能走桥面',()=>{
           const x=a.x+(b.x-a.x)*j/100,z=a.z+(b.z-a.z)*j/100
           if(Math.abs(x-river(land,z))<1.45){
             crossed=true
-            assert.ok(land.bridges.some(c=>Math.abs(c.z-z)<1.2))
+            assert.ok([...land.bridges,...land.farBridges].some(c=>Math.abs(c.z-z)<1.2))
           }
         }
         a=b

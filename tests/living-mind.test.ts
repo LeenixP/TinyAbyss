@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWorld,step,type World } from '../src/living/adventure'
-import { makeLand } from '../src/living/map'
+import { makeLand,KNOWN_CELLS} from '../src/living/map'
 import { encode,restore } from '../src/living/save'
 import { oracle,answer,setFrequency } from '../src/living/oracle'
 import { remember, dangerAt, availableGoals, riskThreshold } from '../src/living/mind'
-const l=makeLand(42),fresh=()=>createWorld(l),known=Array(384).fill(0)
+const l=makeLand(42),fresh=()=>createWorld(l),known=Array(KNOWN_CELLS).fill(0)
 function run(w:World,n:number){for(let i=0;i<n*30;i++)step(w,l)}
 test('人格影响风险，同一人格及输入可重演，出发前不知道遗庭',()=>{
   const w=fresh(),other=fresh()
@@ -63,6 +63,7 @@ test('危险记忆改变再次出发的准备，弱经历被淘汰，读档保�
 test('第一阶段合法档清除直接指令并保留已有成就，拒绝异常心智数据',()=>{
   const old=JSON.parse(encode({w:fresh(),known}))
   old.version=1
+  old.known=Array(384).fill(0);old.w.sites=old.w.sites.slice(0,13)
   delete old.w.village
   delete old.w.mind;delete old.w.society;delete old.w.chronicle;delete old.w.divine
   Object.assign(old.w,{auto:false,manual:true,focus:1,goal:{x:2,z:2},bow:true,kills:9})

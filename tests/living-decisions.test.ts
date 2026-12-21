@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWorld, step } from '../src/living/adventure'
-import { makeLand } from '../src/living/map'
+import { makeLand,KNOWN_CELLS} from '../src/living/map'
 import { applyCandidate, makeRequest, replay, Cognition } from '../src/living/cognition'
 import { LocalDecisionProvider, MockDecisionProvider } from '../src/living/decision'
 import { answer, oracle } from '../src/living/oracle'
@@ -61,7 +61,7 @@ test('只补充当前轮的洛安答复，不占用事件独白。神谕历史�
   assert.ok(markdown(w).includes(merged))
   assert.deepEqual([w.mind.goal,w.mind.plan,w.mind.trust,w.mind.advice,w.hero],before)
   assert.equal(applyCandidate(w,land,req,{task:'dialogue',message}),false)
-  assert.deepEqual(restore(encode({w,known:Array(384).fill(0)})).w,w)
+  assert.deepEqual(restore(encode({w,known:Array(KNOWN_CELLS).fill(0)})).w,w)
   assert.deepEqual(replay(land,w.mind.records,Math.round(w.time*30)),w)
   const next=oracle(w,land)[0]
   const reply=answer(w,land,next.id)

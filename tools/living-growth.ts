@@ -2,7 +2,7 @@
 import {writeFile,mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {createWorld,step} from '../src/living/adventure'
-import {makeLand,route,walkable} from '../src/living/map'
+import {makeLand,route,walkable,KNOWN_CELLS} from '../src/living/map'
 import {door} from '../src/living/village-types'
 import {encode,restore} from '../src/living/save'
 
@@ -11,7 +11,7 @@ const dir='.tmp/v2/reports'
 const duration=process.argv.includes('--long')?21600:3600
 const fmt=(x:number)=>+x.toFixed(2)
 function run(seed:number){
-  const l=makeLand(seed),w=createWorld(l),v=w.village,h=w.hero,n=v.npc,known=Array(384).fill(0)
+  const l=makeLand(seed),w=createWorld(l),v=w.village,h=w.hero,n=v.npc,known=Array(KNOWN_CELLS).fill(0)
   const actions:Record<string,number>={},farmer:Record<string,number>={},failures:Record<string,number>={}
   const progress:{time:number,kind:string,level:number}[]=[],marks=[] as object[]
   const gathered={wood:0,herb:0,ore:0,gold:0}

@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {createWorld,step} from '../src/living/adventure'
 import {cast,aimAt,invalidTarget} from '../src/living/divine'
-import {clearLine,ground,makeLand,route,walkable,refreshLand} from '../src/living/map'
+import {clearLine,ground,makeLand,route,walkable,refreshLand,gridSlot,fordSite,KNOWN_CELLS} from '../src/living/map'
 import {encode,restore} from '../src/living/save'
 import {replay} from '../src/living/cognition'
 import {legalPlot,syncPlots} from '../src/living/village-land'
 
-const known=Array(384).fill(0)
+const known=Array(KNOWN_CELLS).fill(0)
 test('种子 123 改地后读档，守望塔清掉的树不再挡住林鹿，塔身仍不可穿越',()=>{
   const l=makeLand(123),w=createWorld(l),deer=w.actors[0]
   assert.ok(cast(w,l,aimAt(w,l,'pond',{x:-17.5,z:10.5},1.5)))
@@ -25,24 +25,27 @@ test('种子 123 改地后读档，守望塔清掉的树不再挡住林鹿，塔
 })
 test('种子 7 南滩沉降后保留已倒下的狼，仍要求活物和重生点可通行',()=>{
   const l=makeLand(7),w=createWorld(l)
-  cast(w,l,{kind:'creative',enabled:true})
-  for(let i=0;i<=1600;i++){
-    if(i%80===0){
-      const id=i/80%3
-      cast(w,l,{kind:w.divine.fords[id]<0?'ford':'sink',id})
-    }
-    if(i<1600)step(w,l)
-  }
-  const fallen=w.actors.find(a=>!a.hp&&!walkable(l,a.x,a.z))!
-  assert.ok(fallen)
+  assert.ok(cast(w,l,{kind:'ford',id:2}))
+  const p=fordSite(l,2),wolf=w.actors.find(a=>a.kind==='wolf')!
+  Object.assign(wolf,{x:p.x,z:p.z,route:[],target:-1,action:'idle'})
+  assert.ok(walkable(l,wolf.x,wolf.z))
+  assert.ok(cast(w,l,{kind:'bolt',x:p.x,z:p.z}))
+  for(let i=0;i<32;i++)step(w,l)
+  assert.equal(wolf.hp,0)
+  assert.ok(cast(w,l,{kind:'sink',id:2}))
+  assert.ok(!walkable(l,wolf.x,wolf.z))
   const b=restore(encode({w,known}))
   assert.deepEqual(b.w,w)
-  fallen.hp=1;fallen.action='idle'
-  assert.throws(()=>restore(encode({w,known})))
+  fallenCheck(b.w.actors,wolf.id)
+  const forged=structuredClone(w)
+  const acting=forged.actors.find(a=>a.id===wolf.id)!
+  acting.hp=1;acting.action='idle'
+  assert.throws(()=>restore(encode({w:forged,known})))
   for(let i=0;i<990;i++)step(b.w,b.land)
-  const wolf=b.w.actors.find(a=>a.id===fallen.id)!
-  assert.ok(walkable(b.land,wolf.x,wolf.z))
+  const revived=b.w.actors.find(a=>a.id===wolf.id)!
+  assert.ok(walkable(b.land,revived.x,revived.z))
 })
+function fallenCheck(actors:Array<{id:number,hp:number}>,id:number){assert.equal(actors.find(a=>a.id===id)!.hp,0)}
 test('山丘和池塘改变连续碰撞与通行图，平路减费，恢复地貌不损失旧路',()=>{
   for(const k of ['hill','pond','path'] as const){
     const l=makeLand(42),w=createWorld(l),p={x:-16,z:10},before=structuredClone(l)
@@ -52,7 +55,7 @@ test('山丘和池塘改变连续碰撞与通行图，平路减费，恢复地�
     assert.equal(err,'')
     assert.ok(cast(w,l,a))
     assert.equal(walkable(l,p.x,p.z),k==='path')
-    if(k==='path')assert.equal(l.costs[48*89+12],1)
+    if(k==='path')assert.equal(l.costs[gridSlot(-16,10)],1)
     else {
       assert.equal(ground(l,p.x,p.z)>h,k==='hill')
       assert.ok(!clearLine(l,{x:-18,z:10},{x:-14,z:10}))
@@ -67,7 +70,7 @@ test('山丘和池塘改变连续碰撞与通行图，平路减费，恢复地�
 test('拒绝占用与叠放，不扣星辉。笔刷避开工地，读档和神迹重演一致',()=>{
   const l=makeLand(42),w=createWorld(l)
   const old=structuredClone(w)
-  for(const p of [w.hero,l.sites[4],l.bridges[0],w.actors[2],{x:22,z:-13}]){
+  for(const p of [w.hero,l.sites[4],l.bridges[0],w.actors[2],{x:43.5,z:-27.5}]){
     assert.ok(!cast(w,l,aimAt(w,l,'hill',p,2)))
   }
   assert.deepEqual(w,old)

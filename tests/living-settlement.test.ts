@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld,step,type World} from '../src/living/adventure'
 import {aimAt,cast} from '../src/living/divine'
-import {dist,makeLand,type Land} from '../src/living/map'
+import {dist,makeLand,type Land,KNOWN_CELLS} from '../src/living/map'
 import {door} from '../src/living/village-types'
 import {bill,plot,shortage,usable} from '../src/living/village-plan'
 import {encode,restore} from '../src/living/save'
@@ -47,7 +47,7 @@ test('同一工程的扣款、路上、工地、完工按份记账，帮工不�
   assert.ok(v.raised&&v.spent.wood&&v.spent.ore)
 })
 
-const known=Array(384).fill(0)
+const known=Array(KNOWN_CELLS).fill(0)
 test('禾音与绮罗稳定往来才设粮亭，商人换址，干粮必须当面交割',()=>{
   const a=start(),{w,l}=a,v=w.village,n=v.npc,s=w.society
   until(a,()=>v.project==='market',2400)

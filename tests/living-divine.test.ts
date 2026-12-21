@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld,step,type World} from '../src/living/adventure'
-import {makeLand,dist,walkable,fordSite,type Land} from '../src/living/map'
+import {makeLand,dist,walkable,fordSite,type Land,KNOWN_CELLS} from '../src/living/map'
 import {cast,blessed,strikes} from '../src/living/divine'
 import {encode,restore} from '../src/living/save'
 import {replay} from '../src/living/cognition'
 
-const known=Array(384).fill(0)
+const known=Array(KNOWN_CELLS).fill(0)
 function fresh(){
   const land=makeLand(42)
   return {w:createWorld(land),land}
@@ -177,9 +177,10 @@ test('石道改变通路并可迁移，不能重复扣费；神力用尽后按�
 test('存档迁移和重演不泄漏地形，非法目标、篡改的神力和落点均被拒绝',()=>{
   const {w,land}=fresh()
   const old=JSON.parse(encode({w,known}))
+  old.known=Array(384).fill(0);old.w.sites=old.w.sites.slice(0,13)
   delete old.w.divine;delete old.w.village;old.version=3
   assert.deepEqual(restore(JSON.stringify(old)).w,w)
-  for(const x of [NaN,Infinity,26])assert.ok(!cast(w,land,{kind:'rain',x,z:0}))
+  for(const x of [NaN,Infinity,46])assert.ok(!cast(w,land,{kind:'rain',x,z:0}))
   assert.ok(!cast(w,land,{kind:'ford',id:3}))
   assert.equal(w.divine.light,8)
   run(w,land,119)
