@@ -1,5 +1,8 @@
 # Tiny Abyss 交接
 
+## v2.0 W01 · 2026-12-21
+
+接手时本地 main、v1.1 实验分支及对应远程跟踪引用均为 `6004064`，工作树干净。已从该提交切出独立分支。Node 24.15.0 执行 npm ci，`node --import tsx --test tests/living-map.test.ts` 两项通过。优先沿 [设计与队列](../docs/design/LIVING_WORLD.md) 实现 W02–W04。旧版不读取新世界，回退用原分支和原入口。
 ## v1.1 单房停止点 · 2026-12-21
 
 分支 `feature/v1.1-dynamic-combat`，最新代码 `2e4f8fa`，其后的文档检查点见 `git log -1`。main 保留 `66e28e1`，无发布、标签或推送。完整数据口径、命令和已知风险见[破围追射单房验收](../docs/reports/DYNAMIC_COMBAT.md)。以下各阶段记录按时间倒序保留。

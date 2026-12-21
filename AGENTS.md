@@ -2,6 +2,7 @@
 
 全程中文对话。每次在 Codex 中接手时先读 [当前任务](tasks/CURRENT.md) 与 [交接](tasks/HANDOFF.md)，核对分支、HEAD 和工作区，按任务 ID 定向读取。模型切换沿用同一队列。不要扫描依赖、构建目录或二进制素材。
 
+- v2 连续世界原型按[独立设计与队列](docs/design/LIVING_WORLD.md)接手。新增模拟、场景与会话放在 `src/living/`，不得把实验写入旧入口或读取、覆盖旧档。
 - [架构](docs/architecture/ARCHITECTURE.md)和[接口](docs/architecture/API.md)约束 `src/contracts/`、`src/engine/` 与 `tools/build.mjs`。未经授权禁止破坏性重构。兼容修复需附复现和回归。新模型优先组合已有部件。
 - `src/game/`、`src/ui/`、主入口、会话和工具遵守固定步进、存档校验、HUD 组件与命名契约。核心变动先写测试。模拟不读 DOM、系统时间或 Math.random，独占伤害结算。渲染只消费事件。
 - 扩展按[内容](docs/development/CONTENT_GUIDE.md)和[美术](docs/development/ART_GUIDE.md)指南小批实施。保留 ID、规则分派与旧档。基准在 `tests/fixtures/`，确认变化后才更新。[普通截图和实验](docs/development/STORAGE.md)写入 `.tmp/`。
