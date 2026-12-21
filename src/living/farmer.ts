@@ -115,11 +115,15 @@ function choose(w:World,l:Land){
   }
   const s=w.society,store=usable(w,'store')
   // 在谷仓晾制，给下一班商队送去干粮。路上不必停下来觅食，能先走过危险路段。
-  if(n.bread&&s.phase==='market'&&dist(n,s.merchant)<5&&s.safeUntil<=s.deadline){
+  const booth=usable(w,'market')
+  const atFair=booth&&s.phase==='market'&&dist(s.merchant,door(booth))<.1
+  const counter=atFair?door(booth):hut
+  if(n.bread&&s.phase==='market'&&dist(n,s.merchant)<(atFair?12:5)&&s.safeUntil<=s.deadline){
     n.goal='给过路人送干粮';n.thought='带上麦饼，绮罗就能趁天亮多走一段。'
-    if(!travel(w,l,hut,'给绮罗送麦饼','carry')&&dist(n,s.merchant)<1){
+    if(!travel(w,l,counter,atFair?'赶去粮亭交货':'给绮罗送麦饼','carry')&&dist(n,s.merchant)<1){
       n.bread--;n.parcels++
-      s.safeUntil=s.deadline+9
+      s.safeUntil=s.deadline+(atFair?18:9)
+      if(atFair)recordDay(w,'禾音在粮亭交付干粮，绮罗装好货便能多走一段安全路')
       recall(w,'绮罗把麦饼收进了行囊，答应赶早上路。')
       recordDay(w,'绮罗带上禾音烤的麦饼，商路有了补给')
       motion(w,'talk','向绮罗打听路况',3)
@@ -155,7 +159,7 @@ function choose(w:World,l:Land){
   n.goal=n.food>1?'把余粮换成钱':'等草甸返青'
   n.thought=n.food>1?'我得给自己留一份，余下的可以卖。':'种子不能吃。等草甸返青，再去看看。'
   if(!travel(w,l,hut,'回小筑看摊',n.food>1?'carry':'walk')){
-    if(n.coins>=6&&n.herb<3&&w.society.phase==='market'&&w.society.stocked&&w.society.cargo==='herb'){
+    if(n.coins>=6&&n.herb<3&&dist(n,s.merchant)<1&&w.society.phase==='market'&&w.society.stocked&&w.society.cargo==='herb'){
       w.society.stocked=false;n.coins-=6;n.herb+=3
       recall(w,'在绮罗的摊上买到三包药草。')
     }

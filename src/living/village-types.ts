@@ -1,10 +1,10 @@
 import type {Point} from './map'
 
-export const kinds=['house','field','store','bench','shrine','tower'] as const
+export const kinds=['house','field','store','bench','shrine','tower','market'] as const
 export type Kind=typeof kinds[number]
 export const names={
   house:['松木屋','石木暖居'],field:['麦田','梯田'],store:['储物棚','谷仓'],
-  bench:['工作台','木工坊'],shrine:['星愿龛'],tower:['守望塔']
+  bench:['工作台','木工坊'],shrine:['星愿龛'],tower:['守望塔'],market:['风铃粮亭']
 }
 export type Load={wood:number,ore:number}
 export type Plot=Point & Load & {

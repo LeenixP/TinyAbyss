@@ -6,9 +6,10 @@ import assert from 'node:assert/strict'
 const small=process.argv.includes('--small')
 const dir='.tmp/v2',root=pathToFileURL(dir+'/index.html').href
 const size=small?{width:320,height:360}:{width:480,height:540}
-const village=process.argv.includes('--village')
-const name=village?(small?'village-320-4x':'village-480-1x'):small?'oracle-320-4x':'oracle-480-1x'
-const duration=village?(small?470:1815):small?605:315
+const build=process.argv.includes('--build')
+const village=build||process.argv.includes('--village')
+const name=build?'house-480-1x':village?(small?'fair-320-4x':'fair-480-1x'):small?'oracle-320-4x':'oracle-480-1x'
+const duration=build?248:village?(small?474:1815):small?605:315
 const browser=await chromium.launch({channel:'chrome',headless:true,
   ignoreDefaultArgs:['--enable-unsafe-swiftshader','--allow-file-access-from-files','--disable-web-security']})
 try{
@@ -57,6 +58,11 @@ try{
   await writeFile(dir+'/reports/'+name+'.json',JSON.stringify({samples,events,errors}))
   assert.deepEqual(errors,[])
   assert.ok(samples.every(r=>!r.overflow))
-  assert.ok(samples.at(-1).trips>4&&samples.at(-1).t>duration*.9)
+  const lastSample=samples.at(-1)
+  assert.ok(lastSample.trips>4&&lastSample.t>duration*.9)
+  if(village){
+    assert.ok(lastSample.village.plots.some(([k,lv])=>k==='house'&&lv>=1))
+    if(!build)assert.ok(lastSample.t>=1800&&lastSample.village.exchanges>0)
+  }
   console.log('实录完成',name,samples.at(-1))
 }finally{await browser.close()}

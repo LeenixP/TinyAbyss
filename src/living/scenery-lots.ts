@@ -231,6 +231,30 @@ function sanctuary(m:Masonry,g:Masonry,stage:number){
   g.rock(0,1.482,.13,.883,1.289,.992,0x9fffee,[0,.4,.16],true)
 }
 
+function marketStall(m:Masonry,g:Masonry,stage:number){
+  truss(m,1.8,.94,.69)
+  if(stage<3)return
+  m.block(0,.48,.39,2,.55,.63,wood,.02)
+  m.block(0,.77,.39,2.17,.12,.74,honey,.02)
+  for(let j=-2;j<=2;j++){
+    const x=j*.392
+    m.cylinder(x,.93,.45,.14,.184,.2,7,dark)
+    for(const i of sides)m.rock(x+i*.07,1.06,.45,.17,.184,.179,j%2?0xce5035:0x90bb4f)
+  }
+  if(stage<4)return
+  // 青白相间的双坡篷布，临街挑檐挂一串黄铜铃。
+  for(let j=-3;j<=3;j++){
+    const x=j*.355,c=j%2?0x078886:0xffedbd
+    for(const s of sides)m.quad([x-.178,2.24,0],[x+.178,2.24,0],[x+.178,1.81,s*1.123],[x-.178,1.81,s*1.123],c)
+    m.block(x,1.69,1.096,.354,.237,.063,c,.015)
+  }
+  for(const x of [-.88,0,.88]){
+    beam(m,[x,1.63,1.08],[x,1.42,1.08],.03,brass)
+    g.cylinder(x,1.36,1.08,.096,.048,.119,6,brass)
+    g.rock(x,1.276,1.08,.06,.07,.06,0xffe188)
+  }
+}
+
 function watchtower(m:Masonry,g:Masonry,stage:number){
   truss(m,2.41,.673,.655)
   if(stage<3)return
@@ -261,6 +285,7 @@ export function lotModel(kind:Kind,level:number,stage:number){
       if(kind==='house')cabin(m,g,high,stage)
       else if(kind==='store')rack(m,g,high,stage)
       else if(kind==='bench')bench(m,g,high,stage)
+      else if(kind==='market')marketStall(m,g,stage)
       else if(kind==='tower')watchtower(m,g,stage)
       else sanctuary(m,g,stage)
     }

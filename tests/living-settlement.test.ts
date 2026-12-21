@@ -48,6 +48,39 @@ test('同一工程的扣款、路上、工地、完工按份记账，帮工不�
 })
 
 const known=Array(384).fill(0)
+test('禾音与绮罗稳定往来才设粮亭，商人换址，干粮必须当面交割',()=>{
+  const a=start(),{w,l}=a,v=w.village,n=v.npc,s=w.society
+  until(a,()=>v.project==='market',2400)
+  assert.ok(n.parcels>=5&&n.bond>=50&&s.trades>=6)
+  const booth=plot(w,'market')!
+  until(a,()=>booth.level&&s.phase==='market'&&dist(s.merchant,door(booth))<.1,900)
+  assert.ok(booth.uses&&v.history.some(e=>e.text.includes('开市')))
+  assert.deepEqual(restore(encode({w,known})).w,w)
+  for(let i=0;i<18000;i++){
+    const before=n.parcels,bread=n.bread
+    step(w,l)
+    if(n.parcels>before&&dist(n,door(booth))<1){
+      assert.ok(dist(s.merchant,n)<1&&s.safeUntil>=s.deadline+16)
+      assert.equal(n.bread,bread-1)
+      return
+    }
+  }
+  assert.fail('未能在新集市交付干粮')
+})
+test('同种子同起点，远处神迹须实地发觉，随后改变备料或施工时间',()=>{
+  const a=start(),b=start()
+  const site=b.l.sites[5]
+  assert.ok(cast(b.w,b.l,aimAt(b.w,b.l,'vein',site)))
+  assert.equal(b.w.divine.richHero,0)
+  let learned=false,changed=false
+  for(let i=0;i<18000;i++){
+    step(a.w,a.l);step(b.w,b.l)
+    learned ||= !!b.w.divine.richHero
+    if(!learned)assert.equal(a.w.intent,b.w.intent)
+    else if(a.w.village.project!==b.w.village.project||a.w.site!==b.w.site){changed=true;break}
+  }
+  assert.ok(learned&&changed)
+})
 function start(seed=42){
   const l=makeLand(seed),w=createWorld(l)
   return {l,w}

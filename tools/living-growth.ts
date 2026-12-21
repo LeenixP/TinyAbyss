@@ -53,6 +53,7 @@ function run(seed:number){
         stock:{...w.stock},tools:v.tools,food:v.food,history:v.history.length})
     }
   }
+  maxQuiet=Math.max(maxQuiet,w.time-last)
   const report={seed,duration,parcels:n.parcels,coins:n.coins,cache:v.cache,stock:w.stock,lastIntent:w.intent,first:progress[0]?.time,progress,marks,actions,farmer,failures,gathered,spent:v.spent,
     goals:w.mind.completed,falls:w.falls,beacon:w.society.built.beacon,meals:v.meals,upgrades:v.raised,
     pauses:v.pauses,helps:n.helps,exchanges:n.exchanges,harvests:n.harvests,trade:w.society.trades,
@@ -75,5 +76,5 @@ for(const seed of long?[42]:seeds){
 }
 for(const s of samples){
   assert.ok(!s.issues&&!s.dead&&s.longestIdle<45&&s.beacon&&s.exchanges>0&&s.harvests>0&&s.parcels>0,'种子 '+s.seed)
-  for(const k of ['house','store','bench','field'])assert.ok(s.plots.some(p=>p.kind===k&&p.uses>0),s.seed+' '+k)
+  for(const k of ['house','store','bench','field','market'])assert.ok(s.plots.some(p=>p.kind===k&&p.uses>0),s.seed+' '+k)
 }

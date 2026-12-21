@@ -155,7 +155,8 @@ function benefit(w:World,p:Plot){
     bench:'木材和矿石制作工具',
     store:'材料上限 '+stockCapacity(w),
     shrine:'祈祷带来星辉',
-    tower:'提前发现威胁'
+    tower:'提前发现威胁',
+    market:'商队停靠，携粮出发后有 18 秒安全路程'
   }[p.kind]
 }
 
@@ -255,7 +256,7 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
     const built=v.plots.map((p,i)=>p.level?`<button class="property" id="plot-${i}" title="定位${plotName(p)}">
       <span><b>${plotName(p)}</b><small>耐久 ${Math.ceil(p.hp)} · 用过 ${p.uses} 次</small></span>
       <span>${benefit(w,p)}</span>${icon('north')}</button>`:'').join('')
-    body.innerHTML=`<div class="place"><b>松灯小筑　·　${v.plots.filter(p=>p.level).length} 处建成</b>${choice('showhome','俯瞰家园')}</div>
+    body.innerHTML=`<div class="place"><b>${v.plots.some(p=>p.kind==='market'&&p.level&&p.hp)?'松灯集':'松灯小筑'}　·　${v.plots.filter(p=>p.level).length} 处建成</b>${choice('showhome','俯瞰家园')}</div>
       ${project()}
       <div class="place"><b>公共库存</b><small>木、矿、草各存 ${stockCapacity(w)}</small></div>
       ${stock(w.stock)}

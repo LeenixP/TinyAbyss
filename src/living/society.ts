@@ -1,4 +1,6 @@
-import {stockCapacity} from './village-plan'
+import {stockCapacity,usable,plot} from './village-plan'
+import {door} from './village-types'
+import {recordDay,use} from './village-effects'
 import { DT, type Stock, type World } from './adventure'
 import { clearLine, dist, route, walkable, type Land, type Point } from './map'
 import {keepMerchant,routeLosses,type MerchantEvent} from './chronicle'
@@ -145,6 +147,7 @@ function trade(w:World){
     s.ward=Math.min(8,s.ward+5)
     remember(w,lamps>s.lamps?'和洛安点亮'+(lamps===1?'南桥':'北桥')+'的守路灯':'收下建材与路费，赠洛安护符',
       lamps>s.lamps?'lamp':'trade')
+    if(lamps>s.lamps)recordDay(w,(lamps===1?'南桥':'北桥')+'亮起守路灯，绮罗可以安心过桥了')
     s.lamps=lamps
   }else{
     const price=s.bond>=30?5:8
@@ -167,17 +170,26 @@ export function merchantGoal(w:World,l:Land):'rescue'|'trade'|null {
   if(offer(w)&&(s.met||visible(w,l,7)))return 'trade'
   return null
 }
+function returnStall(w:World,l:Land){
+  const market=usable(w,'market')
+  return market&&w.society.stocked&&w.society.bond>=25?door(market):stall(l)
+}
 function arrive(w:World,l:Land){
   const s=w.society
   if(!s.returning){
     s.returning=s.stocked=true
-    s.merchant.route=route(l,s.merchant,stall(l))
+    s.merchant.route=route(l,s.merchant,returnStall(w,l))
     remember(w,'在'+l.sites[stop[s.cargo]].name+'补齐货物')
     return
   }
   s.phase='market'
   s.deadline=w.time+(s.stocked?18:10)
-  remember(w,s.stocked?'到小筑摆摊，带来了'+names[s.cargo]:'回到小筑清点损失')
+  const market=usable(w,'market')
+  if(market&&dist(s.merchant,door(market))<.1){
+    use(w,market)
+    recordDay(w,'风铃粮亭第一次开市，松灯集有了固定的商路')
+    remember(w,'在风铃粮亭卸下'+names[s.cargo]+'，这趟不必露天摆摊了')
+  }else remember(w,s.stocked?'回谷摆摊，带来了'+names[s.cargo]:'回到小筑清点损失')
   if(s.stocked&&s.rescues>s.gifts&&w.stock.ore<stockCapacity(w)){
     const n=Math.min(2,stockCapacity(w)-w.stock.ore)
     w.stock.ore+=n
@@ -277,7 +289,10 @@ export function validSociety(w:World,l:Land):boolean{
     !goods.includes(s.cargo)||!goods.every(k=>timer(s.danger?.[k]))||!timer(s.deadline)||!timer(s.safeUntil)||
     !timer(s.lastThreat,w.time)||!(s.plan===null||s.phase==='market'&&goods.includes(s.plan))||
     !(s.demand===null||goods.includes(s.demand))||![s.returning,s.stocked,s.met].every(b=>typeof b==='boolean'))return false
-  const end=s.returning?stall(l):l.sites[stop[s.cargo]]
+  // 归途开工、完工或受损不改变在途交易约定。下一趟进货后才重新选址。
+  const booth=plot(w,'market')
+  const reserved=booth?.level&&dist(m.route.at(-1)??m,door(booth))<.001
+  const end=s.returning?reserved?door(booth!):stall(l):l.sites[stop[s.cargo]]
   if(s.phase==='market'?(m.route.length||!s.returning||dist(m,end)>.001):
     dist(m.route.at(-1)??m,end)>.001||s.phase==='retreat'&&(!s.returning||s.stocked))return false
   if(!count(s.bond,100)||!count(s.ward,8)||!count(s.lamps,2)||!count(s.shipments,s.trades)||

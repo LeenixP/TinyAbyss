@@ -14,7 +14,7 @@ export const stockCapacity=(w:World)=>16+10*(usable(w,'store')?.level??0)
 export const bill=(p:Plot,repair:boolean):Load=>{
   if(repair)return {wood:2,ore:1}
   const [wood,ore]=p.level?[4,3]:({
-    house:[3,1],store:[3,2],bench:[2,2],field:[2,0],tower:[5,3],shrine:[2,3]
+    house:[3,1],store:[3,2],bench:[2,2],field:[2,0],tower:[5,3],shrine:[2,3],market:[6,3]
   })[p.kind]
   return {wood,ore}
 }
@@ -61,6 +61,8 @@ function priorities(w:World){
   else if(bench&&bench.uses>=3)prefer('bench',53+bench.uses,'小台子摆不下这么多工具，得给刨床腾个位置。')
   if(v.faith>=10&&v.faith>v.fear)prefer('shrine',72+v.faith,'守护神帮过我，想给星灯留个安稳的地方。')
   if(w.society.losses>=2||v.pauses||w.falls)prefer('tower',43+Math.min(42,w.society.losses*5+v.pauses*8+w.falls*10),'再有人走商遇险，我想在高处早些看见。')
+  if(n.parcels>=5&&n.bond>=50&&w.society.met&&w.society.trades>=6)
+    prefer('market',54+Math.min(30,n.parcels*2),'禾音的饼总能赶上绮罗的商队。搭个粮亭，让她们有地方装货、避雨吧。')
   return needs.filter(a=>a.score>0).sort((a,b)=>b.score-a.score)
 }
 // 只在回到聚落且能放下行囊时作出承诺。一次仅为一项工程占地。
@@ -69,9 +71,15 @@ export function consider(w:World,l:Land){
   if(v.project||!w.trips||w.time<v.rethink||dist(w.hero,l.sites[0])>.2)return
   if(w.mind.memories.some(e=>e.kind==='fall'&&w.time-e.time<18))return
   const damage=v.plots.find(p=>p.hp<70)
-  const next=priorities(w)[0]
-  if(!damage&&!next){v.rethink=w.time+10;return}
-  const p=damage??plot(w,next.kind)??place(w,l,next.kind)
+  const queue=priorities(w)
+  if(!damage&&!queue.length){v.rethink=w.time+10;return}
+  // 地形改变后首选地块可能已满，仍可升级原地设施。
+  let next=queue[0],p=damage
+  for(const candidate of queue){
+    if(p)break
+    next=candidate
+    p=plot(w,next.kind)??place(w,l,next.kind)
+  }
   if(!p){v.rethink=w.time+35;v.missed++;return}
   v.project=p.kind;v.repair=!!damage;v.started=w.time
   p.stage=0;p.work=0

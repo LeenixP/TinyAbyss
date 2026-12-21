@@ -63,7 +63,8 @@ export function place(w:World,l:Land,kind:Kind):Plot|undefined{
     const risk=danger.reduce((n,a)=>n+Math.max(0,6-dist(a,p)),0)
     const margin=v.plots.reduce((n,q)=>n+Math.max(0,4.2-dist(q,p)),0)
     const freight=Math.min(12,...resources.map(s=>dist(s,p)))
-    const score=dist(p,home)*.7+dist(house,p)*.28+fell*1.3+margin+slope(l,p)*5+
+    const market=kind==='market'?dist(p,{x:-11,z:6})*.56+roadDistance(l,x,z)*.63:0
+    const score=market+dist(p,home)*.7+dist(house,p)*.28+fell*1.3+margin+slope(l,p)*5+
       risk*(kind==='tower'?-.5:1.4-w.mind.traits.courage/100)+
       (kind==='field'?Math.abs(x-river(l,z))*.8:freight*(kind==='store'?.48:.14))
     best.push({p,score})
