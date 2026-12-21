@@ -63,11 +63,18 @@ export function watchRoom(run: g.Run, advance = g.step) {
 export function observe(seed:number, hero:string, ruleset:g.Ruleset, rule:g.RuleId='normal') {
   const run = g.createRun(seed, hero, 'default', rule, false, undefined, ruleset)
   g.start(run)
+  return watchRoute(run)
+}
+
+/** 从已开战的同一入口接续 P01 路线。试验只替换首房战斗步。 */
+export function watchRoute(run:g.Run,firstStep=g.step){
+  const {seed,classId:hero,rule,ruleset}=run
   const rooms = []
   let stops = 0
   while (run.phase === 'battle') {
-    rooms.push(watchRoom(run))
-    while (run.phase === 'battle') g.step(run)
+    const advance=run.room===0 ? firstStep : g.step
+    rooms.push(watchRoom(run,advance))
+    while (run.phase === 'battle') advance(run)
     if (run.phase !== 'choice') break
     stops++
     g.choose(run,0)
@@ -90,7 +97,7 @@ export function totals(batch:ReturnType<typeof observe>[]) {
     missed:rooms.reduce((a,r) => a+r.dangerMiss,0),stops:batch.reduce((a,g) => a+g.stops,0)}
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   mkdirSync('.tmp/v11',{recursive:true})
   for (const first of [1,101]) {
     const batch = ['knight','priest'].flatMap(hero => Array.from({length:100}, (_,i) => observe(first+i,hero,6)))
