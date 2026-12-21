@@ -2,6 +2,8 @@ import { createWorld, capacity, load, type World, type Actor } from './adventure
 import { makeLand, setFords, type Point, type Land, dist } from './map'
 import { fordMask, miracleInput, newDivine, validDivine, migrateDivine, restoreEarth } from './divine'
 import { validateVillage } from './village-save'
+import {migrateBrush} from './divine'
+import {loadTerrain} from './earth'
 
 import { validSociety } from './society'
 import { goals,kinds,adviceIds,type Mind } from './mind'
@@ -20,7 +22,7 @@ export function chart(known:number[],p:Point){
       if((i*2-23-p.x)**2+(j*2-15-p.z)**2<29)known[j*24+i]=1
 }
 export function encode({w,known,id}:Journey){
-  return JSON.stringify({format:'TinyAbyss/Living',version:5,id,w,known})
+  return JSON.stringify({format:'TinyAbyss/Living',version:6,id,w,known})
 }
 const uint=(n:number,max=0xffffffff,min=0)=>Number.isInteger(n)&&n>=min&&n<=max
 const real=(n:number,min=0,max=1e10)=>Number.isFinite(n)&&n>=min&&n<=max
@@ -74,7 +76,7 @@ export function restore(raw:string):Loaded{
     check(!/^(?:api[_-]?key|authorization|bearer|__proto__)$/i.test(key))
     return value
   })
-  check(data?.format==='TinyAbyss/Living'&&[1,2,3,4,5].includes(data.version))
+  check(data?.format==='TinyAbyss/Living'&&[1,2,3,4,5,6].includes(data.version))
   const {w,known,id}=data as Journey
   check(id===undefined||data.version>=3&&typeof id==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id))
   check(Array.isArray(known)&&known.length===384&&known.every(n=>n===0||n===1))
@@ -114,9 +116,14 @@ export function restore(raw:string):Loaded{
     w.village=base.village
     if(data.version===4)migrateDivine(w)
   }
+  if(data.version===4||data.version===5){
+    check(!Object.hasOwn(w.divine,'terrain')&&!Object.hasOwn(w.divine.used,'hill'))
+    migrateBrush(w)
+  }
   check(validDivine(w))
   setFords(land,fordMask(w.divine))
   check(restoreEarth(w,land))
+  check(loadTerrain(w,land))
   check(validateVillage(w,land))
   validateMind(w)
   check(validSociety(w,land))

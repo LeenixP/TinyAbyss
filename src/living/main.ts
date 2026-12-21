@@ -53,6 +53,7 @@ function target(k:Power|null){
   if(k){
     el('aim-rune').innerHTML=rune(k)
     text('aim-name',powers[k].title)
+    el('radius').hidden=k!=='pond'&&k!=='path'&&k!=='hill'
     el('targeting').style.setProperty('--spell',tints[k])
     if(k==='ford'||k==='sink'||k==='forest'||k==='vein')view.focus('atlas')
     if(k==='bless')view.focus('follow')
@@ -225,6 +226,11 @@ function command(key:string,choiceId?:string){
         panel('powers')
       }
       break
+    case 'radius':
+      view.brushRadius=view.brushRadius===2?1.5:2
+      text('radius',view.brushRadius+' 米')
+      dirty=true
+      break
     case 'repeat':
       repeat=!repeat
       el('repeat').setAttribute('aria-pressed',String(repeat))
@@ -329,7 +335,7 @@ field.addEventListener('pointerup',e=>{
     if(conflict()){target(null);return}
     view.cursor={x:e.clientX,y:e.clientY}
     const {action,point,problem}=view.spellTarget(e.clientX,e.clientY,w,k)
-    if(problem||!cast(w,land,action)){hint(problem||'目标已变化，请重新选择');dirty=true;return}
+    if(problem||!cast(w,land,action)){hint(problem||('radius' in action?'会阻断通路，请另选一处':'目标已变化，请重新选择'));dirty=true;return}
     if(!repeat&&!e.shiftKey){
       target(null)
       if(k==='bless'||k==='heal'&&Math.hypot(point.x-w.hero.x,point.z-w.hero.z)<1.7)view.focus('follow')

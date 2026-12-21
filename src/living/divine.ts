@@ -2,9 +2,15 @@ import type {Actor,World} from './adventure'
 import {dist,fordSite,river,route,setFords,walkable,type Land,type Point} from './map'
 import {ask,mood,record,remember,type InputRecord} from './mind'
 import {merchantWitness} from './society'
-import {villageMiracle} from './village-effects'
+import {villageMiracle,recordDay} from './village-effects'
+import {brush,brushError,sculpt,sizeOK,type Brush} from './earth'
+import {editedNear,type Earth} from './map'
 
 export const powers={
+  hill:{title:'隆起山丘',cost:2,delay:4,radius:1.5,description:'在空地隆起石丘，行人与动物会绕开陡坡。'},
+  pond:{title:'引泉成池',cost:2,delay:4,radius:1.5,description:'挖出一汪浅池，生灵绕行，岸边药花加快再生。'},
+  path:{title:'平整土路',cost:1,delay:2,radius:1.5,description:'平缓地面，降低绕路开销，搬运时加快脚步。'},
+  restore:{title:'恢复原貌',cost:0,delay:0,radius:1.5,description:'点选一处改造过的陆地，恢复原来地貌。'},
   rain:{title:'流星雨',cost:3,delay:25,radius:4.55,description:'七星坠落，击毁哨营、惊走野兽，草木会起火。'},
   bolt:{title:'落雷',cost:1,delay:6,radius:1.7,description:'雷击一小片区域，敌人受 42 点伤害。'},
   heal:{title:'圣光治疗',cost:1,delay:10,radius:2.5,description:'为范围内受伤的洛安和林鹿恢复 40 点生命。'},
@@ -17,7 +23,7 @@ export const powers={
   vein:{title:'唤醒矿脉',cost:2,delay:12,radius:2.2,description:'点选矿脉让晶石再生。接下来三轮采矿各多得一份。'}
 } as const
 export type Power=keyof typeof powers
-export type Miracle={kind:'bless'}|({kind:'rain'|'bolt'|'heal'|'shower'|'grove'|'forest'|'vein'}&Point)|
+export type Miracle=Brush|{kind:'bless'}|({kind:'rain'|'bolt'|'heal'|'shower'|'grove'|'forest'|'vein'}&Point)|
   {kind:'ford'|'sink',id:number}|{kind:'creative',enabled:boolean}
 type Spot=Point&{start:number}
 type Rain=Spot&{hits:number,kills:number}
@@ -27,7 +33,7 @@ export type Divine={
   used:Record<Power,number>,revision:number,events:Event[],lastRescue:number,
   heal:Spot|null,bolt:(Spot&{landed:boolean})|null,shower:Spot|null,fires:Spot[],
   groves:(Spot&{charges:number,next:number,regrow:number})[],
-  bounties:Record<number,number>,richHero:number,richNpc:number,
+  bounties:Record<number,number>,richHero:number,richNpc:number,terrain:Earth[],
   fords:[number,number,number],sunkAt:[number,number,number],noticed:number,kills:number
 }
 export const lightCap=8,recharge=15,blessingDuration=24
@@ -36,7 +42,12 @@ export function newDivine():Divine{
   const used=Object.fromEntries(Object.keys(powers).map(k=>[k,-1])) as Divine['used']
   return {light:lightCap,next:0,blessedAt:-1,rain:null,creative:false,used,revision:0,events:[],lastRescue:-1,
     heal:null,bolt:null,shower:null,fires:[],groves:[],fords:[-1,-1,-1],sunkAt:[-1,-1,-1],noticed:0,kills:0,
-    bounties:{},richHero:0,richNpc:0}
+    bounties:{},richHero:0,richNpc:0,terrain:[]}
+}
+export function migrateBrush(w:World){
+  const d=w.divine
+  d.used.hill=d.used.pond=d.used.path=d.used.restore=-1
+  d.terrain=[]
 }
 /** 仅由旧格式迁移调用，已有神迹、冷却与见证记录原样保留。 */
 export function migrateDivine(w:World){
@@ -112,7 +123,11 @@ const live=(w:World)=>[w.hero,...w.actors].filter(a=>a.hp>0)
 function patchAt(l:Land,k:'forest'|'vein',p:Point){
   return l.sites.find(s=>s.kind===(k==='forest'?'wood':'ore')&&dist(s,p)<=powers[k].radius)
 }
-export function aimAt(w:World,l:Land,k:Power,p:Point):Miracle{
+export function aimAt(w:World,l:Land,k:Power,p:Point,radius=1.5):Miracle{
+  if(brush(k)){
+    const e=k==='restore'&&l.earth.find(a=>dist(a,p)<=a.radius)
+    return e?{...e,kind:k}:{kind:k,x:Math.round(p.x*2)/2,z:Math.round(p.z*2)/2,radius}
+  }
   if(k==='bless')return {kind:k}
   if(k==='ford'||k==='sink'){
     let id=0
@@ -152,6 +167,7 @@ export function invalidTarget(w:World,l:Land,a:Miracle,cursor?:Point){
   }
   if(a.kind==='bless')return cursor&&dist(cursor,w.hero)>powers.bless.radius?'请点选洛安':''
   if(!('x' in a)||!inside(a))return '请在谷地内施放'
+  if(brush(a.kind))return brushError(w,l,a as Brush)
   const p=quantize(a)
   if(a.kind==='forest'||a.kind==='vein'){
     const site=patchAt(l,a.kind,p)
@@ -160,7 +176,7 @@ export function invalidTarget(w:World,l:Land,a:Miracle,cursor?:Point){
     if(d.bounties[site.id]===3&&w.sites[site.id].readyAt<=w.time)return '这里正值丰收'
   }
   if(a.kind==='grove'){
-    if(!plantable(l,p)||w.village.plots.some(q=>dist(q,p)<2.5))return '请在远离建筑和水边的空地种植'
+    if(!plantable(l,p)||editedNear(l,p,1)||w.village.plots.some(q=>dist(q,p)<2.5))return '请在远离建筑和水边的空地种植'
     if(d.groves.some(g=>dist(g,p)<3))return '药圃之间需要留出空地'
   }
   if(a.kind==='heal'&&!patients(w,p).length)return '请点选受伤的洛安或林鹿'
@@ -220,12 +236,14 @@ function restorePlants(w:World,l:Land,p:Point){
 function input(w:World,a:Miracle){
   const plan='id' in a?[String(a.id)]:'enabled' in a?[String(+a.enabled)]:
     'x' in a?[String(quantize(a).x),String(quantize(a).z)]:[]
+  if('radius' in a)plan.push(String(a.radius))
   record(w,{task:'input',actor:'guardian',goal:'miracle-'+a.kind,plan,options:[],message:'',thought:''})
 }
 export function cast(w:World,l:Land,a:Miracle){
   if(invalidTarget(w,l,a))return false
   const d=w.divine,h=w.hero,k=a.kind
   if(k==='creative'){d.creative=a.enabled;input(w,a);return true}
+  if(brush(k)&&!sculpt(w,l,a as Brush))return false
   const p=centerOf(w,l,a)
   const spot={...p,start:w.time}
   const event:Event={...p,kind:k,time:w.time,hero:false,merchant:false,affected:0,kills:0,camp:false}
@@ -241,13 +259,20 @@ export function cast(w:World,l:Land,a:Miracle){
   }
   d.revision++
   d.used[k]=w.time
-  if(!d.creative){
+  if(!d.creative&&powers[k].cost){
     if(d.light===lightCap)d.next=w.time+recharge
     d.light-=powers[k].cost
   }
   input(w,a)
   if(k!=='rain'&&k!=='bolt')villageMiracle(w,k,p,powers[k].radius)
   switch(k){
+    case 'hill':case 'pond':case 'path':case 'restore':{
+      const result={hill:'原野上隆起一座小丘',pond:'草地里涌出一汪泉水',path:'脚下的路平坦了许多',restore:'地面恢复了原样'}[k]
+      event.affected=1
+      recordDay(w,result)
+      observe(w,event,result+'，通行路线已更新','我看见'+result,'这趟要重新认路了，'+result)
+      break
+    }
     case 'forest':case 'vein':{
       const site=patchAt(l,k,p)!
       w.sites[site.id].readyAt=w.time
@@ -318,6 +343,11 @@ export function miracleInput(r:InputRecord):Miracle|null{
   const [x,z]=r.plan.map(Number)
   if(r.actor!=='guardian'||r.task!=='input'||r.options.length||r.message||r.thought)return null
   const kind=r.goal.slice(8) as Miracle['kind']
+  if(brush(kind)){
+    const radius=Number(r.plan[2])
+    return r.plan.length===3&&inside({x,z})&&Number.isInteger(x*2)&&Number.isInteger(z*2)&&sizeOK(radius)&&
+      r.plan.every(s=>String(Number(s))===s)?{kind,x,z,radius}:null
+  }
   if(kind==='bless'&&!r.plan.length)return {kind}
   if(kind==='creative'&&r.plan.length===1&&/^[01]$/.test(r.plan[0]))return {kind,enabled:!!x}
   if((kind==='ford'||kind==='sink')&&r.plan.length===1&&/^[012]$/.test(r.plan[0]))return {kind,id:x}
@@ -387,6 +417,7 @@ export function advanceDivine(w:World,l:Land,damage:Hurt){
   if(d.shower&&t-d.shower.start>=12)d.shower=null
   while(d.fires.length&&t-d.fires[0].start>=16)d.fires.shift()
   for(const g of d.groves){
+    if(g.regrow&&d.terrain.some(e=>e.kind==='pond'&&dist(e,g)<e.radius+3))g.regrow=Math.max(t,g.regrow-1/60)
     if(g.regrow&&t>=g.regrow){g.charges++;g.regrow=g.charges<3?t+36:0}
     if(t<g.next||!g.charges)continue
     g.next=t+.35

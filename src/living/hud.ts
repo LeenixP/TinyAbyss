@@ -56,7 +56,7 @@ export function setup(){
     <div id="hint" role="status" hidden></div>
     <section id="targeting" hidden>
       <button id="choose-power" title="切换神力"><span id="aim-rune"></span><span id="aim-name"></span></button>
-      <span id="aim-hint"></span><button id="repeat" aria-pressed="false">连施</button>
+      <span id="aim-hint"></span><button id="radius" title="切换笔刷半径" hidden>1.5 米</button><button id="repeat" aria-pressed="false">连施</button>
       ${btn('cancel-aim','取消施放','close')}
     </section>
     <footer>

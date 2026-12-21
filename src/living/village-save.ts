@@ -51,6 +51,7 @@ export function validateVillage(w:World,l:Land){
   const point=(p:Point)=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&walkable(l,p.x,p.z)
   const path=(a:Point&{route:Point[]})=>point(a)&&Array.isArray(a.route)&&a.route.length<=256&&
     a.route.every((p,i)=>point(p)&&clearLine(l,i?a.route[i-1]:a,p))
-  return path(n)&&[w.hero,...w.actors].every(a=>point(a.spawn)&&path(a))&&
+  // 倒地后原石道可能被收回。坐标边界仍由 validateUnit 检查，复活从合法出生点开始。
+  return path(n)&&[w.hero,...w.actors].every(a=>point(a.spawn)&&(a.hp?path(a):!a.route.length))&&
     v.plots.every(p=>point(door(p))&&route(l,l.sites[0],door(p)).length)
 }

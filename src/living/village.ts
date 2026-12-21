@@ -1,5 +1,5 @@
 import {DT,type Actor,type World} from './adventure'
-import {clearLine,dist,route,type Land,type Point} from './map'
+import {clearLine,dist,route,earthAt,type Land,type Point} from './map'
 import {blessed,knownBounty} from './divine'
 import {ask,closeQuestion,dangerAt,remember,settleAdvice} from './mind'
 import {consider,plot,shortage,usable,villageTitle} from './village-plan'
@@ -150,7 +150,7 @@ export function villageStep(w:World,l:Land,move:Move):boolean{
     }
     if(job==='work')w.intent='回到'+plotName(p!)+'工地'
     motion(w,job==='haul'?'carry':'walk')
-    move(w,h,job==='haul'?1.75:v.fatigue>=90?2:2.6,false)
+    move(w,h,job==='haul'?(earthAt(l,h.x,h.z)?.kind==='path'?2.4:1.75):v.fatigue>=90?2:2.6,false)
     return true
   }
   h.route=[];h.facing=Math.PI

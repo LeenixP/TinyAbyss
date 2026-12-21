@@ -2,6 +2,10 @@ import type {World} from './adventure'
 import {blessed,blessingDuration,lightCap,powers,recharge,unavailable,type Power} from './divine'
 
 const symbols:Record<Power|'light',string>={
+  hill:'M2 19 10 4l5 9 3-5 5 11H2Zm5-9 3 2 2-2',
+  pond:'M12 2C7 9 5 11 5 14a7 7 0 0 0 14 0c0-3-2-5-7-12ZM9 15q0 3 3 3',
+  path:'M3 21 9 3h6l6 18M12 19v-4m0-4V8',
+  restore:'M3 4v7h7M4 11a8 8 0 1 1 1 6',
   light:'M12 1l2.8 7.9 7.7 3.1-7.7 3.1L12 23l-2.8-7.9L1.5 12l7.7-3.1zM4 4l2 2m12 0 2-2M4 20l2-2m12 0 2 2',
   rain:'M2 15a7 7 0 0 0 12 5l8-18L5 9a7 7 0 0 0-3 6Zm4 1 3-4 3 3-2 4-4-3Zm-4-9 6-4m10 18 4-7',
   bolt:'M14 1 3 14h7l-1 9 12-14h-8Z',
@@ -14,9 +18,10 @@ const symbols:Record<Power|'light',string>={
   forest:'M12 2 6 10h3l-6 7h18l-6-7h3zM12 17v5M4 22h16',
   vein:'M7 15 9 6l5-4 3 6-3 14H8L2 12h4l5 10m4-4 4-9h3l-1 7-7 6M9 6l4 3 4-1m-4 1-2 13'
 }
-export const tints:Record<Power,string>={rain:'#ff9959',bolt:'#a4e1ff',heal:'#a0ffe2',bless:'#ffdb78',
+export const tints:Record<Power,string>={hill:'#ffbc80',pond:'#67d9ef',path:'#f5da8a',restore:'#bbe9bc',rain:'#ff9959',bolt:'#a4e1ff',heal:'#a0ffe2',bless:'#ffdb78',
   shower:'#8dcbff',grove:'#c1ea79',ford:'#7df7db',sink:'#cbadff',forest:'#b4e66e',vein:'#acdaff'}
 const brief:Record<Power,string>={
+  hill:'抬升地面，阻隔通路',pond:'形成水域，滋养药圃',path:'平整土地，加快搬运',restore:'撤去选中的地貌',
   rain:'七星坠落，草木起火',bolt:'范围雷击，伤害 42',
   heal:'洛安和林鹿恢复 40',bless:'洛安减伤一半，24 秒',
   shower:'灭火、催生，持续 12 秒',grove:'过路疗伤，最多三处',
@@ -38,7 +43,10 @@ export function powerMenu(w:World){
   }
   return `<div class="starhead"><b>✦ 星辉 ${d.creative?'∞':d.light+' / '+lightCap}</b>
       <small>${resource}</small><button id="creative" aria-pressed="${d.creative}">${d.creative?'切回普通':'自由创造'}</button></div>
-    <div class="school">${(Object.keys(powers) as Power[]).map(card).join('')}</div>
+    <div class="school">${(['rain','bolt','heal','bless','shower','grove','ford','sink'] as Power[]).map(card).join('')}</div>
+    <details id="nature"><summary>自然与地形　·　增产、山丘、池塘、平路</summary>
+    <div class="school">${(['forest','vein','hill','pond','path','restore'] as Power[]).map(card).join('')}</div>
+    <small>点半径可在 1.5 和 2 米间切换。红圈不可施放。可保留 16 处改造，恢复原貌免费。</small></details>
     <small>选好神力后点击施放，右键或 Esc 取消。持续效果结束后可再次使用。</small>`
 }
 export function powerLog(w:World){
@@ -66,5 +74,6 @@ export function feedback(w:World){
   }
   return {bless:'星灯庇护 · 伤害减半',heal:'圣光治愈了 '+e.affected+' 个生灵',shower:e.affected?'甘霖 · 扑灭火点或滋养草木 '+e.affected+' 处':'甘霖 · 雨中不会起火',
     grove:'灵药草地 · 花朵可为伤者疗伤',ford:'石道已升起 · 新路通行',sink:'石道已沉入水中 · 路线已更新',
+    hill:'山丘隆起 · 生灵绕行',pond:'泉水涌出 · 滋养岸边药圃',path:'土路已平整 · 搬运加快',restore:'原来地貌已恢复',
     forest:'林木再生 · 三轮伐木增产',vein:'晶簇涌现 · 三轮采矿增产'}[e.kind]
 }

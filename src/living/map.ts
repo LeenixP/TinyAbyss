@@ -1,9 +1,11 @@
 export type Point = { x:number, z:number }
 export type Site = Point & { id:number, kind:'home'|'wood'|'ore'|'herb'|'camp'|'ruin', name:string }
 type Disc = Point & {r:number}
+export type Earth=Point & {kind:'hill'|'pond'|'path',radius:number}
+export const barrier=(e:Earth)=>e.kind==='path'?0:e.radius*(e.kind==='hill'?.56:.79)
 export type Land = {
   seed:number, sites:Site[], bridges:Point[], roads:Point[][], trees:Point[], rocks:Point[],
-  woodland:Point[],boulders:Point[],earth:Map<number,number>,
+  woodland:Point[],boulders:Point[],earth:Earth[],
   fordMask:number, crossings:Point[],
   obstacles:Map<number,Disc[]>, costs:Float32Array, edges:Uint8Array
 }
@@ -23,7 +25,7 @@ export function fordSite(l:Land,id:number):Point{
 function crossing(l:Land,x:number,z:number){
   return l.crossings.find(b=>Math.abs(b.z-z)<1.2 && Math.abs(x-b.x)<2.6)
 }
-export function ground(l:Land,x:number,z:number){
+export function originalGround(l:Land,x:number,z:number){
   const edge=Math.abs(x-river(l,z))
   if(edge<1.65) return Math.max(-.55,(edge-1.65)*.72)
   const bank=smooth(clamp((edge-1.65)/.83,0,1))
@@ -33,6 +35,21 @@ export function ground(l:Land,x:number,z:number){
     +1.15*Math.exp(-((x-17)**2+(z+9)**2)/49)+.94*Math.exp(-((x+9)**2+(z+10)**2)/24)
     +.42*Math.max(0,Math.abs(z)-13)+.28*Math.max(0,Math.abs(x)-20)
   return bank*(.44+hills*(y-.44))
+}
+export function earthAt(l:Land,x:number,z:number){
+  for(const e of l.earth)if((x-e.x)**2+(z-e.z)**2<e.radius**2)return e
+}
+export function relief(l:Land,e:Earth,x:number,z:number,base:number){
+  const r=Math.hypot(x-e.x,z-e.z)/e.radius
+  if(r>=1)return base
+  if(e.kind==='hill')return base+1.46*smooth(1-r)
+  const y=originalGround(l,e.x,e.z)
+  if(e.kind==='pond')return y-.86+(base-y+.86)*smooth(clamp((r-.36)/.64,0,1))
+  return y+(base-y)*smooth(clamp((r-.54)/.46,0,1))
+}
+export function ground(l:Land,x:number,z:number){
+  const y=originalGround(l,x,z),e=earthAt(l,x,z)
+  return e?relief(l,e,x,z,y):y
 }
 export function height(l:Land,x:number,z:number){
   return crossing(l,x,z) ? .46 : ground(l,x,z)
@@ -60,6 +77,7 @@ export function block(l:Land,p:Point,r:number){
 const empty:Disc[]=[]
 export function walkable(l:Land,x:number,z:number){
   if(!(Math.abs(x)<=22 && Math.abs(z)<=14))return false
+  for(const e of l.earth)if((x-e.x)**2+(z-e.z)**2<barrier(e)**2)return false
   if(Math.abs(x-river(l,z))<2.05 && !l.crossings.some(p=>Math.abs(z-p.z)<=.83))return false
   for(const b of l.obstacles.get(cell(x,z))??empty)
     if((x-b.x)**2+(z-b.z)**2<b.r*b.r)return false
@@ -69,6 +87,7 @@ export function clearLine(l:Land,a:Point,b:Point){
   if(!walkable(l,b.x,b.z))return false
   const dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz
   if(d2===0)return true
+  for(const e of l.earth)if(e.kind!=='path'&&lineDist(e,a,b)<barrier(e))return false
   // 对角线切入桥边时，精确检查连续线段穿过两条护栏所在直线的位置。
   if(dz)for(const bridge of l.crossings){
     for(const z of [bridge.z-.83,bridge.z+.83]){
@@ -97,14 +116,13 @@ export function clearLine(l:Land,a:Point,b:Point){
 const W=89,N=W*57
 const point=(i:number)=>pt(i%W/2-22, Math.floor(i/W)/2-14)
 export function editedNear(l:Land,p:Point,r=2.7){
-  for(const i of l.earth.keys())if(dist(point(i),p)<=r)return true
-  return false
+  return l.earth.some(e=>dist(e,p)<=r+e.radius)
 }
 const dirs=[-1,1,-W,W,-W-1,-W+1,W-1,W+1]
 export function makeLand(seed:number):Land{
   let s=seed>>>0
   const rng=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296)
-  const l:Land={seed:seed>>>0,sites:[],trees:[],rocks:[],woodland:[],boulders:[],earth:new Map(),
+  const l:Land={seed:seed>>>0,sites:[],trees:[],rocks:[],woodland:[],boulders:[],earth:[],
     roads:[],bridges:[],crossings:[],fordMask:0,
     obstacles:new Map(),costs:new Float32Array(N),edges:new Uint8Array(N)}
   const site=(x:number,z:number,kind:Site['kind'],name:string)=>{
@@ -168,7 +186,7 @@ function buildGraph(l:Land,near?:Point,xRadius=4,zRadius=1.5){
     if(!walkable(l,x,z))continue
     const raised=l.fordMask&&Math.abs(x-river(l,z))<2.05&&
       l.crossings.some((p,n)=>n>=l.bridges.length&&Math.abs(p.z-z)<=.83)
-    l.costs[i]=raised||roadDistance(l,x,z)<.86?1:1.29
+    l.costs[i]=raised||earthAt(l,x,z)?.kind==='path'||roadDistance(l,x,z)<.86?1:1.29
   }
   for(let row=from;row<=to;row++)for(let i=row*W+west;i<=row*W+east;i++)if(l.costs[i]){
     const a=point(i)

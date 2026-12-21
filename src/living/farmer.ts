@@ -1,5 +1,5 @@
 import {DT,type World} from './adventure'
-import {clearLine,dist,route,type Land,type Point} from './map'
+import {clearLine,dist,route,earthAt,type Land,type Point} from './map'
 import {consumeBounty,knownBounty} from './divine'
 import {remember} from './mind'
 import {recall,recordDay,use} from './village-effects'
@@ -179,7 +179,7 @@ export function farmer(w:World,l:Land){
   }
   const next=n.route[0]
   if(next){
-    const d=dist(n,next),pace=(n.action==='flee'?3.45:n.action==='carry'?1.72:2.2)*DT
+    const d=dist(n,next),pace=(n.action==='flee'?3.45:n.action==='carry'&&earthAt(l,n.x,n.z)?.kind!=='path'?1.72:2.2)*DT
     n.facing=Math.atan2(next.x-n.x,next.z-n.z)
     if(d<=pace){n.x=next.x;n.z=next.z;n.route.shift()}
     else {n.x+=(next.x-n.x)*pace/d;n.z+=(next.z-n.z)*pace/d}

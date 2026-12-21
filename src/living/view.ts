@@ -35,6 +35,7 @@ export class View {
   watchId=0
   mode:Mode='follow'
   aiming:Power|null=null
+  brushRadius=1.5
   cursor:{x:number,y:number}|null=null
   aimMessage=''
   aimInvalid=false
@@ -149,7 +150,7 @@ export class View {
         if(d<nearest){cursor={x:a.x,z:a.z};nearest=d}
       }
     }
-    const action=aimAt(w,l,k,cursor)
+    const action=aimAt(w,l,k,cursor,this.brushRadius)
     return {action,point:centerOf(w,l,action),problem:invalidTarget(w,l,action,cursor)}
   }
   private drawAim(w:World,k:Power){
@@ -188,7 +189,8 @@ export class View {
         g.strokeStyle=color;g.stroke()
       }
       g.lineWidth=2;g.shadowColor='#1c211f';g.shadowBlur=3
-      circle(point,powers[k].radius,true)
+      circle(point,'radius' in action?action.radius:powers[k].radius,true)
+      if(k==='restore')for(const e of l.earth)circle(e,e.radius,false)
       if(k==='forest'||k==='vein')for(const s of l.sites){
         if(s.kind!==(k==='forest'?'wood':'ore'))continue
         const v=this.project(s,1.4)

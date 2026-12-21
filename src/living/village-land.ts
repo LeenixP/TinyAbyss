@@ -78,7 +78,8 @@ export function place(w:World,l:Land,kind:Kind):Plot|undefined{
     const plot:Plot={...p,kind,level:0,stage:0,work:0,hp:100,uses:0,finished:0,usedAt:0,wood:0,ore:0}
     const all=[...v.plots,plot]
     syncPlots(l,all)
-    const destinations=[...l.sites.slice(1),...all.map(door),w.hero,w.society.merchant,v.npc,...w.actors]
+    const destinations=[...l.sites.slice(1),...all.map(door),w.hero,w.society.merchant,v.npc,
+      ...w.actors.filter(a=>a.hp),...w.actors.map(a=>a.spawn)]
     if(!destinations.every(t=>walkable(l,t.x,t.z)&&route(l,home,t).length)){
       syncPlots(l,v.plots)
       continue

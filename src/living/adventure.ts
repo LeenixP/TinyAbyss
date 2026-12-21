@@ -2,6 +2,7 @@ import { touches } from '../game/duel'
 import { newVillage } from './village-effects'
 import type { Village } from './village-types'
 import { syncPlots } from './village-land'
+import { syncEarth } from './earth'
 import { consumeBounty } from './divine'
 import { farmer } from './farmer'
 import { needs, pauseJob, villageStep, lookout } from './village'
@@ -49,6 +50,7 @@ function actor(id:number,kind:Actor['kind'],p:Point):Actor {
 const empty=():Stock=>({wood:0,ore:0,herb:0,gold:0})
 export function createWorld(l:Land):World {
   syncPlots(l,[])
+  syncEarth(l,[])
   const [home,camp,ruin]=l.sites
   const forest=l.sites.find(s=>s.kind==='wood' && s.x<0)!
   const w:World={seed:l.seed,time:0,hero:actor(0,'hero',home),actors:[],level:1,village:newVillage(l.seed),
@@ -465,6 +467,7 @@ function adventure(w:World,l:Land){
 
 export function step(w:World,l:Land){
   syncPlots(l,w.village.plots)
+  syncEarth(l,w.divine.terrain)
   w.time+=DT
   needs(w)
   advanceDivine(w,l,applyDamage)

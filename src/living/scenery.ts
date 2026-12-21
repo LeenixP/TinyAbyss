@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bindRelief} from './scenery-relief'
 import { disposeTree, halo } from '../engine/scene/atmosphere'
 import { Masonry } from '../engine/scene/masonry'
 import type { World } from './adventure'
@@ -71,7 +72,9 @@ export function createScenery(scene:T.Scene, land:Land){
   const root=new T.Group()
   const decor=new Masonry(land.seed+51), lights=new Masonry(land.seed+6)
   const water=stream(land),flies=nightLights(land)
-  partition(root,meadow(land,decor))
+  const original={...land,earth:[]}
+  const lawn=meadow(original,decor)
+  partition(root,lawn)
   root.add(water.mesh,flies.mesh)
   for(const b of land.bridges)bridge(decor,lights,b.x,b.z)
   const fire=homestead(land,decor,lights,root)
@@ -83,13 +86,14 @@ export function createScenery(scene:T.Scene, land:Land){
   partition(root,decor.mesh())
   root.add(lights.mesh(true))
   const forest=new Masonry(land.seed+105),grass=new Masonry(land.seed+3723)
-  const spans=woods(land,forest)
-  details(land,grass)
+  const spans=woods(original,forest)
+  details(original,grass)
   const canopy=forest.mesh(),blades=grass.mesh()
   const syncTrees=bindWoods(land,canopy,spans,flies.mesh)
   blades.castShadow=false
   partition(root,canopy)
   partition(root,blades)
+  const sculpt=bindRelief(root,land,lawn,blades)
   const wind={value:0}
   blades.material.onBeforeCompile = shader=>{
     shader.uniforms.wind=wind
@@ -138,6 +142,7 @@ export function createScenery(scene:T.Scene, land:Land){
       flies.brightness.value=1-day
       wind.value=low?0:w.time
       syncTrees()
+      sculpt(w.time,day)
       fire(w,low,day)
       grow(w)
       village.update(w,low,day)

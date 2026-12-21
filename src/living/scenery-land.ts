@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Masonry, randomStream, tint, type XYZ } from '../engine/scene/masonry'
-import { ground, river, roadDistance, type Land, type Point } from './map'
+import { earthAt,originalGround, ground, river, roadDistance, type Land, type Point } from './map'
 import { beam } from './scenery-kit'
 
 const tau = 2*Math.PI
@@ -182,21 +182,39 @@ export function woods(land:Land,m:Masonry){
 export function bindWoods(land:Land,canopy:T.Mesh,spans:ReturnType<typeof woods>,flies:T.Points){
   const pos=canopy.geometry.attributes.position,phase=flies.geometry.attributes.phase
   const gone=new Set<Point>()
+  const shifts=new Float64Array(spans.length)
+  const lights=flies.geometry.attributes.position,phases=phase.array.slice()
+  let terrain:Land['earth']|undefined
   let previous=spans.length
   return ()=>{
     // 树石只在清场时减少。各分块共享 position，直接折叠已清理的三角形。
     const count=land.trees.length+land.rocks.length
-    if(count===previous)return
+    if(count===previous&&terrain===land.earth)return
+    terrain=land.earth
     previous=count
     const live=new Set([...land.trees,...land.rocks])
     for(const [i,{p,start}] of spans.entries()){
-      if(live.has(p)||gone.has(p))continue
+      if(gone.has(p))continue
+      if(live.has(p)){
+        const e=earthAt(land,p.x,p.z)
+        const submerged=e?.kind==='pond'&&Math.hypot(e.x-p.x,e.z-p.z)<e.radius*.82
+        const shift=submerged?-9:ground(land,p.x,p.z)-originalGround(land,p.x,p.z)
+        const dy=shift-shifts[i]
+        if(!dy)continue
+        shifts[i]=shift
+        for(let j=start;j<(spans[i+1]?.start??pos.count);j++)pos.setY(j,pos.getY(j)+dy)
+        if(i<land.woodland.length){
+          lights.setY(i,originalGround(land,p.x,p.z)+.94+shift)
+          phase.setX(i,submerged?-2:phases[i])
+        }
+        continue
+      }
       gone.add(p)
       const end=spans[i+1]?.start??pos.count
       for(let j=start;j<end;j++)pos.setXYZ(j,p.x,0,p.z)
       if(i<land.woodland.length)phase.setX(i,-2)
     }
-    pos.needsUpdate=phase.needsUpdate=true
+    pos.needsUpdate=lights.needsUpdate=phase.needsUpdate=true
   }
 }
 
