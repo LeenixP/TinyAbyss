@@ -5,6 +5,8 @@ import { capacity, cost, load, type Stock, type Actor, type World } from './adve
 import { goalTitle, lampCost, reflection } from './mind'
 import { oracle } from './oracle'
 import { facilities, merchantIntent, nextFacility, roadPrice } from './society'
+import { plotName, type Plot } from './village-types'
+import { bill, projectSteps, stockCapacity, villageReason, villageTitle } from './village-plan'
 import type { Loaded, Session } from './save'
 
 const paths={
@@ -35,7 +37,7 @@ const btn=(key:string,name:string,symbol:Icon|null,body='')=>`<button id="${key}
 const face=()=>`<span class="face">${art('portrait')}</span>`
 const voices={
   guardian:['oracle','守护神 · 你'],luoan:['speech','洛安'],inner:['mind','洛安 · 心声'],
-  trader:['purse','绮罗 · 行商'],worldEvent:['world','世界']
+  trader:['purse','绮罗 · 行商'],farmer:['herb','禾音 · 农人'],worldEvent:['world','世界']
 } as const
 type Voice=keyof typeof voices
 const badge=(v:Voice)=>`<b class="signature">${icon(voices[v][0])}${voices[v][1]}</b>`
@@ -70,7 +72,7 @@ export function setup(){
 export const el=(id:string)=>document.getElementById(id)!
 export const text=(id:string,s:string)=>{const node=el(id);if(node.textContent!==s)node.textContent=s}
 const names={wood:'木材',ore:'矿石',herb:'草药',gold:'金币'}
-const levels=['','炉火小筑','旅人木屋','石塔哨所']
+const levels=['','炉火驿站','驿站木楼','驿站石塔']
 const keys=['wood','ore','herb','gold'] as const
 const stock=(s:Stock)=>`<div class="row resources">${keys.map(k=>`<span>${icon(k)}${names[k]} <b>${s[k]}</b></span>`).join('')}</div>`
 const price=(s:Stock)=>keys.filter(k=>s[k]).map(k=>names[k]+' '+s[k]).join('、')
@@ -82,6 +84,14 @@ const wildlife={hero:'洛安',deer:'林鹿',wolf:'灰狼',goblin:'哥布林',arc
 function sighting(a:Actor){
   const action=a.action
   return wildlife[a.kind]+' · '+(a.hp===0?'倒下':a.target>=0?'交战中':action==='run'?'奔跑中':action==='walk'?'巡视中':'停留中')
+}
+function headline(w:World){
+  const {job,motion}=w.village
+  if(motion!=='idle'&&job){
+    if(job==='haul'||job==='work')return villageTitle(w)||'建设家园'
+    return {sleep:'回屋休息',eat:'填饱肚子',craft:'添置工具',pray:'向星灯祈愿',store:'整理库存',fetch:'取用物资'}[job]
+  }
+  return goalTitle(w)
 }
 export function update({w,land,known}:Loaded,status:Session['status'],pause:boolean,mode:string,watchId:number){
   const health=w.hero.hp/w.hero.maxHp
@@ -97,23 +107,28 @@ export function update({w,land,known}:Loaded,status:Session['status'],pause:bool
     el('daylight').dataset.phase=phase
   }
   for(const [id,state] of [['atlas','atlas'],['hero','follow'],['locate','home']])el(id).classList.toggle('on',mode===state)
-  text('goal',goalTitle(w))
-  text('intent',w.intent)
-  text('mood',w.mind.mood)
+  const npc=w.village.npc,watch=mode==='watch'
+  const farmer=watch&&watchId===npc.id,merchant=watch&&watchId===w.society.merchant.id
+  const wild=watch&&!merchant&&!farmer?w.actors[watchId-1]:null
+  text('goal',farmer?'禾音 · '+npc.goal:merchant?'绮罗 · 行商':wild?sighting(wild):headline(w))
+  text('intent',farmer?npc.intent:merchant?merchantIntent(w,land):wild?'生命 '+Math.ceil(wild.hp)+' / '+wild.maxHp:w.intent)
+  text('mood',farmer?npc.trait:merchant?w.society.personality:wild?'跟拍':w.mind.mood)
+  el('overview').title=farmer?'查看禾音的生活':watch?'查看松灯谷':'查看洛安的目标和计划'
   const mind=w.mind
   const notify=mind.notifications&&!['silent','auto'].includes(mind.frequency)
   el('call').hidden=!notify||!mind.question
   if(mind.question&&notify)text('invite',mind.question.text)
   el('oracle').classList.toggle('ready',notify&&mind.unread>0)
-  const event=mind.memories[0]
+  const event=mind.memories[0],moment=w.village.history[0]
   let source:Voice|''=''
   let tip=danger[status]||(pause?'已暂停':mode==='atlas'?`已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/384)}%　·　点标记查看`:mode==='free'?'自由观察　·　拖动平移，滚轮缩放':'')
   const outcome=feedback(w)
   if(outcome&&!danger[status]&&!pause){source='worldEvent';tip=outcome}
-  else if(!tip&&mode==='watch'){
-    if(watchId===w.society.merchant.id){source='trader';tip=merchantIntent(w,land)}
-    else {source='worldEvent';tip='跟拍 '+sighting(w.actors[watchId-1])}
-  }else if(!tip&&notify&&!mind.question&&event&&event.importance>=3&&w.time-event.time<4){
+  else if(!tip&&notify&&moment&&w.time-moment.time<5){
+    source='worldEvent';tip=moment.text
+  }else if(!tip&&farmer&&notify&&npc.memory.length&&w.time-npc.memory[0].time<4){
+    source='farmer';tip=npc.memory[0].text
+  }else if(!tip&&!watch&&notify&&!mind.question&&event&&event.importance>=3&&w.time-event.time<4){
     source='inner';tip=event.text
   }
   const notice=el('notice')
@@ -123,12 +138,25 @@ export function update({w,land,known}:Loaded,status:Session['status'],pause:bool
   }
   notice.hidden=!tip;text('notice-text',tip)
 }
-export type Tab='profile'|'mind'|'memory'|'oracle'|'home'|'log'|'settings'|'welcome'|'wisdom'|'backup'|'powers'
-const titles={profile:'英雄',mind:'意识',memory:'记忆',oracle:'神谕',home:'松灯小筑',log:'松灯谷',settings:'设置与存档',welcome:'松灯谷',wisdom:'智慧与认知',backup:'本地存档与迁移',powers:'守护神力'}
+const titles={profile:'英雄',mind:'意识',memory:'记忆',oracle:'神谕',home:'家园',log:'松灯谷',farmer:'禾音',settings:'设置与存档',welcome:'松灯谷',wisdom:'智慧与认知',backup:'本地存档与迁移',powers:'守护神力'}
+export type Tab=keyof typeof titles
 const channels={often:'常问',normal:'适中',major:'仅大事',silent:'静默一天',auto:'全自主'}
 export const frequency=(v:string):v is World['mind']['frequency']=>Object.hasOwn(channels,v)
 function bars(entries:[string,number][]){
   return `<div class="bars">${entries.map(([label,value])=>`<div><span>${label}</span><meter min="0" max="100" value="${value}"></meter><small>${Math.round(value)}</small></div>`).join('')}</div>`
+}
+const stages=['清场备料','夯实地基','搭建主体','收尾','已建成']
+function benefit(w:World,p:Plot){
+  const v=w.village
+  if(!p.hp)return '受损停用'
+  return {
+    house:'安睡恢复体力',
+    field:v.crop>=1?'麦穗成熟，等待收割':v.crop>0?'小麦长势 '+Math.floor(v.crop*100)+'%':'等待播种',
+    bench:'木材和矿石制作工具',
+    store:'材料上限 '+stockCapacity(w),
+    shrine:'祈祷带来星辉',
+    tower:'提前发现威胁'
+  }[p.kind]
 }
 
 export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean,status:Session['status']){
@@ -140,24 +168,36 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
   el('close').hidden=tab==='welcome'
   text('title',titles[tab])
   text('state',tab==='oracle'||tab==='welcome'?'':'时光暂停')
-  const m=w.mind,s=w.society
+  const m=w.mind,s=w.society,v=w.village,npc=v.npc
   // 模型台词、存档和日志均只通过 textContent 显示。
   const labels:string[]=[]
   const slot=(value:string)=>`<span data-label="${labels.push(value)-1}"></span>`
   // 依据事件来源署名。来源不明的旧日志只标作世界记录。
   const list=(entries:{time:number,text:string}[],source?:Voice)=>entries.map(e=>{
-    const v=source??(e.text.startsWith('绮罗 · ')?'trader':m.memories.some(a=>a.text===e.text&&a.time===e.time)?'inner':'worldEvent')
-    const content=v==='trader'?e.text.replace(/^绮罗 · /,''):e.text
+    const v=source??(e.text.startsWith('绮罗 · ')?'trader':e.text.startsWith('禾音 · ')?'farmer':m.memories.some(a=>a.text===e.text&&a.time===e.time)?'inner':'worldEvent')
+    const content=v==='trader'||v==='farmer'?e.text.replace(/^(绮罗|禾音) · /,''):e.text
     return `<div class="entry ${v}"><small>${badge(v)}${when(e.time)}</small>${slot(content)}</div>`
   }).join('')
-  const plan=()=>`<div class="path"><b>${slot(goalTitle(w))}</b><ol>${m.plan.map(t=>`<li>${slot(t)}</li>`).join('')}</ol></div>`
+  const path=(title:string,steps:string[])=>`<div class="path"><b>${slot(title)}</b><ol>${steps.map(t=>`<li>${slot(t)}</li>`).join('')}</ol></div>`
+  const project=()=>{
+    const i=v.plots.findIndex(p=>p.kind===v.project)
+    if(i<0)return ''
+    const p=v.plots[i],load=v.carry.wood+v.carry.ore,need=bill(p,v.repair)
+    return `<div class="blueprint"><div class="place"><b>${slot(villageTitle(w))}</b>${choice('plot-'+i,'看工地')}</div>
+      ${line('inner',slot(villageReason(w)))}
+      <small>${v.repair?'修缮':stages[p.stage]}　·　到场 木 ${p.wood}/${need.wood}　矿 ${p.ore}/${need.ore}${load?'　·　在途 '+load:''}</small>
+      <div class="milestones">${projectSteps(w).map(t=>slot(t)).join('')}</div></div>`
+  }
+  const plan=()=>project()+path('出行 · '+goalTitle(w),m.plan)
+  const ties=npc.bond?'与洛安的交情 '+Math.round(npc.bond):'尚未结识洛安'
+  const chronicle=()=>`<details id="annals"><summary>世界编年史　·　${v.history.length} 件大事</summary>${list(v.history,'worldEvent')||'<small>等谷中第一件大事发生。</small>'}</details>`
   if(tab==='powers')body.innerHTML=powerMenu(w)
   if(tab==='profile'){
     const t=m.traits
     body.innerHTML=`<div class="lead">${face()}<div><b>洛安 · 游侠　Lv.${w.rank}</b><br><small>生命 ${Math.ceil(w.hero.hp)} / ${w.hero.maxHp}　·　${w.rank===6?'满级':'经验 '+w.xp+' / '+w.rank*10}</small></div></div>
       <p>${slot(m.mood)}　·　${slot(w.intent)}　·　信任 ${Math.round(m.trust)}</p>
       ${plan()}
-      ${bars([['勇气',t.courage],['好奇心',t.curiosity],['善意',t.kindness],['独立性',t.independence]])}
+      ${bars([['饥饿',v.hunger],['疲劳',v.fatigue],['勇气',t.courage],['好奇心',t.curiosity],['善意',t.kindness],['独立性',t.independence]])}
       <b>${w.weapon==='bow'?'星枝弓':'旅人剑盾'}　·　行囊 ${load(w)} / ${capacity(w)}</b>${stock(w.bag)}
       <p>${w.weapon==='bow'?'远处放箭，近身换短刃。':'近身作战，每击减伤 3 点。'}${s.ward?'护符还可抵挡 '+s.ward+' 次攻击。':''}倒下时会遗失约一半随身物资。</p>
       <div class="row">${choice('follow','跟随洛安')}${choice('talk','传达神谕')}</div>`
@@ -168,7 +208,7 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
       ${reactionVoice(w)?line('luoan',slot(m.voice)):''}
       <p>此刻　${slot(w.intent)}</p>
       ${plan()}<b>他现在看重什么</b>
-      ${bars([['安全',n.safety],['家园',n.home],['探索',n.discovery],['友谊',n.friendship]])}
+      ${bars([['安全',n.safety],['家园',n.home],['探索',n.discovery],['友谊',n.friendship],['饥饿',v.hunger],['疲劳',v.fatigue]])}
       ${list(m.memories.slice(0,2),'inner')}
       <div class="row">${choice('profile','查看英雄')}${choice('talk','传达神谕')}</div>`
   }
@@ -188,8 +228,10 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
       ${e.count>1?`<details><summary>共 ${e.count} 次 · 查看最初对话</summary>${exchange(e.original)}</details>`:''}
       ${e.helped||e.hurt?`<small>履约 ${e.helped} 次　伤退 ${e.hurt} 次</small>`:''}`).join('')
     body.innerHTML=`<b>达成心愿 ${m.completed}　归家 ${w.trips}　胜敌 ${w.kills}　倒下 ${w.falls}</b>
-      <p>对守护神的信任 ${Math.round(m.trust)}${s.met?'　·　与绮罗的交情 '+Math.round(s.bond):''}</p>
+      <p>对守护神的信任 ${Math.round(m.trust)}　信仰 ${Math.round(v.faith)}　畏惧 ${Math.round(v.fear)}<br>
+      ${s.met?'与绮罗的交情 '+Math.round(s.bond)+'　':''}${npc.bond?'与禾音的交情 '+Math.round(npc.bond):''}</p>
       <div class="row">${choice('journal','导出档案 .md')}${choice('backup','存档与迁移')}</div>
+      ${chronicle()}
       <details id="lifetime"><summary>人生档案　·　长期记忆</summary>
       <p>相似经历合并，保留首次、最近时间和次数。只记录回应过的神谕。${w.chronicle.since?'旧档仅能补记迁入时仍有的往事。':''}</p>
       <h3>守护神的神谕与洛安的回应</h3>${exchanges||'<small>尚无记录</small>'}
@@ -210,14 +252,37 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
   }
   if(tab==='home'){
     const c=cost(w),next=nextFacility(w)
-    body.innerHTML=`<b>${levels[w.level]}　·　仓库</b>${stock(w.stock)}
+    const built=v.plots.map((p,i)=>p.level?`<button class="property" id="plot-${i}" title="定位${plotName(p)}">
+      <span><b>${plotName(p)}</b><small>耐久 ${Math.ceil(p.hp)} · 用过 ${p.uses} 次</small></span>
+      <span>${benefit(w,p)}</span>${icon('north')}</button>`:'').join('')
+    body.innerHTML=`<div class="place"><b>松灯小筑　·　${v.plots.filter(p=>p.level).length} 处建成</b>${choice('showhome','俯瞰家园')}</div>
+      ${project()}
+      <div class="place"><b>公共库存</b><small>木、矿、草各存 ${stockCapacity(w)}</small></div>
+      ${stock(w.stock)}
+      ${v.cache.wood+v.cache.ore?'<small>驿站外暂存　木 '+v.cache.wood+'　矿 '+v.cache.ore+'　·　有空位后收回</small>':''}
+      <p>食物 ${v.food} 份　·　工具还可用 ${v.tools} 次　·　用餐 ${v.meals} 次</p>
+      <div class="properties">${built}</div>
+      ${chronicle()}
+      <details><summary>驿站与商路　·　${levels[w.level]}</summary>
       <p>返家卸货，篝火每秒恢复 ${11+w.level*5} 点生命。行囊可放 ${capacity(w)} 份物资。</p>
       ${c?`<b>下次扩建 · ${levels[w.level+1]}</b><p>需要 ${price(c)}。再添两格行囊，每秒多恢复 5 点生命。</p>`:''}
       ${facilities.map(f=>`<div class="place"><b>${f.name}</b><small>${s.built[f.id]?'已建成':next?.id===f.id?'筹备中':'尚未动工'}</small></div><p>${f.effect}${s.built[f.id]?'':'　需要 '+price(f.cost)+'。'}</p>`).join('')}
       <b>桥头灯 ${s.lamps} / 2　·　商路供货 ${s.shipments} 次</b>
       <p>建好烽灯后，每向绮罗交付三次物资，就能点亮一座桥。每次需要 ${price(roadPrice)}。</p>
       ${w.bow&&w.level===3?`<b>守夜星灯　·　累计点亮 ${m.stars} 次</b><p>带回遗庭星火和 ${price(lampCost)}，可暂时抑制狼群。${m.lightUntil>w.time?'还剩 '+Math.ceil(m.lightUntil-w.time)+' 秒。':''}</p>`:''}
-      <div class="row">${choice('showhome','查看家园')}${choice('talk','传达神谕')}</div>`
+      </details>
+      <div class="row">${choice('farmer','禾音的生活')}${choice('talk','传达神谕')}</div>`
+  }
+  if(tab==='farmer'){
+    body.innerHTML=`<div class="place"><b>农人　·　${slot(npc.trait)}</b><small>${ties}</small></div>
+      ${line('farmer',slot(npc.thought))}
+      ${path(npc.goal,[npc.intent])}
+      <div class="row">${choice('watch-'+npc.id,'跟随禾音')}${choice('home','查看家园')}</div>
+      ${bars([['饥饿',npc.hunger],['疲劳',npc.fatigue]])}
+      <b>随身物资</b>
+      <p>食物 ${npc.food}　草药 ${npc.herb}　木材 ${npc.wood}　钱 ${npc.coins}<br>干粮 ${npc.bread} 份　·　已给商队送去 ${npc.parcels} 份</p>
+      <b>收获 ${npc.harvests} 回　·　交换 ${npc.exchanges} 回　·　帮工 ${npc.helps} 回</b>
+      <details open><summary>禾音的见闻</summary>${list(npc.memory,'farmer')||'<small>禾音还没有留下记录。</small>'}</details>`
   }
   if(tab==='log'){
     const living=w.actors.filter(a=>a.hp>0)
@@ -228,6 +293,9 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
     })
     body.innerHTML=`<b>${when(w.time)}　·　已探索 ${Math.round(known.reduce((a,b)=>a+b)*100/384)}%</b>
       <div class="row">${choice('showmap','查看全图')}${choice('follow','跟随洛安')}</div>
+      ${chronicle()}
+      ${line('farmer',slot(npc.intent))}
+      <div class="row">${choice('watch-'+npc.id,'跟随禾音')}${choice('farmer','禾音的生活')}</div>
       ${line('trader',slot(merchantIntent(w,land)))}
       <p>${slot(s.personality)}　·　${s.met?'交情 '+Math.round(s.bond):'尚未结识'}<br>交易 ${s.trades}　获救 ${s.rescues}　损失 ${s.losses}　赠礼 ${s.gifts}</p>
       <div class="row">${choice('watch-merchant','跟随绮罗')}</div>
@@ -245,6 +313,7 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
       <div class="row">${choice('backup',icon('book')+'本地存档与迁移')}</div>
       <div class="row">${choice('wisdom',icon('oracle')+'智慧与认知　·　模型设置')}</div>
       <div class="row">${choice('audio',audio?'声音开':'声音关',audio)}${choice('low',low?'低占用':'标准画质',low)}</div>
+      <div class="row">${choice('cinema','隐藏界面　H　·　点画面恢复',false,status==='conflict')}</div>
       <b>洛安主动询问的频率</b>
       <div class="row frequency">${Object.entries(channels).map(([v,name])=>choice('freq-'+v,name,m.frequency===v)).join('')}</div>
       ${choice('notify',m.notifications?'事件提醒已开启':'事件提醒已关闭',m.notifications)}

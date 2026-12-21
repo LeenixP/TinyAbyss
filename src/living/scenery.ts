@@ -3,9 +3,10 @@ import { disposeTree, halo } from '../engine/scene/atmosphere'
 import { Masonry } from '../engine/scene/masonry'
 import type { World } from './adventure'
 import { ground, type Land } from './map'
-import { beam, bridge, camp, cottage, resource, ruins } from './scenery-kit'
-import { details, meadow, nightLights, partition, stream, woods } from './scenery-land'
+import { beam, bridge, camp, coppice, cottage, resource, ruins } from './scenery-kit'
+import { bindWoods, details, meadow, nightLights, partition, stream, woods } from './scenery-land'
 import { workshops } from './scenery-workshops'
+import { villageScenery } from './scenery-village'
 import { divineFx } from './divine-fx'
 import { causeways } from './causeways'
 
@@ -14,13 +15,14 @@ function homestead(land:Land, m:Masonry, glow:Masonry, root:T.Group){
   const h=(u:number,v:number)=>ground(land,u,v)
   // 围栏沿山坡逐根落地，避开出发道路。
   for(const s of [-1,1]){
-    const u=x+s*2.32
-    for(let i=0;i<4;i++){
+    const u=x+s*2.74
+    for(let i=0;i<5;i++){
       const v=z-3.78+i*.81
       m.block(u,h(u,v)+.21,v,.15,.73,.15,0x905c3b,.022)
       if(i>0)for(const a of [.14,.39])beam(m,[u,h(u,v)+a,v],[u,h(u,v-.81)+a,v-.81],.15,0xc68a50)
     }
-    const b=x+1.51*s, t=z-.58
+    const b=x+2.06*s, t=z-.88
+    if(s<0)continue
     m.cylinder(b,h(b,t)+.23,t,.29,.31,.53,8,0x8a522d)
     for(const offset of [.09,.43])m.cylinder(b,h(b,t)+offset,t,.327,.327,.075,8,0x515256)
     m.cylinder(b,h(b,t)+.5,t,.27,.27,.02,8,0xdf9b59)
@@ -74,15 +76,17 @@ export function createScenery(scene:T.Scene, land:Land){
   for(const b of land.bridges)bridge(decor,lights,b.x,b.z)
   const fire=homestead(land,decor,lights,root)
   const grow=workshops(root,land)
+  const village=villageScenery(root,land)
   const wonders=divineFx(root,land),terrain=causeways(root,land)
   const ruin=land.sites[2]
   ruins(decor,lights,ruin.x,ground(land,ruin.x,ruin.z-2.15),ruin.z-2.15)
   partition(root,decor.mesh())
   root.add(lights.mesh(true))
   const forest=new Masonry(land.seed+105),grass=new Masonry(land.seed+3723)
-  woods(land,forest)
+  const spans=woods(land,forest)
   details(land,grass)
   const canopy=forest.mesh(),blades=grass.mesh()
+  const syncTrees=bindWoods(land,canopy,spans,flies.mesh)
   blades.castShadow=false
   partition(root,canopy)
   partition(root,blades)
@@ -94,6 +98,7 @@ export function createScenery(scene:T.Scene, land:Land){
       transformed.x+=.035*sin(position.y*6.+position.x+position.z*2.+wind*2.);
     `)
   }
+  const birches=new Map<number,T.Mesh>()
   const variants=land.sites.map(site=>{
     const {x,z,kind,id}=site
     return Array.from({length:kind==='home'?3:2},(_,i)=>{
@@ -105,7 +110,14 @@ export function createScenery(scene:T.Scene, land:Land){
       else {
         // 与采集动作的伸手方向对应，维持交互格本身可站立。
         const u=kind==='ruin'?x:x+.69,v=kind==='ruin'?z-.8:z-.66
-        resource(m,g,kind,u,ground(land,u,v),v,i===0)
+        const h=ground(land,u,v)
+        resource(m,g,kind,u,h,v,i===0)
+        if(kind==='wood'&&i===0){
+          const birch=coppice(land.seed+id)
+          birch.position.set(u,h+.301,v)
+          group.add(birch)
+          birches.set(id,birch)
+        }
       }
       const lit=g.mesh(true)
       group.add(m.mesh())
@@ -125,15 +137,27 @@ export function createScenery(scene:T.Scene, land:Land){
       flies.time.value=w.time
       flies.brightness.value=1-day
       wind.value=low?0:w.time
+      syncTrees()
       fire(w,low,day)
       grow(w)
+      village.update(w,low,day)
       terrain(w,low)
       wonders(w,low)
+      const n=w.village.npc
+      for(const [id,tree] of birches){
+        const hero=w.site===id&&w.hero.action==='gather'
+        const farmer=n.site===id&&n.action==='chop'
+        const age=w.time-(hero?w.hero:n).since
+        const shake=Math.max(0,1-Math.abs((age%.85)-.49)*5)
+        const fall=Math.max(0,age-(hero?1.365:2.165))
+        const sway=hero||farmer?.082*shake+fall*fall*6:0
+        tree.rotation.set(-sway*.658,0,-sway)
+      }
       for(let i=0;i<variants.length;i++){
         const visible=i===0 ? w.level-1 : Number(w.sites[i].readyAt>w.time)
         for(let j=0;j<variants[i].length;j++)variants[i][j].visible=visible===j
       }
     },
-    dispose(){disposeTree(root)}
+    dispose(){village.dispose();disposeTree(root)}
   }
 }

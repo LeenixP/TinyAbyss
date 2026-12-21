@@ -78,8 +78,10 @@ export function workshops(root:Group,l:Land){
     root.add(base)
     return base
   }
-  const {x,z}=l.sites[0],furnace=place(forge,x-2.667,ground(l,x-2.667,z-2.19),z-2.19)
-  const lab=place(apothecary,x+2.421,ground(l,x+2.421,z-3.444),z-3.444)
+  const {x,z}=l.sites[0],furnace=place(forge,x-2.19,ground(l,x-2.19,z-2.19),z-2.19)
+  const lab=place(apothecary,x+2.19,ground(l,x+2.19,z-2.15),z-2.15)
+  furnace.scale.setScalar(.82)
+  lab.scale.setScalar(.81)
   const tower=place(beacon,x-.562,ground(l,x,z-2.15)+3.171,z-2.15)
   const lamps=l.bridges.map(b=>place(bridgeLamp,b.x,0,b.z))
   return (w:World)=>{

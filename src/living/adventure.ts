@@ -1,4 +1,11 @@
 import { touches } from '../game/duel'
+import { newVillage } from './village-effects'
+import type { Village } from './village-types'
+import { syncPlots } from './village-land'
+import { consumeBounty } from './divine'
+import { farmer } from './farmer'
+import { needs, pauseJob, villageStep, lookout } from './village'
+import { stockCapacity } from './village-plan'
 import { clearLine, dist, route, walkable, type Land, type Point } from './map'
 
 import { createSociety, stockLimit, type Society } from './society'
@@ -16,7 +23,7 @@ export type Actor=Point & {
 export type Weapon='sword'|'bow'
 export type Stock={wood:number,ore:number,herb:number,gold:number}
 export type World={
-  seed:number,time:number,hero:Actor,actors:Actor[],level:number,
+  seed:number,time:number,hero:Actor,actors:Actor[],level:number,village:Village,
   sites:{seen:boolean,readyAt:number}[],arrows:(Point & {from:Point,to:Point,owner:number})[],rng:number,
   mind:Mind,society:Society,chronicle:Chronicle,divine:Divine,stance:'safe'|'bold'|'balanced',weapon:Weapon,bow:boolean,rank:number,xp:number,
   bag:Stock,stock:Stock,trips:number,kills:number,falls:number,goal:Point|null,site:number,
@@ -41,9 +48,10 @@ function actor(id:number,kind:Actor['kind'],p:Point):Actor {
 }
 const empty=():Stock=>({wood:0,ore:0,herb:0,gold:0})
 export function createWorld(l:Land):World {
+  syncPlots(l,[])
   const [home,camp,ruin]=l.sites
   const forest=l.sites.find(s=>s.kind==='wood' && s.x<0)!
-  const w:World={seed:l.seed,time:0,hero:actor(0,'hero',home),actors:[],level:1,
+  const w:World={seed:l.seed,time:0,hero:actor(0,'hero',home),actors:[],level:1,village:newVillage(l.seed),
     sites:l.sites.map(s=>({seen:dist(s,home)<5,readyAt:0})),arrows:[],rng:l.seed,
     mind:newMind(l.seed),society:createSociety(l),chronicle:createChronicle(),divine:newDivine(),
     stance:'balanced',weapon:'sword',bow:false,rank:1,xp:0,bag:empty(),stock:empty(),
@@ -330,7 +338,9 @@ function collect(w:World,l:Land){
       if(!a.hp && dist(a.spawn,p)<3) a.respawnAt=Math.max(a.respawnAt,s.readyAt)
     }
   }else{
-    const n=Math.min(capacity(w)-load(w),chance(w)<.24?3:2)
+    const tool=w.village.tools>0&&k!=='herb'
+    const n=Math.min(capacity(w)-load(w),(chance(w)<.24?3:2)+consumeBounty(w,p.id)+(tool?1:0))
+    if(tool)w.village.tools--
     w.bag[k]+=n
     s.readyAt=w.time+48+chance(w)*25
     note(w,p.name+' · '+{wood:'木材',herb:'草药',ore:'矿石'}[k]+' +'+n)
@@ -339,14 +349,40 @@ function collect(w:World,l:Land){
   clearGoal(w)
   act(w,h,'idle')
 }
-function deposit(w:World){
-  const h=w.hero
+// 驿站外只容一垛余料，后续回到库门时才转入账内，不能直接远程消费。
+function reclaim(w:World){
+  const cache=w.village.cache
+  if(!(cache.wood||cache.ore))return
+  for(const k of ['wood','ore'] as const){
+    const n=Math.min(cache[k],Math.max(0,stockCapacity(w)-w.stock[k]))
+    w.stock[k]+=n;cache[k]-=n
+  }
+}
+function unload(w:World){
+  reclaim(w)
   if(load(w)+w.bag.gold>0){
     w.trips++
-    note(w,'平安归来 · 入库 '+load(w)+' 份物资、'+w.bag.gold+' 金币')
-    for(const k of keys)w.stock[k]+=Math.max(0,Math.min(w.bag[k],stockLimit[k]-w.stock[k]))
+    let goods=0,coins=0,left=0
+    const cache=w.village.cache
+    for(const k of keys){
+      const stored=Math.max(0,Math.min(w.bag[k],(k==='gold'?stockLimit[k]:stockCapacity(w))-w.stock[k]))
+      w.stock[k]+=stored
+      if(k==='gold')coins=stored
+      else goods+=stored
+      if(k!=='gold'&&stored<w.bag[k])w.village.missed++
+      if(k==='wood'||k==='ore'){
+        const saved=Math.min(w.bag[k]-stored,6-cache.wood-cache.ore)
+        cache[k]+=saved;left+=saved
+      }
+    }
+    note(w,'平安归来 · 入库 '+goods+' 份物资、'+coins+' 金币'+(left?'，门外暂放 '+left+' 份':''))
     w.bag=empty()
   }
+}
+
+function deposit(w:World){
+  const h=w.hero
+  unload(w)
   clearGoal(w)
   homecoming(w,()=>upgrade(w))
   w.restUntil=w.time+2.4
@@ -358,6 +394,7 @@ function adventure(w:World,l:Land){
   observeRoad(w)
   for(const p of l.sites) if(!w.sites[p.id].seen && dist(h,p)<4.8) discovered(w,l,p.id)
   if(w.mind.reconsider)decide(w,l)
+  if(dist(h,h.spawn)<.2)reclaim(w)
   if(w.restUntil){
     act(w,h,'rest')
     h.hp=Math.min(h.maxHp,h.hp+(11+w.level*5)*DT)
@@ -368,9 +405,11 @@ function adventure(w:World,l:Land){
     }
     return
   }
-  const threats=w.actors.filter(b=>hostile(h,b) && dist(h,b)<5.8 && clearLine(l,h,b))
+  const warning=lookout(w,l)
+  const threats=w.actors.filter(b=>hostile(h,b) && dist(h,b)<(warning?7:5.8) && clearLine(l,h,b))
   const low=h.hp<h.maxHp*(riskThreshold(w)+Math.min(.26,Math.max(0,threats.length-1)*.12))
   if(w.site!==0 && (low||load(w)>=capacity(w)||w.mind.returning)){
+    pauseJob(w,low)
     if(low && w.bag.herb && drink(w)) return
     if(h.action==='gather')act(w,h,'idle')
     returnHome(w,l)
@@ -379,12 +418,13 @@ function adventure(w:World,l:Land){
   }
   if(w.site!==0){
     let enemy:Actor|undefined
-    let nearest=w.stance==='bold'?5:w.stance==='safe'?2.7:3.65
+    let nearest=warning?5.6:w.stance==='bold'?5:w.stance==='safe'?2.7:3.65
     for(const b of threats){
       const d=dist(h,b)-(b.target===0?2.4:0)-(b.id===h.target?.8:0)
       if(d<nearest){enemy=b;nearest=d}
     }
     if(enemy){
+      pauseJob(w,true)
       fight(w,l,h,enemy)
       return
     }
@@ -398,6 +438,8 @@ function adventure(w:World,l:Land){
     }else if(w.time-h.since>=1.7)collect(w,l)
     return
   }
+  if(!w.goal&&dist(h,h.spawn)<1.45&&(w.bag.wood||w.bag.ore||w.bag.gold))unload(w)
+  if(!w.goal&&villageStep(w,l,advance))return
   if(!w.goal)choose(w,l)
   if(!w.goal)return
   const p=l.sites[w.site],goal=w.goal!
@@ -411,6 +453,7 @@ function adventure(w:World,l:Land){
   else if(p && w.sites[p.id].readyAt<=w.time &&
       (p.kind==='camp'||p.kind==='ruin'||load(w)<capacity(w))){
     w.intent={ore:'开采矿石',wood:'收集木材',herb:'采摘草药',camp:'清点战利品',ruin:'开启宝箱',home:''}[p.kind]
+    h.facing=2.33
     act(w,h,'gather')
   }else{
     clearGoal(w)
@@ -421,7 +464,9 @@ function adventure(w:World,l:Land){
 }
 
 export function step(w:World,l:Land){
+  syncPlots(l,w.village.plots)
   w.time+=DT
+  needs(w)
   advanceDivine(w,l,applyDamage)
   upkeep(w)
   const before=w.falls
@@ -442,8 +487,10 @@ export function step(w:World,l:Land){
     else adventure(w,l)
   }
   if(w.falls>before){
+    pauseJob(w,true)
     injured(w,l,true)
     finish(w,false,'负伤中断了行程，先回小筑疗伤')
   }
   socialStep(w,l)
+  farmer(w,l)
 }

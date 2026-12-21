@@ -11,7 +11,7 @@ import {chart,encode,restore} from '../src/living/save'
 const seconds=220,period=80
 function probe(seed:number){
   const land=makeLand(seed),w=createWorld(land),known=Array(384).fill(0)
-  const actors=[w.hero,...w.actors,w.society.merchant]
+  const actors=[w.hero,...w.actors,w.society.merchant,w.village.npc]
   const sites=[0,1,2].map(id=>fordSite(land,id))
   const inFord=new Map<number,number>()
   const n={raised:0,sunk:0,blocked:0,restored:0,heroCrossings:0,merchantCrossings:0,wildCrossings:0,trips:0}

@@ -89,8 +89,8 @@ export function riskThreshold(w:World){
     (m.mood==='紧张'?.05:m.mood==='自信'?-.03:0)
 }
 export function building(w:World){
-  if(w.level===1)return {name:'木屋',cost:{wood:3,ore:2,herb:0,gold:0}}
-  if(w.level===2)return {name:'石塔',cost:{wood:6,ore:4,herb:0,gold:8}}
+  if(w.level===1)return {name:'驿站木楼',cost:{wood:3,ore:2,herb:0,gold:0}}
+  if(w.level===2)return {name:'驿站石塔',cost:{wood:6,ore:4,herb:0,gold:8}}
   return nextFacility(w)
 }
 export const lampCost={wood:5,ore:4,herb:2,gold:18}
@@ -132,15 +132,18 @@ export function updateNeeds(w:World){
     friendship:w.society.met?Math.min(100,Math.round(t.kindness*.65+w.society.bond*.4)):0
   }
 }
+export function closeQuestion(w:World){
+  const m=w.mind
+  if(!m.question)return
+  m.history.unshift({time:w.time,question:m.question.text,choice:'未回应',reply:goalTitle(w)+' · '+w.intent})
+  m.history.length=Math.min(m.history.length,24)
+  m.question=null;m.serial++;m.options=[]
+}
 export function upkeep(w:World){
   const m=w.mind
   if(w.time>=m.moodUntil)m.mood='平静'
   if(m.frequency==='silent'&&w.time>=m.quietUntil)m.frequency='normal'
-  if(m.question&&m.question.until<=w.time){
-    m.history.unshift({time:w.time,question:m.question.text,choice:'未回应',reply:goalTitle(w)+' · '+w.intent})
-    m.history.length=Math.min(m.history.length,24)
-    m.question=null;m.serial++;m.options=[]
-  }
+  if(m.question&&m.question.until<=w.time)closeQuestion(w)
   if((m.voice||m.options.length)&&m.voiceUntil<=w.time){m.voice='';m.options=[];m.serial++}
   if(m.advice&&w.time>=m.advice.until)settleAdvice(w,0)
   if(w.time-m.lastNeed>=1){m.lastNeed=w.time;updateNeeds(w)}
@@ -277,7 +280,7 @@ export function finish(w:World,ok:boolean,text:string){
     mood(w,m.goal==='trade'?'感激':'自信')
   }else mood(w,'沮丧',10)
   remember(w,ok?'achievement':'lesson',text,ok?8:5)
-  if(m.advice&&(m.advice.goal===m.goal||m.advice.id==='safe'))settleAdvice(w,ok?3:0)
+  if(m.advice&&!(m.advice.id==='home'&&w.village.project)&&(m.advice.goal===m.goal||m.advice.id==='safe'))settleAdvice(w,ok?3:0)
   m.reconsider=true
   m.returning=false
   m.serial++

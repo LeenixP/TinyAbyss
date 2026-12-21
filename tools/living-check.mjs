@@ -110,8 +110,12 @@ try{
   await advance(30*60)
   await snap(capture,'journey')
   await advance(30*480)
+  // 住宅和生产设施与驿站竞争木矿。先核查原时间窗，再等复合工程完成。
+  const first=(await read(capture)).w
+  assert.ok(first.village.plots.some(p=>p.kind==='house'&&p.level)&&first.village.npc.exchanges)
+  for(let i=0;i<15&&!(await read(capture)).w.society.built.beacon;i++)await advance(30*60)
   const built=await read(capture)
-  assert.equal(built.version,4)
+  assert.equal(built.version,5)
   assert.ok(built.w.chronicle.hero.length&&built.w.chronicle.merchant.length)
   assert.ok(built.w.trips>2&&built.w.bow&&built.w.kills>0&&built.w.level===3)
   assert.ok(built.w.society.built.beacon&&built.w.society.rescues&&built.w.society.gifts)

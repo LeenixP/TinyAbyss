@@ -63,6 +63,7 @@ test('危险记忆改变再次出发的准备，弱经历被淘汰，读档保�
 test('第一阶段合法档清除直接指令并保留已有成就，拒绝异常心智数据',()=>{
   const old=JSON.parse(encode({w:fresh(),known}))
   old.version=1
+  delete old.w.village
   delete old.w.mind;delete old.w.society;delete old.w.chronicle;delete old.w.divine
   Object.assign(old.w,{auto:false,manual:true,focus:1,goal:{x:2,z:2},bow:true,kills:9})
   const {w}=restore(JSON.stringify(old))

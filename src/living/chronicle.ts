@@ -1,5 +1,7 @@
 import type { World } from './adventure'
 import { adviceIds,goals,kinds,type Advice,type Mind } from './mind'
+import { projectSteps,villageTitle } from './village-plan'
+import { plotName } from './village-types'
 
 type Memory=Mind['memories'][number]
 type Conversation=Mind['history'][number]
@@ -160,7 +162,7 @@ function plain(t:string){
   return t.replace(/[\x00-\x1f\x7f\u2028\u2029]/g,' ').replace(/[&<>"#*+!\[\]\\_~|:()`]/g,x=>'&#'+x.charCodeAt(0)+';')
 }
 export function markdown(w:World){
-  const m=w.mind,s=w.society,c=w.chronicle
+  const m=w.mind,s=w.society,c=w.chronicle,v=w.village,n=v.npc
   const lines=[
     '# 松灯谷 · 人生档案','',
     '种子 '+w.seed+'　·　'+stamp(w.time),'',
@@ -178,12 +180,23 @@ export function markdown(w:World){
     '等级 '+w.rank+'　·　完成心愿 '+m.completed+' 次　·　倒下 '+w.falls+' 次　·　守夜星灯 '+m.stars+' 次','',
     '勇气 '+m.traits.courage+'　·　好奇心 '+m.traits.curiosity+'　·　善意 '+m.traits.kindness+'　·　独立性 '+m.traits.independence,'',
     '当前心愿「'+goals[m.goal]+'」　'+m.plan.map(plain).join(' → '),'',
-    '家园 '+w.level+' 级　·　桥头灯 '+s.lamps+' 处　·　'+(w.bow?'已取得星枝弓':'旅人剑盾'),'')
+    '驿站 '+w.level+' 级　·　桥头灯 '+s.lamps+' 处　·　'+(w.bow?'已取得星枝弓':'旅人剑盾'),'')
   chapter('重要经历','hero')
   lines.push('## 守护者的神谕','','信任 '+m.trust+'。同类建议保留首次、最近回应与结果次数。未回答的询问仅保留在近期往来。','')
   chapter('交谈与承诺','guardian')
   lines.push('## 绮罗的商路','',
     (s.met?'与洛安相识，交情 '+s.bond:'尚未与洛安相识')+'　·　解围 '+s.rescues+' 次　·　谢礼 '+s.gifts+' 次　·　交易 '+s.trades+' 次　·　丢货 '+s.losses+' 次','')
   chapter('行商手记','merchant')
+  lines.push('## 禾音的生活','',plain(n.goal)+'　·　'+plain(n.intent),'',
+    (n.bond?'与洛安的交情 '+n.bond:'尚未结识洛安')+'　·　收获 '+n.harvests+' 回　·　交换 '+n.exchanges+' 回　·　帮工 '+n.helps+' 回','')
+  for(const row of n.memory)lines.push('- '+stamp(row.time)+'　'+plain(row.text))
+  lines.push('','## 松灯谷家园','')
+  if(v.project)lines.push('计划「'+plain(villageTitle(w))+'」　'+plain(v.reason),'',projectSteps(w).map(plain).join(' → '),'')
+  for(const p of v.plots)if(p.level)lines.push('- '+plotName(p)+'　耐久 '+p.hp+'　使用 '+p.uses+' 次')
+  if(v.history.length){
+    lines.push('','### 世界编年史','')
+    for(const row of v.history)lines.push('- '+stamp(row.time)+'　'+plain(row.text))
+  }
+  lines.push('')
   return lines.join('\n')
 }

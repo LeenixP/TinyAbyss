@@ -2,6 +2,7 @@ import type {Actor,World} from './adventure'
 import {dist,fordSite,river,route,setFords,walkable,type Land,type Point} from './map'
 import {ask,mood,record,remember,type InputRecord} from './mind'
 import {merchantWitness} from './society'
+import {villageMiracle} from './village-effects'
 
 export const powers={
   rain:{title:'流星雨',cost:3,delay:25,radius:4.55,description:'七星坠落，击毁哨营、惊走野兽，草木会起火。'},
@@ -11,10 +12,12 @@ export const powers={
   shower:{title:'甘霖',cost:2,delay:20,radius:4.5,description:'降雨 12 秒，灭火、恢复林木与花田，补满药圃。'},
   grove:{title:'灵药草地',cost:2,delay:8,radius:2.6,description:'种下可再生的药圃，救治过路伤者。最多三处。'},
   ford:{title:'升起石道',cost:3,delay:3,radius:3,description:'选择河中浅滩，开辟一条长久的过河捷径。'},
-  sink:{title:'沉入河底',cost:1,delay:3,radius:3,description:'收回空置石道，行人会重新寻找通路。'}
+  sink:{title:'沉入河底',cost:1,delay:3,radius:3,description:'收回空置石道，行人会重新寻找通路。'},
+  forest:{title:'繁茂林地',cost:2,delay:12,radius:2.2,description:'点选林地让树木再生。接下来三轮伐木各多得一份。'},
+  vein:{title:'唤醒矿脉',cost:2,delay:12,radius:2.2,description:'点选矿脉让晶石再生。接下来三轮采矿各多得一份。'}
 } as const
 export type Power=keyof typeof powers
-export type Miracle={kind:'bless'}|({kind:'rain'|'bolt'|'heal'|'shower'|'grove'}&Point)|
+export type Miracle={kind:'bless'}|({kind:'rain'|'bolt'|'heal'|'shower'|'grove'|'forest'|'vein'}&Point)|
   {kind:'ford'|'sink',id:number}|{kind:'creative',enabled:boolean}
 type Spot=Point&{start:number}
 type Rain=Spot&{hits:number,kills:number}
@@ -24,6 +27,7 @@ export type Divine={
   used:Record<Power,number>,revision:number,events:Event[],lastRescue:number,
   heal:Spot|null,bolt:(Spot&{landed:boolean})|null,shower:Spot|null,fires:Spot[],
   groves:(Spot&{charges:number,next:number,regrow:number})[],
+  bounties:Record<number,number>,richHero:number,richNpc:number,
   fords:[number,number,number],sunkAt:[number,number,number],noticed:number,kills:number
 }
 export const lightCap=8,recharge=15,blessingDuration=24
@@ -31,7 +35,51 @@ export const fordNames=['中游','北湾','南滩']
 export function newDivine():Divine{
   const used=Object.fromEntries(Object.keys(powers).map(k=>[k,-1])) as Divine['used']
   return {light:lightCap,next:0,blessedAt:-1,rain:null,creative:false,used,revision:0,events:[],lastRescue:-1,
-    heal:null,bolt:null,shower:null,fires:[],groves:[],fords:[-1,-1,-1],sunkAt:[-1,-1,-1],noticed:0,kills:0}
+    heal:null,bolt:null,shower:null,fires:[],groves:[],fords:[-1,-1,-1],sunkAt:[-1,-1,-1],noticed:0,kills:0,
+    bounties:{},richHero:0,richNpc:0}
+}
+/** 仅由旧格式迁移调用，已有神迹、冷却与见证记录原样保留。 */
+export function migrateDivine(w:World){
+  const d=w.divine
+  d.used.forest=d.used.vein=-1
+  d.bounties={};d.richHero=d.richNpc=0
+}
+export function restoreEarth(w:World,l:Land){
+  const d=w.divine
+  if(!d.bounties||Array.isArray(d.bounties)||typeof d.bounties!=='object')return false
+  let mask=0
+  for(const [key,n] of Object.entries(d.bounties)){
+    const id=Number(key),site=l.sites[id]
+    if(String(id)!==key||!site||(site.kind!=='wood'&&site.kind!=='ore')||!Number.isInteger(n)||n<1||n>3)return false
+    mask|=1<<id
+  }
+  return [d.richHero,d.richNpc].every(n=>Number.isInteger(n)&&n>=0&&n<=mask&&!(n&~mask))
+}
+export function knownBounty(w:World,id:number,forNpc=false){
+  return !!((forNpc?w.divine.richNpc:w.divine.richHero)&(1<<id))
+}
+/** 角色在场完成整轮采集才消耗一次，产出仍受背包容量限制。 */
+export function consumeBounty(w:World,id:number){
+  const d=w.divine
+  if(!d.bounties[id])return 0
+  if(--d.bounties[id]===0){
+    delete d.bounties[id]
+    d.richHero&=~(1<<id)
+    d.richNpc&=~(1<<id)
+  }
+  return 1
+}
+function noticeBounty(w:World,l:Land){
+  const d=w.divine
+  for(const key in d.bounties){
+    const id=Number(key),site=l.sites[id],bit=1<<id
+    if(w.sites[id].readyAt>w.time)continue
+    if(!(d.richHero&bit)&&w.hero.hp&&dist(w.hero,site)<4.8){
+      d.richHero|=bit
+      remember(w,'miracle',site.name+(site.kind==='wood'?'的新枝长得真快，这几趟能多带些木料':'露出了一大簇晶石，值得再来几趟'),5,id)
+    }
+    if(!(d.richNpc&bit)&&dist(w.village.npc,site)<4.8)d.richNpc|=bit
+  }
 }
 export const blessed=(w:World)=>w.divine.blessedAt>=0&&w.time-w.divine.blessedAt<blessingDuration
 export const fordMask=(d:Divine)=>(d.fords[0]>=0?1:0)|(d.fords[1]>=0?2:0)|(d.fords[2]>=0?4:0)
@@ -61,6 +109,9 @@ export function unavailable(w:World,k:Power){
 }
 const quantize=(p:Point)=>({x:Math.round(p.x*100)/100,z:Math.round(p.z*100)/100})
 const live=(w:World)=>[w.hero,...w.actors].filter(a=>a.hp>0)
+function patchAt(l:Land,k:'forest'|'vein',p:Point){
+  return l.sites.find(s=>s.kind===(k==='forest'?'wood':'ore')&&dist(s,p)<=powers[k].radius)
+}
 export function aimAt(w:World,l:Land,k:Power,p:Point):Miracle{
   if(k==='bless')return {kind:k}
   if(k==='ford'||k==='sink'){
@@ -68,6 +119,7 @@ export function aimAt(w:World,l:Land,k:Power,p:Point):Miracle{
     for(let i=1;i<3;i++)if(dist(fordSite(l,i),p)<dist(fordSite(l,id),p))id=i
     return {kind:k,id}
   }
+  if(k==='forest'||k==='vein')return {kind:k,...quantize(patchAt(l,k,p)??p)}
   return {kind:k,...quantize(p)}
 }
 export function centerOf(w:World,l:Land,a:Miracle):Point{
@@ -94,15 +146,21 @@ export function invalidTarget(w:World,l:Land,a:Miracle,cursor?:Point){
     if(cursor&&dist(p,cursor)>3.3)return '请选择河中标记'
     if((d.fords[id]>=0)===(a.kind==='ford'))return a.kind==='ford'?'石道已升起':'这里没有石道'
     if(Math.max(d.fords[id],d.sunkAt[id])>w.time-1)return '石道正在变化'
-    if(a.kind==='sink'&&[...live(w),w.society.merchant].some(b=>Math.abs(b.z-p.z)<=1.1&&Math.abs(b.x-p.x)<2.85))
+    if(a.kind==='sink'&&[...live(w),w.society.merchant,w.village.npc].some(b=>Math.abs(b.z-p.z)<=1.1&&Math.abs(b.x-p.x)<2.85))
       return '有人正在过河，稍后再试'
     return ''
   }
   if(a.kind==='bless')return cursor&&dist(cursor,w.hero)>powers.bless.radius?'请点选洛安':''
   if(!('x' in a)||!inside(a))return '请在谷地内施放'
   const p=quantize(a)
+  if(a.kind==='forest'||a.kind==='vein'){
+    const site=patchAt(l,a.kind,p)
+    if(!site)return a.kind==='forest'?'请点选林地标记':'请点选矿脉标记'
+    if(d.fires.some(f=>dist(f,site)<1.9))return '火还在烧，请先降雨'
+    if(d.bounties[site.id]===3&&w.sites[site.id].readyAt<=w.time)return '这里正值丰收'
+  }
   if(a.kind==='grove'){
-    if(!plantable(l,p))return '请在远离建筑和水边的空地种植'
+    if(!plantable(l,p)||w.village.plots.some(q=>dist(q,p)<2.5))return '请在远离建筑和水边的空地种植'
     if(d.groves.some(g=>dist(g,p)<3))return '药圃之间需要留出空地'
   }
   if(a.kind==='heal'&&!patients(w,p).length)return '请点选受伤的洛安或林鹿'
@@ -124,6 +182,8 @@ function changeRoad(w:World,l:Land,id:number,raise:boolean){
   else if(!raise)h.route=[]
   const end=m.route.at(-1)
   if(end)m.route=route(l,m,end)
+  const npc=w.village.npc,goal=npc.route.at(-1)
+  if(goal)npc.route=route(l,npc,goal)
   if(!raise)for(const a of w.actors){
     if(a.route.length)a.route=route(l,a,a.route.at(-1)!)
   }
@@ -186,7 +246,19 @@ export function cast(w:World,l:Land,a:Miracle){
     d.light-=powers[k].cost
   }
   input(w,a)
+  if(k!=='rain'&&k!=='bolt')villageMiracle(w,k,p,powers[k].radius)
   switch(k){
+    case 'forest':case 'vein':{
+      const site=patchAt(l,k,p)!
+      w.sites[site.id].readyAt=w.time
+      d.bounties[site.id]=3
+      event.affected=1
+      const news=site.name+(k==='forest'?'长出了新林':'冒出了晶簇')
+      observe(w,event,news+'，接下来三轮采集增产','我看见'+news,'我看见'+news)
+      if(event.hero)d.richHero|=1<<site.id
+      noticeBounty(w,l)
+      break
+    }
     case 'rain':
       d.rain={...spot,hits:0,kills:0}
       log(w,'守护神唤来流星雨，七道星火正在坠落')
@@ -255,6 +327,7 @@ export function miracleInput(r:InputRecord):Miracle|null{
 }
 type Hurt=(w:World,a:Actor,power:number)=>void
 function hit(w:World,p:Point,radius:number,e:Event,damage:Hurt){
+  villageMiracle(w,e.kind,p,radius)
   for(const a of w.actors){
     if(!a.hp||a.kind==='deer')continue
     const distance=dist(p,a)
@@ -296,6 +369,7 @@ export function fleeFire(w:World,l:Land,a:Actor){
 }
 export function advanceDivine(w:World,l:Land,damage:Hurt){
   const d=w.divine,t=w.time
+  noticeBounty(w,l)
   if(d.light<lightCap&&t>=d.next){
     d.light++
     d.next=d.light===lightCap?0:d.next+recharge

@@ -31,6 +31,7 @@ export class View {
   private H=0
   private labels:{x:number,y:number,id:number}[]=[]
   private showHero=0
+  private framedPlots=-1
   watchId=0
   mode:Mode='follow'
   aiming:Power|null=null
@@ -66,7 +67,8 @@ export class View {
     this.labels=[]
   }
   focus(mode:Mode){
-    if(this.mode==='atlas'||mode==='home'||this.zoom>26)this.zoom=14
+    if(this.mode==='atlas'||this.mode==='home'||mode==='home'||this.zoom>26)this.zoom=14
+    this.framedPlots=-1
     this.mode=mode
     if(mode==='follow')this.showHero=1
   }
@@ -82,6 +84,31 @@ export class View {
     this.mode='free'
     this.zoom=zoom
     this.dest.set(p.x,height(this.land,p.x,p.z)+.6,p.z)
+  }
+  // 用镜头的水平和竖直方向包住驿站、地块及屋顶，给上下栏留空。仅在扩地或主动定位时重取景。
+  private frameVillage(w:World){
+    this.framedPlots=w.village.plots.length
+    const home=this.land.sites[0]
+    if(!this.framedPlots){
+      this.dest.set(home.x,height(this.land,home.x,home.z)+.44,home.z)
+      return
+    }
+    const right=new T.Vector3(offset.z,0,-offset.x).normalize()
+    const up=new T.Vector3().crossVectors(offset,right).normalize()
+    const bounds=new T.Box2()
+    const lodge={x:home.x,z:home.z-1.5}
+    for(const p of [lodge,...w.village.plots]){
+      const v=new T.Vector3(p.x,height(this.land,p.x,p.z),p.z)
+      const x=v.dot(right),y=v.dot(up),radius=p===lodge?3:1.75
+      bounds.expandByPoint(new T.Vector2(x-radius,y-radius))
+      bounds.expandByPoint(new T.Vector2(x+radius,y+3))
+    }
+    const span=bounds.getSize(new T.Vector2()),pos=bounds.getCenter(new T.Vector2())
+    const width=Math.max(14,span.x/.81,span.y/.59*this.W/this.H)
+    this.zoom=width/this.aspectFactor
+    this.dest.set(home.x,.6,home.z)
+    this.dest.addScaledVector(right,pos.x-this.dest.dot(right)+width*.04)
+    this.dest.addScaledVector(up,pos.y-this.dest.dot(up)-width*.045*this.H/this.W)
   }
   private get aspectFactor(){return Math.max(1,this.W/this.H*.83)}
   wheel(delta:number){
@@ -162,6 +189,12 @@ export class View {
       }
       g.lineWidth=2;g.shadowColor='#1c211f';g.shadowBlur=3
       circle(point,powers[k].radius,true)
+      if(k==='forest'||k==='vein')for(const s of l.sites){
+        if(s.kind!==(k==='forest'?'wood':'ore'))continue
+        const v=this.project(s,1.4)
+        g.strokeStyle=tints[k];g.lineWidth=2
+        g.beginPath();g.arc(v.x,v.y,12,0,Math.PI*2);g.stroke()
+      }
       if(k==='rain'){
         g.setLineDash([4,4]);g.lineWidth=1;g.globalAlpha=.65
         for(const p of strikes({...point,start:0}))circle(p,impactRadius,false)
@@ -181,15 +214,21 @@ export class View {
     const arrow=this.project(w.hero,2.12)
     if(Math.hypot(x-hero.x,y-hero.y)<Math.max(11,scale*.86)||
       this.width<=34&&Math.hypot(x-arrow.x,y-arrow.y)<12)return {target:0,site}
-    const merchant=w.society.merchant
-    for(const a of [merchant,...w.actors]){
+    const merchant=w.society.merchant,npc=w.village.npc
+    for(const a of [merchant,npc,...w.actors]){
       if('hp' in a&&!a.hp)continue
       const p=this.project(a,.77),t=Math.hypot(p.x-x,p.y-y)
       if(t<Math.max(10,.77*scale)&&t<d){d=t;target=a.id}
     }
     if(target>=0)return {target,site}
-    const mark=this.project(merchant,this.width>34?.8:2.2)
-    if(Math.hypot(mark.x-x,mark.y-y)<11)return {target:merchant.id,site}
+    for(const a of [merchant,npc]){
+      const mark=this.project(a,this.width>34?.8:2.2)
+      if(Math.hypot(mark.x-x,mark.y-y)<11)return {target:a.id,site}
+    }
+    if(this.width<=34)for(const plot of w.village.plots){
+      const p=this.project(plot,plot.kind==='field'||!plot.stage?.25:1)
+      if(Math.hypot(x-p.x,y-p.y)<scale*1.3)return {target,site:0}
+    }
     for(const m of this.labels){
       const t=Math.hypot(x-m.x,y-m.y)
       if(t<16&&t<d){d=t;site=m.id}
@@ -218,10 +257,12 @@ export class View {
     const overview=this.mode==='atlas'
     const frame=Math.min(90,Math.max(61,43*W/Math.max(200,H-154)))
     this.width+=((overview?frame:this.zoom*this.aspectFactor)-this.width)*scale
-    const watched=this.mode==='watch'?(this.watchId===w.society.merchant.id?w.society.merchant:w.actors[this.watchId-1]):null
+    const watched=this.mode!=='watch'?null:this.watchId===w.society.merchant.id?w.society.merchant:
+      this.watchId===w.village.npc.id?w.village.npc:w.actors[this.watchId-1]
     if(watched&&'hp' in watched&&!watched.hp&&w.time-watched.since>1.5)this.mode='free'
-    const target=this.mode==='follow'?w.hero:this.mode==='home'?this.land.sites[0]:watched
+    const target=this.mode==='follow'?w.hero:watched
     if(target)this.dest.set(target.x,height(this.land,target.x,target.z)+.44,target.z)
+    if(this.mode==='home'&&this.framedPlots!==w.village.plots.length)this.frameVillage(w)
     if(overview)this.dest.set(0,0,0)
     this.center.lerp(this.dest,scale)
     const ww=this.width/2,hh=ww*H/W,cam=this.cam
@@ -246,6 +287,7 @@ export class View {
     this.scenery.update(w,low)
     this.cast.update(w,low)
     this.renderer.render(this.scene,cam)
+    if(document.body.classList.contains('cinema'))return
     this.annotate(w,known,overview||this.width>34)
   }
   private annotate(w:World,known:number[],wide:boolean){
@@ -307,9 +349,20 @@ export class View {
       g.fillStyle=alarm?'#fff1c2':'#b7eaff'
       g.fillText(alarm?'!':'商',merchant.x,merchant.y+.5)
     }
+    const farmer=this.project(w.village.npc,wide?.8:2.2)
+    if(Math.hypot(farmer.x-hero.x,farmer.y-hero.y)>17&&Math.hypot(farmer.x-merchant.x,farmer.y-merchant.y)>20){
+      dot(farmer.x,farmer.y,10,'#193835','#c4edb5')
+      g.fillStyle='#d8f8bf'
+      g.fillText('禾',farmer.x,farmer.y+.5)
+    }
     const p=this.project(w.hero,2.12)
     if(wide)dot(hero.x,hero.y,5.3,'#fff3a5','#1c3036')
-    else{
+    else if(w.village.motion==='sleep'){
+      const roof=this.project({x:w.hero.x,z:w.hero.z-1.8},3.75)
+      dot(roof.x,roof.y,12,'#182c44e6','#f9d687')
+      g.fillStyle='#ffedb3'
+      g.fillText('Zᶻ',roof.x,roof.y+Math.sin(w.time*3)*1.6)
+    }else{
       const y=p.y+Math.sin(w.time*3)*1.8
       g.beginPath();g.moveTo(p.x-5,y-6);g.lineTo(p.x,y+1);g.lineTo(p.x+5,y-6);g.lineTo(p.x,y-4)
       g.closePath();g.strokeStyle='#54432b';g.lineWidth=2;g.stroke();g.fillStyle='#ffeb88';g.fill()

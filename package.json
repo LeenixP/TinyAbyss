@@ -12,6 +12,7 @@
     "world:vault": "npm run world && node tools/living-vault-check.mjs",
     "world:economy": "node --import tsx tools/living-economy.mjs",
     "world:watch": "npm run world && node tools/living-watch.mjs",
+    "world:growth": "tsx tools/living-growth.ts",
     "world:soak": "tsx tools/living-soak.ts",
     "duel": "node tools/duel-build.mjs",
     "duel:pairs": "tsx tools/duel-pairs.ts",

@@ -54,7 +54,7 @@ function target(k:Power|null){
     el('aim-rune').innerHTML=rune(k)
     text('aim-name',powers[k].title)
     el('targeting').style.setProperty('--spell',tints[k])
-    if(k==='ford'||k==='sink')view.focus('atlas')
+    if(k==='ford'||k==='sink'||k==='forest'||k==='vein')view.focus('atlas')
     if(k==='bless')view.focus('follow')
   }
   dirty=true
@@ -76,6 +76,7 @@ function hint(msg:string){
 }
 function conflict(){
   if(session.status!=='conflict')return false
+  document.body.classList.remove('cinema')
   vault.stop()
   pause(true)
   return true
@@ -206,6 +207,10 @@ function command(key:string,choiceId?:string){
     dialog.scrollTop=0
   }
   else if(key.startsWith('watch-')){view.watch(key==='watch-merchant'?w.society.merchant.id:Number(key.slice(6)));close()}
+  else if(key.startsWith('plot-')){
+    const plot=w.village.plots[Number(key.slice(5))]
+    if(plot){view.lookAt(plot,8);close()}
+  }
   else if(key.startsWith('focus-')){view.inspect(Number(key.slice(6)));close()}
   else if(key.startsWith('freq-')){
     const value=key.slice(5)
@@ -225,10 +230,10 @@ function command(key:string,choiceId?:string){
       el('repeat').setAttribute('aria-pressed',String(repeat))
       break
     case 'cancel-aim':target(null);break
-    case 'settings':case 'mind':case 'home':case 'oracle':case 'log':case 'memory':case 'profile':case 'backup':panel(key);break
+    case 'settings':case 'mind':case 'home':case 'oracle':case 'log':case 'memory':case 'profile':case 'backup':case 'farmer':panel(key);break
     case 'intelligence':case 'wisdom':panel('wisdom');break
     case 'talk':case 'again':case 'call':panel('oracle');break
-    case 'overview':panel('mind');break
+    case 'overview':panel(view.mode!=='watch'?'mind':view.watchId===w.village.npc.id?'farmer':'log');break
     case 'portrait':panel('profile');break
     case 'close':case 'leave':case 'llm-skip':close();break
     case 'pause':pause(!paused);break
@@ -239,6 +244,12 @@ function command(key:string,choiceId?:string){
     case 'locate':case 'showhome':view.focus('home');close();break
     case 'audio':sound.setEnabled(!sound.enabled);sound.play('coin');panel('settings');break
     case 'low':low=!low;panel('settings');break
+    case 'cinema':
+      if(!view.aiming&&!conflict()){
+        close()
+        document.body.classList.toggle('cinema')
+      }
+      break
     case 'notify':toggleNotifications(w);panel('settings');break
     case 'import':file.click();break
     case 'export':case 'journal':download(key==='journal');break
@@ -276,6 +287,7 @@ file.addEventListener('change',async()=>{
 })
 document.addEventListener('keydown',e=>{
   if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||dialog.open)return
+  if(e.code==='KeyH'||e.code==='Escape'&&document.body.classList.contains('cinema')){command('cinema');return}
   if(e.code==='Escape'&&view.aiming){e.preventDefault();target(null);return}
   if(e.code==='Space'){e.preventDefault();command('pause')}
   if(e.code==='KeyM')command('atlas')
@@ -311,6 +323,7 @@ field.addEventListener('pointerup',e=>{
   const clicked=!pointer.moved
   pointer=null
   if(!clicked)return
+  if(document.body.classList.contains('cinema')){command('cinema');return}
   if(view.aiming){
     const {w,land}=game,k=view.aiming
     if(conflict()){target(null);return}

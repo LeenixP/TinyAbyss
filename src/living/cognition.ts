@@ -4,8 +4,9 @@ import { cast,fordMask,miracleInput } from './divine'
 import { validResult,MockDecisionProvider,type DecisionProvider,type DecisionRequest,type DecisionResult,type Task } from './decision'
 import { adopt,frontier,proposal,record,reflection,type Goal,type InputRecord,type Mind } from './mind'
 import { applyMerchant,merchantContext } from './society'
-import { choices,oracle,answer,readOracle,toggleNotifications,setFrequency } from './oracle'
+import { adviceOf,choices,oracle,answer,readOracle,toggleNotifications,setFrequency } from './oracle'
 import { envelope } from './perception'
+import { syncPlots } from './village-land'
 // 只看调度开关，不读取地址、密钥、协议或模型名称。
 type Service={
   readonly config:{readonly mode:string, readonly allowNPC:boolean, readonly memoryCount:number}
@@ -34,7 +35,7 @@ export function makeRequest(w:World,l:Land,task:Task,actor:'hero'|'merchant'='he
     }
     case 'options':{
       const labels=Object.fromEntries(choices(w,l))
-      const order=oracle(w,l).map(o=>o.id.split('-')[1])
+      const order=oracle(w,l).map(o=>adviceOf(o.id))
       return {...base,task,event:'dialogue',availableOptions:[...new Set([...order,...Object.keys(labels)])],labels}
     }
     case 'reaction':return {...base,task,incident:m.memories[0]?.text??m.thought}
@@ -44,7 +45,7 @@ export function makeRequest(w:World,l:Land,task:Task,actor:'hero'|'merchant'='he
 
 function possible(w:World,l:Land,goal:Goal){
   const m=w.mind,h=w.hero
-  if(!h.hp||h.hp<h.maxHp*.4||m.returning||w.site===0||['attack','shoot','drink','gather'].includes(h.action))return false
+  if(!h.hp||h.hp<h.maxHp*.4||m.returning||w.site===0||w.village.job||['attack','shoot','drink','gather'].includes(h.action))return false
   if(m.goal!==goal&&(m.goal==='rescue'||m.advice?.accepted||m.progress>0&&!m.reconsider))return false
   const dest=goal==='trade'||goal==='rescue'?w.society.merchant:
     goal==='relic'||goal==='vigil'?l.sites[2]:goal==='survey'?frontier(w,l):goal==='watch'?l.bridges[0]:l.sites[0]
@@ -63,7 +64,8 @@ export function applyCandidate(w:World,l:Land,r:DecisionRequest,d:DecisionResult
     if(!w.hero.hp)return false
     // 只使用已知地标和已经相识的人。实际地图始终留在本机，不向模型泄漏未知地点。
     const words='message' in d?d.message:'thought' in d?d.thought:'summary' in d?d.summary:''
-    if(words&&(!w.society.met&&words.includes('绮罗')||l.sites.some(p=>!w.sites[p.id].seen&&words.includes(p.name))))return false
+    if(words&&(!w.society.met&&words.includes('绮罗')||!w.village.npc.bond&&words.includes('禾音')||
+      l.sites.some(p=>!w.sites[p.id].seen&&words.includes(p.name))))return false
     switch(d.task){
       case 'strategy':
         if(!possible(w,l,d.goal as Goal))return false
@@ -75,7 +77,7 @@ export function applyCandidate(w:World,l:Land,r:DecisionRequest,d:DecisionResult
            r.reply!==current.reply||r.heroAsked!==current.heroAsked)return false
         if(r.guardianSaid){
           const line=m.history[0]
-          if(d.message===line.reply)return false
+          if(d.message===line.reply||m.history[1]?.reply.endsWith(d.message.trim()))return false
           const archive=w.chronicle.guardian.find(e=>e.recent.time===line.time&&e.recent.choice===line.choice&&e.recent.reply===line.reply)
           // 只更新这次对话的显示原文，保留本地决定和首末对话，不借用会被事件覆盖的 voice。
           line.reply+=d.message.trim()
@@ -178,6 +180,7 @@ export function replay(source:Land,records:InputRecord[],ticks:number,start?:Wor
   const l=makeLand(source.seed)
   const w=start?structuredClone(start):createWorld(l)
   setFords(l,fordMask(w.divine))
+  syncPlots(l,w.village.plots)
   let i=0
   for(let tick=Math.round(w.time*30);tick<=ticks;tick++){
     while(records[i]?.tick===tick){

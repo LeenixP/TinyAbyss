@@ -1,0 +1,191 @@
+import {DT,type World} from './adventure'
+import {clearLine,dist,route,type Land,type Point} from './map'
+import {consumeBounty,knownBounty} from './divine'
+import {remember} from './mind'
+import {recall,recordDay,use} from './village-effects'
+import {plot,shortage,usable,stockCapacity} from './village-plan'
+import {door,type Motion} from './village-types'
+
+const hut={x:-13.15,z:4.6}
+function motion(w:World,action:Motion,intent:string,duration=0){
+  const n=w.village.npc
+  if(n.action!==action){n.action=action;n.since=w.time}
+  n.intent=intent;n.until=w.time+duration
+}
+function travel(w:World,l:Land,p:Point,intent:string,action:Motion='walk'){
+  const n=w.village.npc
+  if(dist(n,p)<.03)return false
+  n.route=route(l,n,p)
+  if(!n.route.length){motion(w,'idle','另找去路',2);return true}
+  motion(w,action,intent)
+  return true
+}
+function rememberMeeting(w:World,l:Land){
+  const n=w.village.npc
+  if(!w.hero.hp||w.restUntil&&!w.trips||dist(n,w.hero)>1.9||!clearLine(l,n,w.hero))return
+  if(!n.bond){
+    n.bond=n.trait==='热心'?16:9
+    recall(w,'在谷里遇见洛安。他也想在这儿安家。')
+    remember(w,'friend','认识了禾音，她带着一袋留种的麦子',5)
+    recordDay(w,'禾音与洛安初次相识')
+  }
+  if(n.tradeAt>w.time||n.food<=1||w.stock.gold<3||dist(n,hut)>2.2||dist(w.hero,hut)>2.2||w.village.food>3)return
+  // 各留一餐，交割发生在双方同时回到驿站时。
+  w.stock.gold-=2;n.food--;n.coins+=2;w.village.food++
+  n.tradeAt=w.time+45;n.exchanges++;n.bond=Math.min(100,n.bond+6)
+  recall(w,'把多的一份口粮卖给洛安，留两枚钱买种子。')
+  if(n.exchanges===1){
+    remember(w,'friend','拿两枚金币向禾音换了一份口粮',6)
+    recordDay(w,'禾音把第一份余粮卖给了洛安')
+  }
+}
+function conclude(w:World,l:Land){
+  const v=w.village,n=v.npc,f=usable(w,'field')
+  if(n.action==='chop'||n.action==='gather'){
+    const s=w.sites[n.site],p=l.sites[n.site]
+    if(s&&dist(n,p)<.05&&s.readyAt<=w.time){
+      if(p.kind==='wood')n.wood+=1+consumeBounty(w,p.id)
+      else {n.herb=Math.min(4,n.herb+1);n.food=Math.min(8,n.food+1)}
+      s.readyAt=w.time+44
+    }
+    n.site=-1
+  }else if(n.action==='sow'&&f&&dist(n,door(f))<.1&&!v.crop){
+    v.crop=.01
+    use(w,f)
+  }else if(n.action==='harvest'&&f&&dist(n,door(f))<.1&&v.crop>=1){
+    v.crop=0
+    n.food+=f.level+1;n.harvests++
+    use(w,f)
+    if(n.harvests===1){
+      recall(w,'第一茬麦子收进袋了。得留一把给明年。')
+      recordDay(w,'禾音收下第一茬麦子')
+    }
+  }else if(n.action==='craft'){
+    const store=usable(w,'store')
+    if(store&&dist(n,door(store))<.1&&n.coins>=2&&n.food>=4&&!n.bread){
+      n.food-=2;n.coins-=2;n.bread=2
+      use(w,store)
+      recall(w,'磨了两份麦子，花两枚钱买盐。烤干的饼能带上商路。')
+      recordDay(w,'禾音第一次把余粮做成了商旅干粮')
+    }
+  }else if(n.action==='drop'){
+    const p=plot(w,v.project)
+    if(p&&dist(n,door(p))<.1&&n.wood&&shortage(w,p).wood>0){
+      p.wood++;n.wood--;n.helps++;n.bond=Math.min(100,n.bond+4)
+      recall(w,'顺路给工地捎去一捆木料。')
+      recordDay(w,'禾音第一次向工地送来木料')
+    }else if(dist(n,hut)<.1){
+      if(n.bond>=15&&n.herb&&w.stock.herb<stockCapacity(w)){n.herb--;w.stock.herb++;n.helps++}
+    }
+  }else if(n.action==='sleep'||n.action==='rest'){
+    n.fatigue=Math.max(0,n.fatigue-(n.action==='sleep'?78:40))
+    const h=usable(w,'house')
+    if(h&&dist(n,door(h))<.1)use(w,h)
+  }else if(n.action==='eat'&&n.food){n.food--;n.hunger=0}
+  n.until=0
+}
+function choose(w:World,l:Land){
+  const v=w.village,n=v.npc,p=plot(w,v.project),f=usable(w,'field'),h=usable(w,'house')
+  if(n.hunger>60&&n.food){motion(w,'eat','吃一块麦饼',2);return}
+  if(n.fatigue>68||n.fearUntil>w.time){
+    const shelter=h&&n.bond>=20?door(h):hut
+    n.goal='找个安全地方歇脚'
+    n.thought=n.fearUntil>w.time?'等外头安静了再走。':'腿都走酸了，得歇一会儿。'
+    if(!travel(w,l,shelter,'往住处去'))motion(w,shelter===hut?'rest':'sleep','安心歇脚',6)
+    return
+  }
+  if(f&&(!v.crop||v.crop===1)&&n.food<=5){
+    n.goal=v.crop?'收好这一季的麦子':'开垦一块口粮田'
+    n.thought=v.crop?'麦穗沉甸甸的，今天就收。':'给麦种松松土，等一场好雨。'
+    if(!travel(w,l,door(f),'去田边')){
+      n.facing=Math.PI
+      motion(w,v.crop?'harvest':'sow',v.crop?'弯腰收麦':'松土播种',4)
+    }
+    return
+  }
+  const help=p&&n.bond>=(n.trait==='热心'?12:20)&&n.food&&shortage(w,p).wood>0
+  if(help&&n.wood){
+    n.goal='给工地送木料';n.thought='自己的口粮够了，这捆木料送过去正好。'
+    if(!travel(w,l,door(p),'背木料去工地','carry')){n.facing=Math.PI;motion(w,'drop','卸下木料',1.25)}
+    return
+  }
+  if(n.herb&&n.bond>=15&&w.stock.herb<stockCapacity(w)){
+    if(!travel(w,l,hut,'送药草回家','carry'))motion(w,'drop','把药草放进公用药箱',1.2)
+    return
+  }
+  const s=w.society,store=usable(w,'store')
+  // 在谷仓晾制，给下一班商队送去干粮。路上不必停下来觅食，能先走过危险路段。
+  if(n.bread&&s.phase==='market'&&dist(n,s.merchant)<5&&s.safeUntil<=s.deadline){
+    n.goal='给过路人送干粮';n.thought='带上麦饼，绮罗就能趁天亮多走一段。'
+    if(!travel(w,l,hut,'给绮罗送麦饼','carry')&&dist(n,s.merchant)<1){
+      n.bread--;n.parcels++
+      s.safeUntil=s.deadline+9
+      recall(w,'绮罗把麦饼收进了行囊，答应赶早上路。')
+      recordDay(w,'绮罗带上禾音烤的麦饼，商路有了补给')
+      motion(w,'talk','向绮罗打听路况',3)
+    }
+    return
+  }
+  if(f&&store&&n.harvests>=4&&n.bond>=30&&n.coins>=2&&n.food>=4&&!n.bread){
+    n.goal='把余粮做成干粮';n.thought='多的麦子磨成粉，赶集时给走远路的人。'
+    if(!travel(w,l,door(store),'背麦子去储物棚','carry')){
+      n.facing=Math.PI
+      motion(w,'craft','磨麦粉，烤干粮',5)
+    }
+    return
+  }
+  const wild=n.food<2||(!f&&n.food<=4)
+  if(wild||help){
+    const kind=wild?'herb':'wood'
+    const score=(s:Land['sites'][number])=>dist(n,s)-(knownBounty(w,s.id,true)?12:0)
+    // 禾音熟悉西岸的林缘与草甸，不读取洛安的探索记录。
+    const site=l.sites.filter(s=>s.x<0&&s.kind===kind&&w.sites[s.id].readyAt<=w.time&&w.site!==s.id&&
+      (wild||dist(s,hut)<10)).sort((a,b)=>score(a)-score(b))[0]
+    if(site){
+      n.goal=wild?'储备口粮和药草':'为邻里备木料'
+      n.thought=wild?'沿溪找找野菜，路上顺便采些药。':'去林边看看有没有好木头。'
+      n.site=site.id
+      if(!travel(w,l,site,'去'+site.name)){
+        n.facing=2.33
+        motion(w,wild?'gather':'chop',wild?'采药草与野菜':'砍一捆木料',2.5)
+      }
+      return
+    }
+  }
+  n.goal=n.food>1?'把余粮换成钱':'等草甸返青'
+  n.thought=n.food>1?'我得给自己留一份，余下的可以卖。':'种子不能吃。等草甸返青，再去看看。'
+  if(!travel(w,l,hut,'回小筑看摊',n.food>1?'carry':'walk')){
+    if(n.coins>=6&&n.herb<3&&w.society.phase==='market'&&w.society.stocked&&w.society.cargo==='herb'){
+      w.society.stocked=false;n.coins-=6;n.herb+=3
+      recall(w,'在绮罗的摊上买到三包药草。')
+    }
+    motion(w,dist(n,w.hero)<2?'talk':'idle',n.food>1?'摆摊卖余粮':'在小筑分拣种子',5)
+  }
+}
+export function farmer(w:World,l:Land){
+  const v=w.village,n=v.npc,f=usable(w,'field')
+  if(f&&v.crop>0)v.crop=Math.min(1,v.crop+DT/(f.level===2?66:88))
+  n.hunger=Math.min(100,n.hunger+DT*.52)
+  n.fatigue=Math.min(100,n.fatigue+DT*(n.route.length?.72:.35))
+  rememberMeeting(w,l)
+  if(w.time>=n.fearUntil&&dist(n,hut)>3&&w.actors.some(a=>a.hp&&a.kind!=='deer'&&
+    dist(a,n)<(n.trait==='谨慎'?4:2.9)&&clearLine(l,n,a))){
+    n.fearUntil=w.time+12
+    recall(w,'林边有动静。下次还是结伴去吧。')
+  }
+  if(w.time<n.fearUntil&&n.action!=='flee'&&dist(n,hut)>.1&&n.action!=='rest'){
+    n.site=-1;n.goal='先脱险';n.thought='先躲一躲，东西可以晚些再搬。'
+    travel(w,l,hut,'躲开危险','flee')
+  }
+  const next=n.route[0]
+  if(next){
+    const d=dist(n,next),pace=(n.action==='flee'?3.45:n.action==='carry'?1.72:2.2)*DT
+    n.facing=Math.atan2(next.x-n.x,next.z-n.z)
+    if(d<=pace){n.x=next.x;n.z=next.z;n.route.shift()}
+    else {n.x+=(next.x-n.x)*pace/d;n.z+=(next.z-n.z)*pace/d}
+    return
+  }
+  if(n.until>w.time)return
+  if(n.until)conclude(w,l)
+  choose(w,l)
+}

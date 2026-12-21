@@ -3,6 +3,7 @@ import { clearLine,dist,type Land } from './map'
 import { merchantContext,merchantGoal } from './society'
 import type { DecisionRequest,Perception } from './decision'
 import { recollect } from './chronicle'
+import { villageTitle } from './village-plan'
 
 export function perceive(w:World,l:Land,actor:'hero'|'merchant',limit=4):Perception{
   if(actor==='merchant'){
@@ -17,7 +18,9 @@ export function perceive(w:World,l:Land,actor:'hero'|'merchant',limit=4):Percept
   const memories=m.memories.slice().sort((a,b)=>score(b)-score(a)).slice(0,limit)
   return {
     name:'洛安',role:'冒险者',personality:{...m.traits},health:Math.floor(h.hp),maxHealth:h.maxHp,
-    needs:{...m.needs},guardianTrust:m.trust,promise:m.advice?.id,emotion:m.mood,relationship:s.met?s.bond:null,
+    needs:{...m.needs,hunger:Math.round(w.village.hunger),fatigue:Math.round(w.village.fatigue)},
+    project:villageTitle(w)||undefined,work:w.village.motion==='idle'?undefined:w.intent,
+    guardianTrust:m.trust,promise:m.advice?.id,emotion:m.mood,relationship:s.met?s.bond:null,
     inventory:{...w.bag},stock:{...w.stock},intent:m.thought,
     location:places[0]&&dist(places[0],h)<5?places[0].name:'路上',known:places.map(p=>p.name),
     nearby:visible.map(a=>a.kind+(a.target===0?'·正在攻击我':'')),
@@ -31,7 +34,9 @@ export function envelope(w:World,l:Land,actor:'hero'|'merchant',limit=4){
   // 鹿离开视野不会让战略过期。新敌人、遇袭、能力或资源变化必须重新判断。
   const dangers=hero?w.actors.filter(a=>a.kind!=='deer'&&a.hp&&dist(w.hero,a)<5.8&&clearLine(l,w.hero,a))
     .map(a=>[a.id,a.target===0]):[]
+  const v=w.village
   const snapshot=JSON.stringify([w.divine.revision,hero?[m.goal,m.started,w.hero.hitAt,w.falls,w.rank,w.level,w.bow,
+    v.project,v.started,v.job,v.motion,v.carry,
     dangers,perception.interaction,w.bag,w.stock,m.revision]:[s.phase,s.plan,s.deadline,s.revision]])
   return {actor,world:w.seed,tick,version,snapshot,event:m.event,id:[w.seed,actor,tick,version].join('-'),perception}
 }

@@ -32,7 +32,7 @@ function pennant(m: Masonry, x: number, y: number, z: number, h: number, col: nu
 }
 
 /** 手工拼搭三段瓦顶。正面为 +Z，g 表示透光的玻璃和灯罩。 */
-function roof(m: Masonry, x: number, y: number, z: number, w: number, d: number, rise: number, col: number) {
+export function roof(m: Masonry, x: number, y: number, z: number, w: number, d: number, rise: number, col: number) {
   const point = (i: number, j: number, h: number): XYZ => [x+i*w*.5,y+rise*(1-Math.abs(j))+h,z+j*d*.5]
   const tiles = Math.ceil(w/.58)
   for(const side of [-1,1]) {
@@ -56,7 +56,7 @@ function roof(m: Masonry, x: number, y: number, z: number, w: number, d: number,
   m.block(x,y+rise+.04,z,w+.16,.18,.23,tint(col,.72),.045)
 }
 
-function windowPane(m: Masonry, g: Masonry, x: number, y: number, z: number) {
+export function windowPane(m: Masonry, g: Masonry, x: number, y: number, z: number) {
   m.block(x,y,z,.66,.7,.11,bark,.015)
   g.block(x,y,z+.059,.53,.58,.025,0xffc159,0)
   m.block(x,y,z+.085,.045,.58,.05,timber,0)
@@ -118,19 +118,13 @@ export function cottage(m: Masonry, g: Masonry, x: number, y: number, z: number,
   m.block(x-.94,eaves+1.45,z-.42,.54,.16,.56,band,.026)
   m.block(x-.94,eaves+1.54,z-.42,.37,.046,.4,0x2b2323,0)
   if(upgraded){
-    // 物资格随扩建增加。屋侧增设堆货棚及铜箍箱。
-    const u=x+1.86
-    m.block(u,y+.09,z,.81,.35,1.81,0x79634c,.037)
+    // 将料箱收进前檐，给药台留出侧院。
+    const u=x+1.19,v=z+1.31
+    m.block(u,y+.09,v,.69,.35,.46,0x79634c,.037)
     for(const s of [-1,1]){
-      m.block(u+.26,y+.88,z+s*.84,.14,1.66,.14,bark,.022)
-      m.block(u,y+.54,z+s*.36,.6,.58,.61,timber,.027)
-      for(const o of [-1,1])m.block(u,y+.54,z+s*.36+o*.18,.63,.6,.07,ochre,0)
+      m.block(u+s*.165,y+.44,v,.325,.39,.44,timber,.027)
+      m.block(u+s*.165,y+.44,v,.083,.407,.466,ochre,0)
     }
-    for(let j=0;j<7;j++){
-      const a=z-1.05+j*.3
-      m.quad([u-.42,y+1.93,a],[u+.44,y+1.62,a],[u+.44,y+1.62,a+.3],[u-.42,y+1.93,a+.3],m.vary(0xe9973f,.17))
-    }
-    m.block(u+.44,y+1.57,z,.09,.13,2.11,bark,.013)
   }
   if(level >= 3){
     // 加固后在右边增加带风向旗的瞭望塔，层级从俯视也可辨认。
@@ -246,18 +240,11 @@ export function resource(m: Masonry, g: Masonry, kind: string, x: number, y: num
       g.rock(x+i*.39,y+.44,z+i*.16,.36,h*.51,.36,0x38e3f4,[.12,i,-i*.43],true)
     }
   } else if(kind==='wood'){
-    m.cylinder(x,y+.06,z,.43,.33,.46,8,bark)
-    m.cylinder(x,y+.301,z,.27,.27,.024,8,pine)
-    if(ready)for(const i of [-1,0,1]){
-      const a=y+(i?.46:.72),b=z+i*.166
-      beam(m,[x-.65,a,b],[x+.65,a,b],.36,bark,7)
-      beam(m,[x+.65,a,b],[x+.667,a,b],.29,pine,7)
-      beam(m,[x-.65,a,b],[x-.667,a,b],.29,pine,7)
-    }
-    if(ready)for(const i of [-1,1]){
-      const u=x+.39*i
-      m.tri([u,y+.34,z+.32],[u,y+.85,z],[u,y+.34,z-.32],timber)
-      for(const s of [-1,1])beam(m,[u,y+.31,z+.38*s],[u,y+.93,z],.081,0xffcb6a,6)
+    m.cylinder(x,y+.06,z,.357,.231,.46,8,bark)
+    m.cylinder(x,y+.301,z,.218,.21,.024,8,pine)
+    for(let i=0;i<5;i++){
+      const a=i*tau/5
+      m.rock(x+.388*Math.cos(a),y+.057,z+.393*Math.sin(a),.24,.069,.121,i%2?pine:timber,[0,a,.13],true)
     }
   } else if(kind==='herb'){
     for(let i=0;i<10;i++){
@@ -271,4 +258,19 @@ export function resource(m: Masonry, g: Masonry, kind: string, x: number, y: num
       m.rock(u,y+.24,v,.22,.18,.2,m.vary(0xffcf47),[.24,a,.1])
     }
   }
+}
+
+/** 树干底部为砍伐支点，树冠受每记斧击带动。树桩单独留在采集点。 */
+export function coppice(seed:number){
+  const m=new Masonry(seed),leaves=[0x92bb34,0xd97721,0x5aac53][seed%3]
+  m.cylinder(0,.643,0,.225,.137,1.328,7,0xe5c58d)
+  for(let j=0;j<5;j++){
+    const s=j%2?-1:1
+    m.rock(s*.083,.182+j*.197,.131,.214,.091,.149,bark,[0,s*.551,.062],true)
+    const a=j*2.4,x=.402*Math.cos(a),z=.402*Math.sin(a),y=1.203+.127*j
+    beam(m,[0,y-.459,0],[x,y,z],.164,0xd59a5d,6)
+    m.rock(x,y,z,.829,.943,.91,m.vary(leaves,.26),[a,.35*j,.662])
+  }
+  m.rock(0,1.847,0,1.115,1.191,1.163,tint(leaves,1.48),[.129,.62,.48])
+  return m.mesh()
 }

@@ -4,6 +4,7 @@ import { costume } from '../engine/actors/style'
 import { armament, buckler, diamond } from '../engine/actors/equipment'
 import { boot, coat, forelimb, mantle, portrait } from '../engine/actors/traveller'
 import type { Pose } from './cast'
+import { laborRig } from './cast-work'
 
 const {sin,cos}=Math
 const sides=[-1,1]
@@ -53,8 +54,11 @@ function hatchet(f:Forge) {
 }
 
 /** 在既有旅人骨架上增加背囊、短弓、工具与分离的脚支点。 */
-export function traveller(root:Group,hero:boolean,archer:boolean) {
-  const style=costume('hero',hero?{
+export function traveller(root:Group,hero:boolean,archer:boolean,farmer=false) {
+  const style=costume('hero',farmer?{
+    hair:'crop',armor:'mail',accessory:'none',
+    colors:{body:0x1e875c,armor:0x60ba7e,hair:0x4b2346,cloth:0xffbc32,trim:0xffe7aa,leather:0x783828}
+  }:hero?{
     colors:{body:0x1c4899,armor:0x4085cb,hair:0xaa4119,cloth:0xff3034,trim:0xffca45}
   }:{
     armor:'mail',accessory:'none',
@@ -62,7 +66,13 @@ export function traveller(root:Group,hero:boolean,archer:boolean) {
   })
   const torso=part(root,'chest',[0,.51,0],f=>{
     coat(f,style)
-    if(!hero) return
+    if(farmer){
+      f.lathe([0xffdf86,0x146b50],[[-.214,.403,.357],[-.171,.392,.352],[.048,.24,.22]])
+      f.plate(0xffda9a,[[-.196,-.19],[.204,-.192],[.125,.063],[-.125,.063]],.33,.05)
+      f.rock(0xad5728,[-.291,.044,-.151],[.163,.138,.109],6)
+      return
+    }
+    if(!hero)return
     f.rock(0x7b381d,[0,.18,-.358],[.258,.233,.182])
     f.spine([0x4d2b22,0xebb75a,0x4d2b22,0xebb75a,0x4d2b22],[
       [-.291,.33,-.382,.119],[-.245,.33,-.382,.126],[-.127,.33,-.382,.126],[.127,.33,-.382,.126],
@@ -70,8 +80,24 @@ export function traveller(root:Group,hero:boolean,archer:boolean) {
     f.turn([0,.135,-.525],[0,Math.PI,0],()=>diamond(f,0xffc241,0,0,.017,.048,.055))
   })
   const head=part(torso,'head',[0,.87,.043],f=>{
-    if(!hero) return goblin(f,archer)
+    if(!hero&&!farmer)return goblin(f,archer)
     portrait(f,style)
+    if(farmer){
+      // 禾音的高发髻、花扣与薄荷绿头巾，俯视仍有独立轮廓。
+      f.rock(0x612244,[0,.444,-.328],[.281,.25,.224],9)
+      f.lathe([0x277459,0x52cd8a,0x93e87d],[[.107,.486,.497],[.152,.498,.499],
+        [.294,.471,.476],[.363,.411,.395]],11)
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3
+        f.rock(0xffeed7,[.357+.106*cos(a),.224+.122*sin(a),.349],[.076,.085,.056],5)
+      }
+      f.rock(0xffb426,[.357,.224,.4],[.081,.081,.052],6)
+      for(const side of sides){
+        f.spine(0x4b2346,[[.355*side,-.074,-.148,.117],[.411*side,-.365,-.135,.128],[.354*side,-.489,.018,.071]])
+        f.rock(0xffbc29,[.359*side,-.451,-.023],[.099,.071,.111])
+      }
+      return
+    }
     f.lathe([0xe39329,0xffcf4b],[[.109,.493,.482],[.148,.496,.488],[.199,.49,.481]])
     diamond(f,0xffcc50,0,.191,.466,.107,.144)
     diamond(f,0x00c9ea,0,.192,.481,.055,.088)
@@ -81,17 +107,20 @@ export function traveller(root:Group,hero:boolean,archer:boolean) {
   const arm=(s:number)=>part(torso,'shoulder',[s*.323,.382,0],f=>forelimb(f,s,style))
   const main=arm(1),off=arm(-1)
   const hand=part(main,'palm',[.117,-.258,.262])
+  const labor=hero||farmer?laborRig(torso,head,legs,main,off,hand):null
   const blade=part(hand,'blade',[0,0,0],f=>armament(f,style))
   blade.scale.setScalar(hero?.91:.646)
   const shield=hero?part(off,'shield',[-.117,-.258,.262],f=>buckler(f,style)):null
   const bow=hero||archer?part(hand,'bow',[0,0,0],f=>recurve(f,hero)):null
-  const tool=hero?part(off,'pick',[-.117,-.258,.262],pick):null
-  const axe=hero?part(off,'axe',[-.117,-.258,.262],hatchet):null
+  const tool=labor?part(off,'pick',[-.117,-.258,.262],pick):null
+  const axe=labor?part(off,'axe',[-.117,-.258,.262],hatchet):null
   const flask=hero?part(hand,'flask',[0,.122,0],f=>{
     f.lathe([0x088686,0x29efbb,0xb26b2e],[[-.148,.063,.063],[-.031,.114,.114],[.082,.059,.059],[.136,.045,.045]])
   }):null
-  return ({t,phase,move,wind,hit,hurt,down,shoot,gather,rest,drink,bowEquipped,alert,work,age}:Pose)=>{
+  return (p:Pose)=>{
+    const {t,phase,move,wind,hit,hurt,down,shoot,gather,rest,drink,bowEquipped,alert,work,age}=p
     const ranged=hero?bowEquipped:archer
+    const equipped=!farmer&&!p.cargo&&!p.job&&!gather&&!drink&&!rest
     const step=sin(phase)*move,breath=sin(t*3.1)
     const reach=work==='ore'||work==='wood'?0:gather
     const chop=gather*(1-cos(age*7.39))*.5
@@ -113,16 +142,17 @@ export function traveller(root:Group,hero:boolean,archer:boolean) {
     main.rotation.set(.104-.345*step-.69*wind-.694*hit-.718*shoot-1.37*drink-.71*(gather-chop)+.31*rest,
       .046+.7*wind-.241*hit-.709*shoot-.331*gather,.051+.462*wind-.288*drink+.21*rest)
     main.position.z=.211*shoot+.182*reach
+    off.position.z=0
     off.rotation.set(.029+.471*step-.46*alert+.372*hit-.79*shoot-.97*(gather-chop)+.268*rest,
       .16*alert-.333*wind+.928*shoot+.22*gather,-.046-.285*rest)
     if(shield){
-      shield.visible=!ranged&&!gather&&!drink&&!rest
+      shield.visible=!ranged&&equipped
       shield.rotation.set(.41*alert,-1.126+.687*alert,.173,'YXZ')
     }
-    blade.visible=!ranged&&!gather&&!drink&&!rest
+    blade.visible=!ranged&&equipped
     blade.rotation.set(1.035+.062*breath+.743*carry-.825*wind+1.27*hit+.287*step-.162*move,.339-.597*hit,.421-.62*wind,'YXZ')
     if(bow){
-      bow.visible=ranged&&!gather&&!drink&&!rest
+      bow.visible=ranged&&equipped
       bow.rotation.set(.588+.243*step,.293+.47*shoot,-.949+.467*shoot)
     }
     if(tool&&axe){
@@ -132,5 +162,6 @@ export function traveller(root:Group,hero:boolean,archer:boolean) {
       axe.rotation.copy(tool.rotation)
     }
     if(flask) flask.visible=!!drink
+    labor?.(p)
   }
 }

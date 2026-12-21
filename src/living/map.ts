@@ -3,6 +3,7 @@ export type Site = Point & { id:number, kind:'home'|'wood'|'ore'|'herb'|'camp'|'
 type Disc = Point & {r:number}
 export type Land = {
   seed:number, sites:Site[], bridges:Point[], roads:Point[][], trees:Point[], rocks:Point[],
+  woodland:Point[],boulders:Point[],earth:Map<number,number>,
   fordMask:number, crossings:Point[],
   obstacles:Map<number,Disc[]>, costs:Float32Array, edges:Uint8Array
 }
@@ -47,7 +48,7 @@ export function roadDistance(l:Land,x:number,z:number){
   return d
 }
 const cell=(x:number,z:number)=>Math.floor(x/2)+Math.floor(z/2)*64
-function block(l:Land,p:Point,r:number){
+export function block(l:Land,p:Point,r:number){
   const disc={x:p.x,z:p.z,r}
   for(let z=Math.floor((p.z-r)/2);z<=Math.floor((p.z+r)/2);z++)
     for(let x=Math.floor((p.x-r)/2);x<=Math.floor((p.x+r)/2);x++){
@@ -95,11 +96,16 @@ export function clearLine(l:Land,a:Point,b:Point){
 // 半米网格仅用于绕障。渲染与移动均为连续坐标，地标和终点保留小数。
 const W=89,N=W*57
 const point=(i:number)=>pt(i%W/2-22, Math.floor(i/W)/2-14)
+export function editedNear(l:Land,p:Point,r=2.7){
+  for(const i of l.earth.keys())if(dist(point(i),p)<=r)return true
+  return false
+}
 const dirs=[-1,1,-W,W,-W-1,-W+1,W-1,W+1]
 export function makeLand(seed:number):Land{
   let s=seed>>>0
   const rng=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296)
-  const l:Land={seed:seed>>>0,sites:[],trees:[],rocks:[],roads:[],bridges:[],crossings:[],fordMask:0,
+  const l:Land={seed:seed>>>0,sites:[],trees:[],rocks:[],woodland:[],boulders:[],earth:new Map(),
+    roads:[],bridges:[],crossings:[],fordMask:0,
     obstacles:new Map(),costs:new Float32Array(N),edges:new Uint8Array(N)}
   const site=(x:number,z:number,kind:Site['kind'],name:string)=>{
     if(l.sites.length>=3){x+=rng()*1.5-.75;z+=rng()*1.5-.75}
@@ -143,20 +149,25 @@ export function makeLand(seed:number):Land{
     else l.trees.push(p)
     block(l,p,stone?.66:.48)
   }
+  l.woodland=l.trees.slice()
+  l.boulders=l.rocks.slice()
   buildGraph(l)
   return l
 }
 
 // 只更新水中格点和相邻一圈出入边。半米网格，涵盖河流弯曲和两侧斜接点。
-function buildGraph(l:Land,near?:Point){
-  const west=near?Math.floor((near.x-4+22)*2):0,east=near?Math.ceil((near.x+4+22)*2):W-1
-  const from=near?(near.z-1.5+14)*2:0,to=near?(near.z+1.5+14)*2:N/W-1
+function buildGraph(l:Land,near?:Point,xRadius=4,zRadius=1.5){
+  const west=near?Math.max(0,Math.floor((near.x-xRadius+22)*2)):0
+  const east=near?Math.min(W-1,Math.ceil((near.x+xRadius+22)*2)):W-1
+  const from=near?Math.max(0,Math.floor((near.z-zRadius+14)*2)):0
+  const to=near?Math.min(N/W-1,Math.ceil((near.z+zRadius+14)*2)):N/W-1
   for(let j=from;j<=to;j++)for(let i=j*W+west;i<=j*W+east;i++){
     const {x,z}=point(i)
     l.costs[i]=0
     l.edges[i]=0
     if(!walkable(l,x,z))continue
-    const raised=near&&Math.abs(x-river(l,z))<2.05
+    const raised=l.fordMask&&Math.abs(x-river(l,z))<2.05&&
+      l.crossings.some((p,n)=>n>=l.bridges.length&&Math.abs(p.z-z)<=.83)
     l.costs[i]=raised||roadDistance(l,x,z)<.86?1:1.29
   }
   for(let row=from;row<=to;row++)for(let i=row*W+west;i<=row*W+east;i++)if(l.costs[i]){
@@ -167,6 +178,9 @@ function buildGraph(l:Land,near?:Point){
     }
   }
 }
+
+/** 包含门前已清理的灌木、建筑和相邻的一圈出入边。 */
+export function refreshLand(l:Land,near?:Point){buildGraph(l,near,5,5)}
 
 /** 双桥仍只用于巡防和商路灯。所有通行点另由 crossings 提供给路径与碰撞。 */
 export function setFords(l:Land,mask:number):void{

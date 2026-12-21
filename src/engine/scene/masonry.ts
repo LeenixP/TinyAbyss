@@ -13,6 +13,7 @@ const v = new T.Vector3(), euler = new T.Euler()
 export class Masonry {
   private pos:number[]=[]
   private rgb:number[]=[]
+  get vertexCount(){return this.pos.length/3}
   readonly random
   constructor(seed:number) { this.random=randomStream(seed) }
   vary(hex:number, span=.24) { return tint(hex,1+(this.random()-.5)*span*2) }

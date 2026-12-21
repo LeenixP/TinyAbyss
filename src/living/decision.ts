@@ -3,6 +3,7 @@ export type Task='strategy'|'dialogue'|'options'|'reaction'|'summary'
 export type Perception={
   name:string,role:string,location:string,health?:number,maxHealth?:number,
   personality:string|Record<string,number>,emotion?:string,needs?:Record<string,number>,
+  project?:string,work?:string,
   relationship:number|null,guardianTrust?:number,promise?:string,memories:string[],known?:string[],nearby?:string[],interaction?:string|null,
   inventory?:Record<string,number>,stock?:Record<string,number>,intent:string
 }
@@ -38,6 +39,7 @@ function heroDetail(r:Extract<DecisionRequest,{task:'dialogue'}>,line:string){
     /[你您：:]|洛安|玩家|神谕|(?:我是|作为|身为)守护[者神]|我(?:改变主意|反悔)/.test(line))return false
   // 这句只用于当下的语气。战果、物品和旧事由本地答复及事件记录提供。
   if(/击败|打败|杀死|获得|捡到|带回了|曾经|上次|昨天|去年|\d/.test(line))return false
+  if(/(?:建|盖|修|搭|种|收|造|搬)(?:成|好|完|起)了?|落成|竣工|我(?:就)?是(?:禾音|绮罗)|我(?:已|刚|曾)|远处的(?:禾音|绮罗)/.test(line))return false
   const traits=r.perception.personality
   if(typeof traits!=='string'&&traits.courage<40&&/无所畏惧|毫不害怕|不怕死/.test(line))return false
   const normalize=(s:string)=>s.replace(/[\p{P}\s]/gu,'')

@@ -24,7 +24,7 @@ export function homecoming(w:World,upgrade:()=>boolean){
     for(const k of resources)w.stock[k]-=lampCost[k]
     m.stars++;m.lightUntil=w.time+120
     finish(w,true,'点亮第 '+m.stars+' 盏星灯，夜路上的狼暂时收敛了')
-  }else if(m.goal==='home'){
+  }else if(m.goal==='home'&&!(w.village.project&&m.advice?.id==='home')){
     const title=goalTitle(w)
     if(upgrade()||buildFacility(w)){
       finish(w,true,'亲手'+title)

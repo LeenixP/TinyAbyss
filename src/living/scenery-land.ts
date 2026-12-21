@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Masonry, randomStream, tint, type XYZ } from '../engine/scene/masonry'
-import { ground, river, roadDistance, type Land } from './map'
+import { ground, river, roadDistance, type Land, type Point } from './map'
 import { beam } from './scenery-kit'
 
 const tau = 2*Math.PI
@@ -136,13 +136,18 @@ function maple(m:Masonry, x:number, y:number, z:number, h:number, gold:boolean) 
 }
 
 export function woods(land:Land,m:Masonry){
-  const r=m.random
-  for(const {x,z} of land.trees){
+  const r=m.random,spans:{p:Point,start:number}[]=[]
+  // 保留原始采样顺序。建筑清理时只隐藏相应区段，读档不会改变其他树石的随机外形。
+  for(const p of land.woodland){
+    const {x,z}=p
+    spans.push({p,start:m.vertexCount})
     const h=1.53+r()*1.94, y=ground(land,x,z)
     if(r()<(z<0?.78:.47))fir(m,x,y,z,h)
     else maple(m,x,y,z,h*.83,r()<.46)
   }
-  for(const {x,z} of land.rocks){
+  for(const p of land.boulders){
+    const {x,z}=p
+    spans.push({p,start:m.vertexCount})
     const y=ground(land,x,z)
     const h=.52+r()*.91
     const col=x>6?0x778590:0x88887a
@@ -170,6 +175,28 @@ export function woods(land:Land,m:Masonry){
         m.rock(u,y+s,v,.22,.18,.22,0xf85b39)
       }
     }
+  }
+  return spans
+}
+
+export function bindWoods(land:Land,canopy:T.Mesh,spans:ReturnType<typeof woods>,flies:T.Points){
+  const pos=canopy.geometry.attributes.position,phase=flies.geometry.attributes.phase
+  const gone=new Set<Point>()
+  let previous=spans.length
+  return ()=>{
+    // 树石只在清场时减少。各分块共享 position，直接折叠已清理的三角形。
+    const count=land.trees.length+land.rocks.length
+    if(count===previous)return
+    previous=count
+    const live=new Set([...land.trees,...land.rocks])
+    for(const [i,{p,start}] of spans.entries()){
+      if(live.has(p)||gone.has(p))continue
+      gone.add(p)
+      const end=spans[i+1]?.start??pos.count
+      for(let j=start;j<end;j++)pos.setXYZ(j,p.x,0,p.z)
+      if(i<land.woodland.length)phase.setX(i,-2)
+    }
+    pos.needsUpdate=phase.needsUpdate=true
   }
 }
 
@@ -271,7 +298,7 @@ export function stream(land:Land){
 /** 仅夜间绘制一批萤火和桥灯光晕，低占用不启用。 */
 export function nightLights(land:Land){
   const points:number[]=[],phases:number[]=[],r=randomStream(land.seed+18)
-  for(const {x,z} of land.trees){
+  for(const {x,z} of land.woodland){
     points.push(x+.63,ground(land,x,z)+.94,z+.62)
     phases.push(r()*tau)
   }
@@ -292,7 +319,7 @@ export function nightLights(land:Land){
       void main(){
         vec3 p=position;
         float scale=340.;
-        shine=.86;
+        shine=phase< -1.?0.:.86;
         if(phase>=0.){
           p+=vec3(.83*cos(time+phase),.41*sin(time*1.8+phase),.9*sin(time*.61+phase));
           shine=.17+.53*smoothstep(.22,.93,sin(time*2.1+phase));

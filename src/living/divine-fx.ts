@@ -256,6 +256,21 @@ export function divineFx(root:T.Group,land:Land){
   let last:World['divine']['rain']=null,points:ReturnType<typeof strikes>=[]
   return (w:World,low:boolean)=>{
     const {rain,blessedAt,heal,bolt,shower:cloud,fires:burning}=w.divine
+    // 亮叶、伴生小晶簇的数量显示剩余的丰产轮次。每轮恢复后重新显现。
+    for(const key in w.divine.bounties){
+      const id=Number(key),p=land.sites[id],tree=p.kind==='wood'
+      if(w.sites[id].readyAt>w.time)continue
+      for(let j=0;j<w.divine.bounties[id];j++){
+        const a=j*1.65+.48,x=p.x+1.12*cos(a),z=p.z+1.12*sin(a)
+        const y=b.floor(x,z)-.06,h=tree?.8:.57
+        if(tree){
+          b.ribbon(x,y,z,.06,h,0,.068,.04,coal,1,leaf)
+          for(const s of [-1,1])b.ribbon(x,y+.32,z,.34*s,.3,0,.2,.03,leaf,1,mint)
+        }
+        b.chip(x,y+h*.77,z,.19,.43,tree?leaf:blue,.95,tree?mint:ice)
+        b.chip(x,y+h*1.4+.1*sin(w.time*3+j),z,.055,.094,white,.9)
+      }
+    }
     if(rain!==last){last=rain;points=rain?strikes(rain):[]}
     if(cloud)shower(b,cloud,w.time-cloud.start,low)
     for(const p of burning)fires(b,p,w.time-p.start,low)

@@ -177,7 +177,7 @@ test('石道改变通路并可迁移，不能重复扣费；神力用尽后按�
 test('存档迁移和重演不泄漏地形，非法目标、篡改的神力和落点均被拒绝',()=>{
   const {w,land}=fresh()
   const old=JSON.parse(encode({w,known}))
-  delete old.w.divine;old.version=3
+  delete old.w.divine;delete old.w.village;old.version=3
   assert.deepEqual(restore(JSON.stringify(old)).w,w)
   for(const x of [NaN,Infinity,26])assert.ok(!cast(w,land,{kind:'rain',x,z:0}))
   assert.ok(!cast(w,land,{kind:'ford',id:3}))

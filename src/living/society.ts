@@ -1,3 +1,4 @@
+import {stockCapacity} from './village-plan'
 import { DT, type Stock, type World } from './adventure'
 import { clearLine, dist, route, walkable, type Land, type Point } from './map'
 import {keepMerchant,routeLosses,type MerchantEvent} from './chronicle'
@@ -177,8 +178,8 @@ function arrive(w:World,l:Land){
   s.phase='market'
   s.deadline=w.time+(s.stocked?18:10)
   remember(w,s.stocked?'到小筑摆摊，带来了'+names[s.cargo]:'回到小筑清点损失')
-  if(s.stocked&&s.rescues>s.gifts&&w.stock.ore<stockLimit.ore){
-    const n=Math.min(2,stockLimit.ore-w.stock.ore)
+  if(s.stocked&&s.rescues>s.gifts&&w.stock.ore<stockCapacity(w)){
+    const n=Math.min(2,stockCapacity(w)-w.stock.ore)
     w.stock.ore+=n
     s.gifts++
     remember(w,'为答谢洛安解围，留下 '+n+' 份矿石','gift')
