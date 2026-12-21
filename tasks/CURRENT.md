@@ -1,5 +1,9 @@
 # 当前任务
 
+## v2.0 W11 低成本认知与实测完成 · 2026-12-21
+
+在 `feature/v2.0-living-world` 接续 W10 `fa656cd`。最新游戏 `.tmp/v2/index.html`。已完成双层记忆、本机文件备份、自动及手动恢复、费用优化与真实接口验证。见[操作](../docs/design/LIVING_WORLD.md)、[模型设置](../docs/development/LIVING_API.md)、[成本与实测](../docs/reports/LIVING_MEMORY.md)。下一步等本人试玩，未推送或发布。
+
 ## v2.0 W10 本地双层记忆 · 2026-12-21
 
 世界版本 3 兼容版本 1、2。打开「设置 → 本地存档与迁移」可保存手动档、选择同步目录或恢复。完整 JSON 含两层记忆，人生档案 Markdown 可阅读。接续 W11 低费用与实机联调。

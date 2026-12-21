@@ -52,9 +52,15 @@ const server=createServer(async(req,res)=>{
     assert.ok(model?.startsWith('valley-')&&body.stream===false&&messages.length===2)
     assert.ok(messages[0].role==='system'&&messages[1].role==='user')
     const probe=messages[1].content==='OK'
-    if(probe)assert.ok(!/洛安|绮罗|memory|memories|availableGoals|人格|神谕|松灯/.test(raw)&&!('reasoning_effort' in body))
+    if(probe)assert.ok(!/洛安|绮罗|memory|memories|availableGoals|人格|神谕|松灯/.test(raw)&&!('reasoning_effort' in body)&&body.max_tokens===64)
+    else assert.ok(Number.isInteger(body.max_tokens)&&body.max_tokens<=512)
     if('reasoning_effort' in body)assert.ok(['low','medium','high'].includes(body.reasoning_effort))
     const context=probe?null:JSON.parse(messages[1].content)
+    if(context){
+      assert.ok(!('chronicle' in context||'archive' in context||'history' in context))
+      if(context.task!=='strategy')assert.ok(!('inventory' in context||'stock' in context||'known' in context))
+      if(context.task==='options')assert.ok(!('memories' in context))
+    }
     if(context?.actor==='merchant')assert.ok(!('guardianTrust' in context||'inventory' in context||'stock' in context))
     posts.push({test,authorized,path,model,task:probe?'probe':context.task,actor:context?.actor,effort:body.reasoning_effort})
     if(test==='delay')await wait(950)
@@ -173,6 +179,8 @@ try{
   await wisdom(small)
   await snap(small,'wisdom-320')
   await advanced(small)
+  for(const [field,value] of Object.entries({interval:'600',hourly:'6',memory:'2',calls:'60','daily-tokens':'30000'}))
+    assert.equal(await small.inputValue('#llm-'+field),value)
   assert.deepEqual(await small.locator('#llm-effort option').allTextContents(),['自动 · 按任务选择','默认','low','medium','high'])
   assert.equal(await small.inputValue('#llm-effort'),'auto')
   await snap(small,'advanced-320')
@@ -216,8 +224,14 @@ try{
   await enabled(p)
   await accepted(p,'strategy')
   assert.equal(posts.find(r=>r.task==='strategy')?.effort,'high')
+  const raw=await download(p)
+  assert.ok(!raw.includes(secret)&&!/reasoning_effort|reasoningEffort/.test(raw)&&JSON.parse(raw).w.mind.records.some(d=>d.task==='strategy'))
+  const beforeOpen=posts.length
+  await click(p,'oracle','close','oracle','close','oracle')
+  await wait(180)
+  assert.equal(posts.length,beforeOpen)
   scenario='delay'
-  await click(p,'oracle')
+  await click(p,'say-0')
   await p.waitForFunction(()=>document.querySelector('#intelligence')?.dataset.state==='thinking')
   const before=await read(p)
   await wait(480)
@@ -225,11 +239,15 @@ try{
   report.duringRequest={start:before.time,after:during.time}
   assert.ok(during.time>before.time+.15&&
     Math.hypot(before.society.merchant.x-during.society.merchant.x,before.society.merchant.z-during.society.merchant.z)>.15)
+  await wait(600)
+  await click(p,'again','say-0')
+  await wait(180)
+  assert.equal(posts.length,beforeOpen+1)
+  assert.equal(posts.at(-1).task,'dialogue')
+  ok('节约模式反复打开使用本地选项，连续点击只发送一次回应')
   await click(p,'close')
   scenario='ok'
   await clean(p)
-  const raw=await download(p)
-  assert.ok(!raw.includes(secret)&&!/reasoning_effort|reasoningEffort/.test(raw)&&JSON.parse(raw).w.mind.records.some(d=>d.task==='strategy'))
   await click(p,'settings')
   await p.setInputFiles('#file',{name:'journey.json',mimeType:'application/json',buffer:Buffer.from(raw)})
   await gone(p)
@@ -243,6 +261,7 @@ try{
   await snap(p,'wisdom-480')
   await advanced(p)
   assert.equal(await p.inputValue('#llm-effort'),'high')
+  assert.match(await p.textContent('#llm-stats'),/已报告 156/)
   await snap(p,'advanced-480')
   ok('真实模拟调用期间推进、接受策略、导出导入、重载保留地址与模型、会话密钥隔离')
 
@@ -374,6 +393,7 @@ try{
   await fill(npc,api,'valley-trader')
   await advanced(npc)
   assert.equal(await npc.inputValue('#llm-effort'),'auto')
+  await npc.selectOption('#llm-mode','standard')
   await npc.fill('#llm-interval','1')
   await npc.check('#llm-npc')
   await enabled(npc)
@@ -384,6 +404,9 @@ try{
     return req.method()==='POST'&&JSON.parse(req.postDataJSON().messages[1].content).actor==='merchant'
   })
   await advance(600)
+  // 到达市场时英雄发现矿脉，先用去本轮额度。冷却后仅在商人仍未收摊时补一次当下决策。
+  await wait(1200)
+  await advance(1)
   await (await arrival).finished()
   await npc.waitForFunction(()=>document.querySelector('#intelligence').dataset.state==='connected')
   await advance(1)
@@ -404,6 +427,7 @@ try{
 
   // 固定档位覆盖自动分派。只触发神谕选项，以免在同一个时刻重启战略判断。
   for(const effort of ['low','medium']){
+    if(effort==='medium')await wait(2100)
     await npc.selectOption('#llm-mode','dialogue')
     await npc.selectOption('#llm-effort',effort)
     await enabled(npc)
@@ -420,6 +444,7 @@ try{
 
   // 在自动规划和主动交流都开启时断线，选择“暂停联网至重新应用”。按 30 Hz 固定步继续半个模拟小时。
   scenario='drop'
+  await wait(2100)
   await npc.selectOption('#llm-effort','auto')
   await npc.selectOption('#llm-mode','standard')
   await npc.selectOption('#llm-fallback','suspend')

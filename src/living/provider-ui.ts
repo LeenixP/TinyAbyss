@@ -1,4 +1,4 @@
-import { defaults, endpoint, Provider, reasoningEfforts, type ModelConfig } from './provider'
+import { defaults, economyDefaults, endpoint, Provider, reasoningEfforts, type ModelConfig } from './provider'
 import { setFrequency } from './oracle'
 import { KEY } from './save'
 import type { World } from './adventure'
@@ -11,7 +11,7 @@ const secret=KEY+'.secret'
 const modes={offline:'本地',economy:'节约',dialogue:'仅对话',standard:'标准',immersive:'沉浸'}
 const efforts={auto:'自动 · 按任务选择',default:'默认',low:'low',medium:'medium',high:'high'}
 const states={offline:'本地',ready:'待连接',connected:'已连接',thinking:'思考中',unavailable:'不可用',fallback:'已回退',budget:'额度用尽'}
-const initial=():ModelConfig=>({...defaults,mode:'economy'})
+const initial=():ModelConfig=>({...defaults,...economyDefaults,mode:'economy'})
 const input=(id:string)=>el('llm-'+id) as HTMLInputElement
 const field=(id:string,label:string,min:number,max:number,step=1)=>
   `<label>${label}<input id="llm-${id}" type="number" min="${min}" max="${max}" step="${step}" required></label>`
@@ -45,13 +45,19 @@ function markup(welcome:boolean){
     <small id="llm-risk" hidden>密钥以明文保存在浏览器中。共用设备请勿开启。</small>
     <details id="llm-advanced"><summary>高级设置与用量</summary>
       <label>思考模式<select id="llm-mode">
-        <option value="economy">节约 · 对话与大事</option><option value="dialogue">仅对话</option>
+        <option value="economy">节约 · 本地选项，按需回应</option><option value="dialogue">仅对话</option>
         <option value="standard">标准 · 加入发现</option><option value="immersive">沉浸 · 加入规划</option>
       </select></label>
       <label>思考强度<select id="llm-effort" aria-describedby="llm-effort-help">
         ${reasoningEfforts.map(k=>`<option value="${k}">${efforts[k]}</option>`).join('')}
       </select></label>
-      <small id="llm-effort-help">默认由服务决定。自动时，日常感想沿用默认，神谕选项用 low，计划和对话用 medium，重大取舍用 high。</small>
+      <small id="llm-effort-help">自动时重大取舍用 high。节约模式下的普通任务用 low 或关闭思考。「默认」交给服务决定。</small>
+      <label>节约模式 · 自动档普通任务<select id="llm-fast">
+        <option value="auto">直连 DeepSeek 时关闭思考</option>
+        <option value="enabled">兼容网关也关闭思考</option>
+        <option value="never">始终保留 low</option>
+      </select></label>
+      <small>网关需支持 thinking.type。连接测试也会使用此设置。游戏内手动档位和紧急任务不受影响。</small>
       <div class="numbers">
         ${field('temperature','温度',0,2,.01)}${field('tokens','最大输出 Token',64,8192)}
         ${field('timeout','超时秒数',1,120)}${field('interval','自动间隔秒数',1,3600)}
@@ -60,12 +66,12 @@ function markup(welcome:boolean){
         ${field('daily-tokens','每日 Token 预算',0,10000000)}
         ${field('pending','并发任务上限',1,4)}
       </div>
-      <small>每日预算填 0 表示不限。未报告用量时，按估算值占用预算。任务依次发送，并发上限包含排队中的任务。</small>
+      <small>每日预算填 0 表示不限。发送前按字节与输出上限预留，未报告用量时保留估算。并发含排队。节约模式点选后才请求回应，每 10 秒至多一次。</small>
       <label>调用失败时<select id="llm-fallback"><option value="backoff">本地决策，退避后接受新事件</option>
         <option value="suspend">本地决策，暂停联网至重新应用</option></select></label>
       ${check('manual','将上方地址作为完整请求地址')}
       ${check('modern','使用 max_completion_tokens')}
-      ${check('retry','不支持可选参数时，用精简请求重试一次')}
+      ${check('retry','不支持可选参数时，保留输出上限重试一次')}
       ${check('npc','允许重要人物共用额度')}
       ${check('active','允许洛安主动询问')}
       <div id="llm-stats"></div>
@@ -104,7 +110,12 @@ export class Wisdom {
       for(const k of Object.keys(cfg) as (keyof ModelConfig)[]){
         if(typeof saved[k]===typeof cfg[k])Object.assign(cfg,{[k]:saved[k]})
       }
+      // 仅迁移完整匹配旧节约预设的配置。保留已自定义的限额和显式不限量选择。
+      if(!saved.costRevision&&cfg.mode==='economy'&&cfg.interval===120&&cfg.hourly===30&&
+        cfg.memoryCount===4&&cfg.dailyCalls===0&&cfg.dailyTokens===0)
+        Object.assign(cfg,economyDefaults,{dailyCalls:defaults.dailyCalls,dailyTokens:defaults.dailyTokens})
       if(!reasoningEfforts.includes(cfg.reasoningEffort))cfg.reasoningEffort=defaults.reasoningEffort
+      if(!['auto','enabled','never'].includes(cfg.fastTasks))cfg.fastTasks=defaults.fastTasks
       const url=endpoint(cfg.baseURL,cfg.manual)
       this.config=cfg
       const lock=JSON.parse(store.getItem(secret)??'null')
@@ -126,6 +137,7 @@ export class Wisdom {
     this.keyTarget=this.key?endpoint(c.baseURL,c.manual):''
     input('mode').value=c.mode
     input('effort').value=c.reasoningEffort
+    input('fast').value=c.fastTasks
     input('fallback').value=c.fallback
     input('remember').checked=this.remember
     input('save-key').checked=this.saveKey
@@ -133,6 +145,17 @@ export class Wisdom {
     input('active').checked=this.active
     for(const [id,key] of Object.entries(numberFields))input(id).value=String(c[key])
     for(const [id,key] of Object.entries(boxFields))input(id).checked=c[key]
+    let economy=c.mode==='economy'
+    input('mode').addEventListener('change',()=>{
+      const next=input('mode').value==='economy'
+      if(next===economy)return
+      const before=economy?economyDefaults:defaults,after=next?economyDefaults:defaults
+      for(const id of ['interval','hourly','memory'] as const){
+        const k=numberFields[id]
+        if(input(id).valueAsNumber===before[k])input(id).value=String(after[k])
+      }
+      economy=next
+    })
     el('llm-storage').hidden=this.canStore
     this.preview()
     this.tick()
@@ -197,7 +220,7 @@ export class Wisdom {
     if(!el('llm-stats'))return
     if(!this.welcome)text('llm-status',p.status)
     const a=p.stats
-    text('llm-stats',`${modes[p.config.mode]} · 本小时自动额度剩余 ${a.remaining} 次\n本次 ${a.calls} 次 · 今日 ${a.today} 次 · 预算占用 ${a.todayTokens} Token\n成功 ${a.success} 次 · 失败 ${a.failed} 次 · 上次 ${a.ms} ms\n本次 Token · 输入 ${a.input} / 输出 ${a.output} / 总计 ${a.total}`+
+    text('llm-stats',`${modes[p.config.mode]} · 本小时自动额度剩余 ${a.remaining} 次\n本次 ${a.calls} 次 · 今日 ${a.today} 次\n今日 Token · 已报告 ${a.todayReported} / 预算占用 ${a.todayTokens}\n成功 ${a.success} 次 · 失败 ${a.failed} 次 · 上次 ${a.ms} ms\n本次 Token · 输入 ${a.input} / 输出 ${a.output} / 总计 ${a.total}`+
       (p.effortStatus?'\n'+p.effortStatus:'')+
       (a.missing?'\n有 '+a.missing+' 次用量不可用，统计不完整。':''))
   }
@@ -218,7 +241,7 @@ export class Wisdom {
       const storage=this.store!
       // 先移除旧凭据。只在主动选择且绑定到本次最终端点时才允许落盘。
       storage.removeItem(secret)
-      if(this.remember)storage.setItem(pref,JSON.stringify(this.config))
+      if(this.remember)storage.setItem(pref,JSON.stringify({...this.config,costRevision:1}))
       else storage.removeItem(pref)
       if(this.saveKey&&this.key&&this.remember)
         storage.setItem(secret,JSON.stringify({url:endpoint(this.config.baseURL,this.config.manual),key:this.key}))
@@ -240,6 +263,7 @@ export class Wisdom {
     cfg.model=input('model').value.trim()
     cfg.mode=input('mode').value as ModelConfig['mode']
     cfg.reasoningEffort=input('effort').value as ModelConfig['reasoningEffort']
+    cfg.fastTasks=input('fast').value as ModelConfig['fastTasks']
     cfg.fallback=input('fallback').value as ModelConfig['fallback']
     for(const [id,k] of Object.entries(numberFields))cfg[k]=input(id).valueAsNumber
     for(const [id,k] of Object.entries(boxFields))cfg[k]=input(id).checked

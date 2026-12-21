@@ -15,17 +15,18 @@ const modes={
   standard:['dialogue','major','discovery'],immersive:['dialogue','major','discovery','plan']
 }
 export type ModelConfig={
-  reasoningEffort:typeof reasoningEfforts[number],
+  reasoningEffort:typeof reasoningEfforts[number],fastTasks:'auto'|'enabled'|'never',
   mode:keyof typeof modes,baseURL:string,manual:boolean,model:string,temperature:number,maxTokens:number,modernLimit:boolean,
   timeout:number,interval:number,hourly:number,contextBudget:number,allowNPC:boolean,fallback:'backoff'|'suspend',
   memoryCount:number,dailyCalls:number,dailyTokens:number,pendingLimit:number,compatRetry:boolean
 }
 export const defaults:ModelConfig=Object.freeze({
-  reasoningEffort:'auto',
+  reasoningEffort:'auto',fastTasks:'auto',
   mode:'offline',baseURL:'',manual:false,model:'',temperature:.7,maxTokens:512,modernLimit:false,
   timeout:30,interval:120,hourly:30,contextBudget:6000,allowNPC:false,fallback:'backoff',
-  memoryCount:4,dailyCalls:0,dailyTokens:0,pendingLimit:4,compatRetry:true
+  memoryCount:4,dailyCalls:60,dailyTokens:30000,pendingLimit:4,compatRetry:true
 })
+export const economyDefaults=Object.freeze({interval:600,hourly:6,memoryCount:2})
 type Input=Partial<ModelConfig>&{key?:string}
 type Connection={ok:boolean,message:string,model:string,ms:number}
 type State='offline'|'ready'|'connected'|'thinking'|'unavailable'|'fallback'|'budget'
@@ -33,12 +34,12 @@ type ResponseData={status:number,text:string,retry?:number}
 export type Transport=(request:{url:string,key:string,body:string,signal:AbortSignal})=>Promise<ResponseData>
 type Job={
   id:string,expires:number,priority:number,system:string,context:string,promise:Promise<unknown|null>,
-  label:string,effort:Effort,
+  label:string,effort:Effort,action?:'options'|'dialogue',
   resolve:(result:unknown|null)=>void,test?:boolean
 }
-type Profile='full'|'noEffort'|'noTemperature'|'minimal'
+type Profile='full'|'noEffort'|'noTemperature'|'otherLimit'|'limitOnly'|'noFast'
 type Active={
-  job:Job,abort:AbortController,timer:ReturnType<typeof setTimeout>,start:number,estimate:number
+  job:Job,abort:AbortController,timer:ReturnType<typeof setTimeout>,start:number,fast:boolean
 }
 const size=(s:string)=>new TextEncoder().encode(s).length
 const sendChat:Transport=async({url,key,body,signal})=>{
@@ -72,6 +73,7 @@ export function endpoint(base:string,manual=false){
 }
 function parse(input:Input,testing=false){
   const c={...defaults}
+  if(input.mode==='economy')Object.assign(c,economyDefaults)
   for(const prop of Object.keys(c) as (keyof ModelConfig)[]){
     if(input[prop]!==undefined)Object.assign(c,{[prop]:input[prop]})
   }
@@ -79,7 +81,7 @@ function parse(input:Input,testing=false){
   c.baseURL=c.baseURL.trim()
   c.model=c.model.trim()
   const key=(input.key??'').trim()
-  if(!reasoningEfforts.includes(c.reasoningEffort))throw Error('请检查思考强度。')
+  if(!reasoningEfforts.includes(c.reasoningEffort)||!['auto','enabled','never'].includes(c.fastTasks))throw Error('请检查思考强度。')
   if(typeof c.mode!=='string'||!Object.hasOwn(modes,c.mode)||!['backoff','suspend'].includes(c.fallback)
     ||[c.manual,c.allowNPC,c.modernLimit,c.compatRetry].some(x=>typeof x!=='boolean'))throw Error('请检查模式选择。')
   endpoint(c.baseURL,c.manual)
@@ -135,6 +137,17 @@ export class Provider {
   get config(){return this.#config}
   get status(){return this.message}
   get effortStatus(){return this.recentEffort}
+  invalidCandidate(){
+    if(!this.#active&&this.phase==='connected'){
+      this.phase='fallback'
+      this.message='已收到回复，字段或候选不符合要求，沿用本地决定'
+    }
+  }
+  // 次要角色轮询只检查当前进程的冷却和忙碌状态。临近发送时仍会复核持久用量与额度。
+  get automaticReady(){
+    const now=this.now()
+    return !this.hidden&&!this.#active&&now>=this.pauseUntil&&this.meter.cooled(now,this.config.interval)
+  }
   get state():State{
     if(this.#active)return 'thinking'
     if(this.phase==='unavailable'&&this.unavailableUntil<=this.now())return 'fallback'
@@ -166,7 +179,8 @@ export class Provider {
       this.#active=undefined
       clearTimeout(active.timer)
       active.abort.abort()
-      this.meter.end(this.now()-active.start,false,null,active.estimate)
+      const now=this.now()
+      this.meter.end(now,now-active.start,false,null)
       active.job.resolve(active.job.test?fault('测试已取消'):null)
       this.ready()
     }
@@ -190,7 +204,7 @@ export class Provider {
     const {cfg,key}=parsed
     const job=this.makeJob('test',0,'Only reply OK.','OK')
     job.test=true
-    this.launch(job,cfg,key,'minimal')
+    this.launch(job,cfg,key,'limitOnly')
     return await job.promise as Connection
   }
   private makeJob(id:string,priority:number,system:string,context:string):Job{
@@ -215,8 +229,10 @@ export class Provider {
     }
     const priority=input.event==='dialogue'?0:input.actor==='hero'?1:2
     const job=this.makeJob(id,priority,input.system,context)
+    if(input.task==='options'||input.task==='dialogue')job.action=input.task
     job.label=input.actor==='merchant'?'行商采购':input.task?taskNames[input.task]:'认知'
-    const effort=c.reasoningEffort==='auto'?input.effort:c.reasoningEffort
+    const auto=c.mode==='economy'&&input.effort&&input.effort!=='high'?'low':input.effort
+    const effort=c.reasoningEffort==='auto'?auto:c.reasoningEffort
     if(effort==='low'||effort==='medium'||effort==='high')job.effort=effort
     this.queue.push(job)
     this.queue.sort((a,b)=>a.priority-b.priority)
@@ -228,24 +244,29 @@ export class Provider {
   private pump(){
     while(!this.#active&&this.queue.length){
       const job=this.queue.shift()!
-      if(this.now()>job.expires||job.priority&&!this.meter.ready(this.now(),this.config.interval)){
+      if(this.now()>job.expires){
         job.resolve(null)
         continue
       }
       this.launch(job,this.config,this.#key,this.profile)
     }
   }
-  private launch(job:Job,cfg:ModelConfig,key:string,profile:Profile){
-    const minimal=profile==='minimal'
+  private launch(job:Job,cfg:ModelConfig,key:string,profile:Profile,retry=false){
+    const minimal=profile==='limitOnly'
     const effort=minimal||profile==='noEffort'?'default':job.effort
+    // 厂商扩展只发往已识别的官方地址或玩家显式指定的兼容渠道。
+    const fast=profile!=='noFast'&&(job.test||cfg.mode==='economy'&&cfg.reasoningEffort==='auto'&&effort==='low')&&
+      (cfg.fastTasks==='enabled'||cfg.fastTasks==='auto'&&new URL(cfg.baseURL).hostname==='api.deepseek.com')
+    const modern=profile==='otherLimit'?!cfg.modernLimit:cfg.modernLimit
+    const limit=job.test?64:cfg.maxTokens
     const body=JSON.stringify({
       model:cfg.model,stream:false,
       messages:[{role:'system',content:job.system},{role:'user',content:job.context}],
-      ...(effort==='default'?{}:{reasoning_effort:effort}),
+      ...(fast?{thinking:{type:'disabled'}}:effort==='default'?{}:{reasoning_effort:effort}),
       ...(minimal||profile==='noTemperature'?{}:{temperature:cfg.temperature}),
-      ...(minimal?{}:{[cfg.modernLimit?'max_completion_tokens':'max_tokens']:cfg.maxTokens})
+      [modern?'max_completion_tokens':'max_tokens']:limit
     })
-    const estimate=size(body)+(job.test?8:cfg.maxTokens)
+    const estimate=size(body)+limit
     const reason=this.budget(cfg,!!job.priority,estimate)
     if(reason){
       this.phase='budget'
@@ -254,16 +275,22 @@ export class Provider {
       return
     }
     const start=this.now(),abort=new AbortController()
+    if(!retry&&(job.priority&&!this.meter.ready(start,cfg.interval)||
+      job.action&&!this.meter.canSpeak(start,job.action,cfg.mode==='economy'?10:2))){
+      if(this.phase==='ready')this.message='调用间隔内，继续本地判断'
+      job.resolve(null)
+      return
+    }
     const timer=setTimeout(()=>{
       if(this.#active?.abort!==abort)return
       abort.abort()
       this.finish('请求超时')
     },cfg.timeout*1000)
-    const active=this.#active={job,abort,timer,start,estimate}
-    this.recentEffort='最近请求 · '+job.label+' / '+(effort==='default'?'默认':effort)+
+    const active=this.#active={job,abort,timer,start,fast}
+    this.recentEffort='最近请求 · '+job.label+' / '+(fast?'关闭思考':effort==='default'?'默认':effort)+
       (job.effort!==effort?'（兼容回退）':'')
     this.message=job.test?'正在测试连接':'正在思考'
-    this.meter.begin(start,!!job.priority)
+    this.meter.begin(start,!!job.priority,estimate,job.action)
     void this.execute(active,cfg,key,body,profile)
   }
   private async execute(active:Active,cfg:ModelConfig,key:string,body:string,profile:Profile){
@@ -278,15 +305,18 @@ export class Provider {
     if(active!==this.#active)return
     const {status,text,retry}=response
     if(status!==200){
-      if(cfg.compatRetry&&profile==='full'&&[400,422].includes(status)&&/reasoning_effort|temperature|max_(completion_)?tokens|unsupported.parameter|extra_forbidden/i.test(text)){
+      if(cfg.compatRetry&&profile==='full'&&[400,422].includes(status)&&/thinking|reasoning_effort|temperature|max_(completion_)?tokens|unsupported.parameter|extra_forbidden/i.test(text)){
         // 仅当接口明确拒绝可选参数时降级一次。两次真实请求均计入额度。
-        this.meter.end(this.now()-active.start,false,null,0)
+        const now=this.now()
+        this.meter.end(now,now-active.start,false,null)
         clearTimeout(active.timer)
         this.#active=undefined
-        // 只拒绝强度时保留原输出上限。若是温度与推理冲突，则保留玩家选定的档位。
-        this.profile=job.effort==='default'?'minimal':/temperature/i.test(text)?'noTemperature':
-          /reasoning_effort/i.test(text)?'noEffort':'minimal'
-        this.launch(job,cfg,key,this.profile)
+        // 即使服务声称不兼容，也不可在重试时无意去掉输出上限。
+        this.profile=/thinking/i.test(text)&&active.fast?'noFast':
+          /max_(completion_)?tokens/i.test(text)?'otherLimit':
+          /temperature/i.test(text)?'noTemperature':
+          /reasoning_effort/i.test(text)?'noEffort':'limitOnly'
+        this.launch(job,cfg,key,this.profile,true)
         this.pump()
         return
       }
@@ -297,6 +327,11 @@ export class Provider {
     try{
       const envelope=JSON.parse(text)
       usage=envelope.usage
+      if(envelope.choices?.[0]?.finish_reason==='length'){
+        this.finish(job.test?'接口已响应，但测试回复达到输出上限。兼容网关可尝试关闭思考。':
+          '回复达到输出上限，已放弃不完整的决定',null,usage)
+        return
+      }
       const content=envelope.choices[0].message.content
       if(typeof content!=='string'||!content.trim())throw Error()
       if(job.test){
@@ -313,9 +348,9 @@ export class Provider {
     const active=this.#active!
     this.#active=undefined
     clearTimeout(active.timer)
-    const {job,start,estimate}=active
-    const ms=Math.round(this.now()-start)
-    this.meter.end(ms,!error,usage,estimate)
+    const {job,start}=active
+    const now=this.now(),ms=Math.round(now-start)
+    this.meter.end(now,ms,!error,usage)
     if(job.test){
       this.ready()
       job.resolve(error?fault(error,ms):result)
@@ -334,7 +369,8 @@ export class Provider {
     }
     this.failures=this.pauseUntil=0
     this.phase='connected'
-    this.message={full:'已连接 · 收到模型回复',minimal:'已连接 · 兼容精简请求',
+    this.message={full:'已连接 · 收到模型回复',limitOnly:'已连接 · 仅保留输出上限',otherLimit:'已连接 · 已切换输出上限字段',
+      noFast:'已连接 · 服务不支持关闭思考，沿用自动分档',
       noEffort:'已连接 · 兼容回退至服务默认思考强度',noTemperature:'已连接 · 已停用不兼容的温度参数'}[this.profile]
     job.resolve(result)
     this.pump()

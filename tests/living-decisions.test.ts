@@ -9,6 +9,61 @@ import { OpenAICompatibleProvider } from '../src/living/compatible'
 import { Provider } from '../src/living/provider'
 
 const land=makeLand(42),fresh=()=>createWorld(land)
+test('节约模式打开神谕仅本地生成，主动回应只请求一次，低风险用低档且救援保留高档',async()=>{
+  const w=fresh()
+  step(w,land)
+  const sent:Array<{effort:string,data:Record<string,unknown>}>=[]
+  let now=0
+  const p=new Provider(async({body})=>{
+    const packet=JSON.parse(body),data=JSON.parse(packet.messages[1].content)
+    sent.push({effort:packet.reasoning_effort,data})
+    return {status:200,text:JSON.stringify({choices:[{message:{content:'{"message":"路上小心。"}'}}]})}
+  },()=>now)
+  p.configure({baseURL:'http://localhost:8081',model:'fixture',mode:'economy'})
+  const engine=new OpenAICompatibleProvider(p)
+  const c=new Cognition(p,engine)
+  c.poll(w,land)
+  for(let i=0;i<8;i++)c.engage(w,land)
+  await new Promise(r=>setImmediate(r))
+  assert.equal(sent.length,1)
+  assert.equal(sent[0].effort,'low')
+  answer(w,land,oracle(w,land)[0].id)
+  c.poll(w,land)
+  await new Promise(r=>setImmediate(r))
+  assert.equal(sent.length,2)
+  assert.equal(sent[1].data.task,'dialogue')
+  assert.equal(sent[1].effort,'low')
+  const reaction=makeRequest(w,land,'reaction')
+  now+=600000
+  await engine.decide({...reaction,event:'major',perception:{...reaction.perception,interaction:'rescue'}})
+  assert.equal(sent[2].effort,'high')
+})
+test('按任务提取最小信息，未知的档案字段不外发，摘要不重复上传同组记忆',async()=>{
+  const w=fresh()
+  step(w,land)
+  const bodies:string[]=[]
+  let now=0
+  const p=new Provider(async({body})=>{
+    bodies.push(JSON.parse(body).messages[1].content)
+    return {status:200,text:JSON.stringify({choices:[{message:{content:'{"message":"收到。"}'}}]})}
+  },()=>now)
+  p.configure({baseURL:'http://localhost:8081',model:'fixture',mode:'immersive',interval:1})
+  const engine=new OpenAICompatibleProvider(p)
+  for(const kind of ['summary','dialogue','options','reaction','strategy'] as const){
+    const req=makeRequest(w,land,kind)
+    Object.assign(req.perception,{archive:'不可见的私人笔记',memories:['回忆原文']})
+    if(req.task==='summary')req.episodes=['回忆原文']
+    req.event=kind==='options'||kind==='dialogue'?'dialogue':'major'
+    now+=2000
+    await engine.decide(req)
+  }
+  assert.equal(bodies.length,5)
+  assert.ok(!bodies.some(raw=>raw.includes('不可见的私人笔记')))
+  assert.ok(!bodies.slice(0,4).some(raw=>/inventory|stock|known/.test(raw)))
+  assert.ok(!bodies[2].includes('回忆原文'))
+  assert.equal(bodies[0].split('回忆原文').length,2)
+  assert.ok(bodies[4].includes('回忆原文'))
+})
 test('同一世界按任务与风险自动分档，额度与模拟状态不因选档改变',async()=>{
   const w=fresh()
   step(w,land)
@@ -101,6 +156,33 @@ test('网络请求异步完成后等待步边界，世界和模型切换丢弃�
   const saved=structuredClone(w)
   p.configure({mode:'offline'});c.reset();c.poll(w,land);c.boundary(w,land)
   assert.deepEqual(w,saved)
+})
+test('英雄优先占用额度后，绮罗仍在市集则按冷却后新情境决策一次，不反复发送',async()=>{
+  const w=fresh(),sent:string[]=[]
+  let now=0
+  const p=new Provider(async({body})=>{
+    const req=JSON.parse(JSON.parse(body).messages[1].content)
+    sent.push(req.actor)
+    const goal=req.availableGoals[0]
+    const data=req.actor==='merchant'?{goal}:{goal,plan:req.plans[goal],thought:'留意岔路。'}
+    return {status:200,text:JSON.stringify({choices:[{message:{content:JSON.stringify(data)}}]})}
+  },()=>now)
+  p.configure({baseURL:'http://localhost:8081',model:'fixture',mode:'standard',allowNPC:true,interval:1})
+  const c=new Cognition(p,new OpenAICompatibleProvider(p))
+  for(let i=0;i<601;i++)step(w,land)
+  assert.equal(w.society.phase,'market')
+  c.poll(w,land)
+  await new Promise(r=>setImmediate(r))
+  c.boundary(w,land)
+  for(now=1;now<1000;now+=10)c.poll(w,land)
+  assert.deepEqual(sent,['hero'])
+  for(let i=0;i<50;i++)c.poll(w,land)
+  await new Promise(r=>setImmediate(r))
+  c.boundary(w,land)
+  now+=1100
+  c.poll(w,land)
+  assert.deepEqual(sent,['hero','merchant'])
+  assert.ok(w.society.plan)
 })
 test('角色与任务可单独分流，商人只看到自己的商路，可从记录重放',async()=>{
   const w=fresh(),calls:string[]=[]

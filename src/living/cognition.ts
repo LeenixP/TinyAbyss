@@ -8,6 +8,7 @@ import { envelope } from './perception'
 // 只看调度开关，不读取地址、密钥、协议或模型名称。
 type Service={
   readonly config:{readonly mode:string, readonly allowNPC:boolean, readonly memoryCount:number}
+  readonly automaticReady?:boolean
   cancel():void
 }
 type Resolve=(actor:DecisionRequest['actor'],task:Task)=>DecisionProvider
@@ -112,7 +113,10 @@ export class Cognition{
     finally{if(this.epoch===epoch)this.active.delete(r.id)}
   }
   engage(w:World,l:Land){
-    if(this.client.config.mode!=='offline')void this.queue(w,l,'options')
+    const {mode}=this.client.config
+    // 经济模式点选后才请求回应。其他模式有可用选项时不为重复打开再次付费。
+    if(mode==='offline'||mode==='economy'||w.mind.options.length>=3&&w.mind.voiceUntil>w.time)return
+    void this.queue(w,l,'options')
   }
   poll(w:World,l:Land){
     const {mode,allowNPC,memoryCount}=this.client.config
@@ -129,7 +133,9 @@ export class Cognition{
         void this.queue(w,l,task,'hero',first)
       }
     }
-    if(allowNPC&&mode!=='dialogue'&&this.merchant!==s.revision&&s.phase==='market'&&!s.plan){
+    // 洛安优先。若他刚用了调用机会，等下一次可用时绮罗仍在摆摊，再依当下路线构造一次请求。
+    if(allowNPC&&mode!=='dialogue'&&this.merchant!==s.revision&&s.phase==='market'&&!s.plan&&
+       this.client.automaticReady!==false){
       this.merchant=s.revision
       void this.queue(w,l,'strategy','merchant')
     }

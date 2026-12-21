@@ -10,6 +10,36 @@ const config={mode:'standard',baseURL:'http://127.0.0.1:4321/v1/',model:'fixture
 const ok=(content='{"goal":"rest"}')=>({
   status:200,text:JSON.stringify({choices:[{message:{content}}],usage:{total_tokens:19}})
 })
+test('节约模式只在明确支持的普通任务关闭思考，高风险与手动选择仍保留强度',async()=>{
+  const calls:string[]=[]
+  const p=new Provider(async({body})=>{calls.push(body);return ok()})
+  const direct={...config,baseURL:'https://api.deepseek.com',mode:'economy'} as const
+  for(const cfg of [direct,{...direct,baseURL:'https://api.deepseek.com.example.invalid'},
+    {...direct,fastTasks:'never' as const},{...direct,reasoningEffort:'medium' as const},
+    {...direct,baseURL:config.baseURL,fastTasks:'enabled' as const}]){
+    p.configure(cfg)
+    await p.request({...task,event:'dialogue',effort:'medium'})
+  }
+  p.configure(direct)
+  await p.request({...task,event:'dialogue',effort:'high'})
+  assert.deepEqual(calls.map(raw=>JSON.parse(raw).thinking?.type??JSON.parse(raw).reasoning_effort),
+    ['disabled','low','low','medium','disabled','high'])
+  assert.ok(calls.every(raw=>!raw.includes('thinking')||!raw.includes('reasoning_effort')))
+})
+test('不支持 thinking 时只重试一次，回退后保留输出限制',async()=>{
+  const bodies:string[]=[]
+  const p=new Provider(async({body})=>{
+    bodies.push(body)
+    return bodies.length===1?{status:400,text:'unsupported field thinking'}:ok()
+  })
+  p.configure({...config,mode:'economy',fastTasks:'enabled',maxTokens:256})
+  assert.ok(await p.request({...task,event:'dialogue',effort:'low'}))
+  assert.equal(bodies.length,2)
+  const second=JSON.parse(bodies[1])
+  assert.ok(!('thinking' in second))
+  assert.equal(second.reasoning_effort,'low')
+  assert.equal(second.max_tokens,256)
+})
 test('根地址、版本前缀、自定义完整地址和手动路径',()=>{
   for(const suffix of ['','/','/v1','/v1/','/v1/chat/completions','/v1/chat/completions/']){
     assert.equal(endpoint('https://host.invalid'+suffix),'https://host.invalid/v1/chat/completions')
@@ -18,12 +48,34 @@ test('根地址、版本前缀、自定义完整地址和手动路径',()=>{
   assert.equal(endpoint('http://localhost:7001/custom/',true),'http://localhost:7001/custom/')
   assert.throws(()=>endpoint('http://host.invalid/v1',true))
 })
+test('低成本探测在受支持端点关闭思考，耗尽输出时不误报为密钥或格式错误',async()=>{
+  const bodies:string[]=[]
+  const p=new Provider(async({body})=>{
+    bodies.push(body)
+    return bodies.length===1?ok('OK'):{status:200,text:JSON.stringify({
+      choices:[{finish_reason:'length',message:{content:''}}],
+      usage:{prompt_tokens:35,completion_tokens:64,total_tokens:99}
+    })}
+  })
+  const result=await p.test({...config,baseURL:'https://api.deepseek.com'})
+  assert.ok(result.ok)
+  const sent=JSON.parse(bodies[0])
+  assert.deepEqual(sent.thinking,{type:'disabled'})
+  assert.equal(sent.max_tokens,64)
+  assert.ok(!('reasoning_effort' in sent))
+  const capped=await p.test(config)
+  assert.equal(capped.ok,false)
+  assert.match(capped.message,/上限/)
+  assert.equal(p.stats.total,118)
+  assert.equal(p.stats.calls,2)
+})
 
 test('测试连接为独立最小请求，不发送世界数据，不更改配置，支持免密服务',async()=>{
   let now=50
   const p=new Provider(async({key,body})=>{
     const data=JSON.parse(body)
-    assert.deepEqual(Object.keys(data).sort(),['messages','model','stream'])
+    assert.deepEqual(Object.keys(data).sort(),['max_tokens','messages','model','stream'])
+    assert.equal(data.max_tokens,64)
     assert.equal(data.messages[1].content,'OK')
     assert.ok(!body.includes('洛安'))
     assert.equal(key,'')
@@ -101,12 +153,13 @@ test('显式思考档与温度冲突，重试保留档位和输出上限',async(
   assert.equal(data.max_completion_tokens,512)
 })
 
-test('兼容服务拒绝可选参数，仅重试一次最小请求，统计两次真实调用',async()=>{
+test('兼容服务拒绝可选参数，预算保护下重试保留输出上限，统计两次真实调用',async()=>{
   let count=0
   const p=new Provider(async({body})=>{
     const data=JSON.parse(body)
     if(!count++)return {status:400,text:'{"error":{"message":"unsupported parameter: temperature"}}'}
-    assert.deepEqual(Object.keys(data).sort(),['messages','model','stream'])
+    assert.deepEqual(Object.keys(data).sort(),['max_tokens','messages','model','stream'])
+    assert.equal(data.max_tokens,512)
     return ok()
   })
   p.configure(config)
@@ -115,6 +168,86 @@ test('兼容服务拒绝可选参数，仅重试一次最小请求，统计两�
   assert.equal(p.stats.failed,1)
   assert.equal(p.stats.success,1)
   assert.equal(p.stats.remaining,28)
+})
+
+test('输出参数不兼容时只换字段重试一次，默认预算下不会发送无上限的推理请求',async()=>{
+  const bodies:string[]=[]
+  const p=new Provider(async({body})=>{
+    bodies.push(body)
+    return bodies.length===1?{status:400,text:'use max_completion_tokens instead of max_tokens'}:ok()
+  })
+  p.configure({...config,maxTokens:384})
+  assert.ok(await p.request(task))
+  assert.equal(bodies.length,2)
+  assert.equal(JSON.parse(bodies[1]).max_completion_tokens,384)
+  assert.ok(!('max_tokens' in JSON.parse(bodies[1])))
+  assert.equal(p.stats.failed,1)
+  assert.equal(p.stats.success,1)
+})
+
+test('节约模式降低后台频率、限定每日调用与 Token，重复开页、重载均不能刷掉限额',async()=>{
+  const values=new Map<string,string>()
+  const store={getItem:(s:string)=>values.get(s)??null,setItem:(s:string,v:string)=>{values.set(s,v)}}
+  let now=0
+  const enabled=()=>{
+    const p=new Provider(async()=>ok(),()=>now,store)
+    p.configure({...config,mode:'economy',interval:undefined})
+    return p
+  }
+  const original=enabled()
+  assert.equal(original.config.interval,600)
+  assert.equal(original.config.hourly,6)
+  assert.equal(original.config.dailyCalls,60)
+  assert.equal(original.config.dailyTokens,30000)
+  assert.ok(await original.request(task))
+  const chat={...task,event:'dialogue',task:'dialogue'} as const
+  assert.ok(await original.request(chat))
+  now+=1000
+  const reloaded=enabled()
+  assert.equal(await reloaded.request(task),null)
+  assert.equal(await reloaded.request(chat),null)
+  now+=10000
+  assert.ok(await reloaded.request(chat))
+  now+=600000
+  assert.ok(await reloaded.request(task))
+  assert.equal(reloaded.stats.today,4)
+  assert.equal(reloaded.stats.remaining,4)
+  assert.ok(!JSON.stringify([...values]).includes('洛安'))
+})
+
+test('请求发出即保守预留当日预算，成功后按实际用量结算，未结束时刷新也有保护',async()=>{
+  const values=new Map<string,string>()
+  const store={getItem:(s:string)=>values.get(s)??null,setItem:(s:string,v:string)=>{values.set(s,v)}}
+  let complete!:()=>void
+  const p=new Provider(()=>new Promise(resolve=>complete=()=>resolve(ok())),undefined,store)
+  p.configure(config)
+  const active=p.request(task)
+  assert.equal(p.stats.today,1)
+  assert.ok(p.stats.todayTokens>=512)
+  const second=new Provider(async()=>ok(),undefined,store)
+  second.configure({...config,dailyTokens:512})
+  assert.equal(await second.request({...task,event:'dialogue'}),null)
+  assert.equal(second.stats.calls,0)
+  complete()
+  assert.ok(await active)
+  assert.equal(p.stats.todayTokens,19)
+  assert.equal(second.stats.todayTokens,19)
+  assert.equal(second.stats.todayReported,19)
+  assert.equal(second.stats.total,0)
+})
+
+test('同类交互短时间只发一次，标准模式选项与对话可分别触发，预算仍包括失败',async()=>{
+  let now=100
+  const p=new Provider(async()=>ok(),()=>now)
+  p.configure(config)
+  const open={...task,event:'dialogue',task:'options'} as const
+  assert.ok(await p.request(open))
+  assert.equal(await p.request({...open,id:'again'}),null)
+  assert.ok(await p.request({...open,task:'dialogue'}))
+  assert.equal(await p.request({...open,task:'dialogue',id:'repeat'}),null)
+  now+=2001
+  assert.ok(await p.request(open))
+  assert.equal(p.stats.calls,3)
 })
 
 test('调低并发任务上限时保留玩家对话，关闭重试或预算不足时绝不补发',async()=>{
@@ -327,7 +460,7 @@ test('网关只允许三个显式思考档，并保留上游拒绝该字段的�
     let text=''
     for await(const chunk of req)text+=chunk
     calls.push(JSON.parse(text).reasoning_effort)
-    res.writeHead(422);res.end('unknown field reasoning_effort')
+    res.writeHead(422);res.end(calls.length<=3?'unknown field reasoning_effort':'unsupported max_tokens')
   })
   const token=randomUUID()
   const gateway=createGateway({baseURL:await listen(upstream),token})
@@ -344,6 +477,7 @@ test('网关只允许三个显式思考档，并保留上游拒绝该字段的�
     assert.match(await res.text(),/reasoning_effort/)
   }
   assert.deepEqual(calls,['low','medium','high'])
+  assert.match(await (await send('low')).text(),/unsupported_parameter_max_tokens/)
 })
 test('本地网关仅转发通过鉴权的固定端点，屏蔽上游密钥与错误正文',async t=>{
   const {createGateway}=await import(new URL('../tools/living-gateway.mjs',import.meta.url).href)
