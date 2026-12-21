@@ -1,4 +1,4 @@
-import { defaults, endpoint, Provider, type ModelConfig } from './provider'
+import { defaults, endpoint, Provider, reasoningEfforts, type ModelConfig } from './provider'
 import { setFrequency } from './oracle'
 import { KEY } from './save'
 import type { World } from './adventure'
@@ -9,6 +9,7 @@ const intro=KEY+'.welcome'
 const pref=KEY+'.wisdom'
 const secret=KEY+'.secret'
 const modes={offline:'本地',economy:'节约',dialogue:'仅对话',standard:'标准',immersive:'沉浸'}
+const efforts={auto:'自动 · 按任务选择',default:'默认',low:'low',medium:'medium',high:'high'}
 const states={offline:'本地',ready:'待连接',connected:'已连接',thinking:'思考中',unavailable:'不可用',fallback:'已回退',budget:'额度用尽'}
 const initial=():ModelConfig=>({...defaults,mode:'economy'})
 const input=(id:string)=>el('llm-'+id) as HTMLInputElement
@@ -47,6 +48,10 @@ function markup(welcome:boolean){
         <option value="economy">节约 · 对话与大事</option><option value="dialogue">仅对话</option>
         <option value="standard">标准 · 加入发现</option><option value="immersive">沉浸 · 加入规划</option>
       </select></label>
+      <label>思考强度<select id="llm-effort" aria-describedby="llm-effort-help">
+        ${reasoningEfforts.map(k=>`<option value="${k}">${efforts[k]}</option>`).join('')}
+      </select></label>
+      <small id="llm-effort-help">默认由服务决定。自动时，日常感想沿用默认，神谕选项用 low，计划和对话用 medium，重大取舍用 high。</small>
       <div class="numbers">
         ${field('temperature','温度',0,2,.01)}${field('tokens','最大输出 Token',64,8192)}
         ${field('timeout','超时秒数',1,120)}${field('interval','自动间隔秒数',1,3600)}
@@ -99,6 +104,7 @@ export class Wisdom {
       for(const k of Object.keys(cfg) as (keyof ModelConfig)[]){
         if(typeof saved[k]===typeof cfg[k])Object.assign(cfg,{[k]:saved[k]})
       }
+      if(!reasoningEfforts.includes(cfg.reasoningEffort))cfg.reasoningEffort=defaults.reasoningEffort
       const url=endpoint(cfg.baseURL,cfg.manual)
       this.config=cfg
       const lock=JSON.parse(store.getItem(secret)??'null')
@@ -119,6 +125,7 @@ export class Wisdom {
     input('key').value=this.key
     this.keyTarget=this.key?endpoint(c.baseURL,c.manual):''
     input('mode').value=c.mode
+    input('effort').value=c.reasoningEffort
     input('fallback').value=c.fallback
     input('remember').checked=this.remember
     input('save-key').checked=this.saveKey
@@ -191,6 +198,7 @@ export class Wisdom {
     if(!this.welcome)text('llm-status',p.status)
     const a=p.stats
     text('llm-stats',`${modes[p.config.mode]} · 本小时自动额度剩余 ${a.remaining} 次\n本次 ${a.calls} 次 · 今日 ${a.today} 次 · 预算占用 ${a.todayTokens} Token\n成功 ${a.success} 次 · 失败 ${a.failed} 次 · 上次 ${a.ms} ms\n本次 Token · 输入 ${a.input} / 输出 ${a.output} / 总计 ${a.total}`+
+      (p.effortStatus?'\n'+p.effortStatus:'')+
       (a.missing?'\n有 '+a.missing+' 次用量不可用，统计不完整。':''))
   }
   private preview(){
@@ -231,6 +239,7 @@ export class Wisdom {
     cfg.baseURL=input('url').value.trim()
     cfg.model=input('model').value.trim()
     cfg.mode=input('mode').value as ModelConfig['mode']
+    cfg.reasoningEffort=input('effort').value as ModelConfig['reasoningEffort']
     cfg.fallback=input('fallback').value as ModelConfig['fallback']
     for(const [id,k] of Object.entries(numberFields))cfg[k]=input(id).valueAsNumber
     for(const [id,k] of Object.entries(boxFields))cfg[k]=input(id).checked

@@ -52,10 +52,11 @@ const server=createServer(async(req,res)=>{
     assert.ok(model?.startsWith('valley-')&&body.stream===false&&messages.length===2)
     assert.ok(messages[0].role==='system'&&messages[1].role==='user')
     const probe=messages[1].content==='OK'
-    if(probe)assert.ok(!/洛安|绮罗|memory|memories|availableGoals|人格|神谕|松灯/.test(raw))
+    if(probe)assert.ok(!/洛安|绮罗|memory|memories|availableGoals|人格|神谕|松灯/.test(raw)&&!('reasoning_effort' in body))
+    if('reasoning_effort' in body)assert.ok(['low','medium','high'].includes(body.reasoning_effort))
     const context=probe?null:JSON.parse(messages[1].content)
     if(context?.actor==='merchant')assert.ok(!('guardianTrust' in context||'inventory' in context||'stock' in context))
-    posts.push({test,authorized,path,model,task:probe?'probe':context.task,actor:context?.actor})
+    posts.push({test,authorized,path,model,task:probe?'probe':context.task,actor:context?.actor,effort:body.reasoning_effort})
     if(test==='delay')await wait(950)
     if(test==='timeout')await wait(2400)
     if(test==='drop'){res.destroy();return}
@@ -172,13 +173,34 @@ try{
   await wisdom(small)
   await snap(small,'wisdom-320')
   await advanced(small)
+  assert.deepEqual(await small.locator('#llm-effort option').allTextContents(),['自动 · 按任务选择','默认','low','medium','high'])
+  assert.equal(await small.inputValue('#llm-effort'),'auto')
   await snap(small,'advanced-320')
+  await small.selectOption('#llm-effort','low')
+  await snap(small,'effort-320')
+  // 在隔离页面内复验缺少新字段的旧配置和损坏的枚举，不影响其他偏好。
+  for(const reasoningEffort of [undefined,'invalid']){
+    await small.evaluate(config=>localStorage.setItem('tiny-abyss.living.2.wisdom',JSON.stringify(config)),
+      {model:'valley-old',baseURL:api,reasoningEffort})
+    await small.reload()
+    await small.waitForSelector('body[data-ready]')
+    await wisdom(small)
+    await advanced(small)
+    assert.equal(await small.inputValue('#llm-effort'),'auto')
+    assert.equal(await small.inputValue('#llm-model'),'valley-old')
+  }
+  assert.equal(posts.length+preflights.length,0)
   await small.close()
   ok('320 引导跳过、不再弹窗、本地运行、设置重入')
 
   const p=await page(480)
   await p.waitForSelector('dialog[data-tab=welcome]')
   await snap(p,'welcome-480')
+  await advanced(p)
+  assert.equal(await p.inputValue('#llm-effort'),'auto')
+  await p.selectOption('#llm-effort','high')
+  await snap(p,'effort-480')
+  await p.click('#llm-advanced summary')
   await fill(p,api,'valley-start',true)
   await click(p,'llm-show')
   assert.equal(await p.locator('#llm-key').getAttribute('type'),'text')
@@ -193,6 +215,7 @@ try{
   ok('480 首次引导、独立测试连接、Origin null 和带认证的 CORS 预检')
   await enabled(p)
   await accepted(p,'strategy')
+  assert.equal(posts.find(r=>r.task==='strategy')?.effort,'high')
   scenario='delay'
   await click(p,'oracle')
   await p.waitForFunction(()=>document.querySelector('#intelligence')?.dataset.state==='thinking')
@@ -206,7 +229,7 @@ try{
   scenario='ok'
   await clean(p)
   const raw=await download(p)
-  assert.ok(!raw.includes(secret)&&JSON.parse(raw).w.mind.records.some(d=>d.task==='strategy'))
+  assert.ok(!raw.includes(secret)&&!/reasoning_effort|reasoningEffort/.test(raw)&&JSON.parse(raw).w.mind.records.some(d=>d.task==='strategy'))
   await click(p,'settings')
   await p.setInputFiles('#file',{name:'journey.json',mimeType:'application/json',buffer:Buffer.from(raw)})
   await gone(p)
@@ -219,6 +242,7 @@ try{
   assert.ok(!(await p.inputValue('#llm-key')))
   await snap(p,'wisdom-480')
   await advanced(p)
+  assert.equal(await p.inputValue('#llm-effort'),'high')
   await snap(p,'advanced-480')
   ok('真实模拟调用期间推进、接受策略、导出导入、重载保留地址与模型、会话密钥隔离')
 
@@ -254,8 +278,10 @@ try{
   ok('完整地址、手动端点、自定义前缀、免认证、地址切换、认证失败和网络等十类故障')
 
   scenario='drop'
+  await p.selectOption('#llm-effort','default')
   await enabled(p)
   await p.waitForFunction(()=>['unavailable','fallback'].includes(document.querySelector('#intelligence').dataset.state))
+  assert.ok(posts.some(r=>r.model==='valley-recover'&&r.task==='strategy'&&r.effort===undefined))
   const failed=await read(p)
   await click(p,'speed','speed')
   await p.waitForFunction(t=>valley.read().w.time>t+12,failed.time)
@@ -273,6 +299,9 @@ try{
   scenario='ok'
   await wisdom(p)
   await fill(p,api+'/v1/','valley-next')
+  await advanced(p)
+  assert.equal(await p.inputValue('#llm-effort'),'default')
+  await p.selectOption('#llm-effort','auto')
   await enabled(p)
   await accepted(p,'strategy',checkpoint)
   assert.ok(posts.some(r=>r.model==='valley-next'&&r.task==='strategy'&&!r.authorized))
@@ -281,6 +310,8 @@ try{
   await p.waitForFunction(()=>document.querySelector('#say-0')?.dataset.choiceId.startsWith(valley.read().w.mind.serial+'-'))
   await click(p,'say-0')
   await accepted(p,'dialogue',checkpoint)
+  for(const [task,effort] of Object.entries({strategy:'medium',options:'low',dialogue:'medium'}))
+    assert.ok(posts.some(r=>r.model==='valley-next'&&r.task===task&&r.effort===effort))
   await p.waitForSelector('#hint',{state:'hidden'})
   await snap(p,'api-oracle')
   await click(p,'close')
@@ -312,6 +343,7 @@ try{
   await saved.check('#llm-save-key')
   assert.ok(await saved.isVisible('#llm-risk'))
   await advanced(saved)
+  await saved.selectOption('#llm-effort','high')
   await saved.fill('#llm-calls','1')
   const prior=posts.length
   await enabled(saved)
@@ -330,6 +362,7 @@ try{
   await clean(saved)
   await wisdom(saved)
   assert.ok(!(await saved.inputValue('#llm-model'))&&!(await saved.inputValue('#llm-key')))
+  assert.equal(await saved.inputValue('#llm-effort'),'auto')
   await saved.close()
   ok('测试失败可跳过、明文保存需主动确认、每日预算阻止调用、重载不自动联网与彻底清除')
 
@@ -340,6 +373,7 @@ try{
   await wisdom(npc)
   await fill(npc,api,'valley-trader')
   await advanced(npc)
+  assert.equal(await npc.inputValue('#llm-effort'),'auto')
   await npc.fill('#llm-interval','1')
   await npc.check('#llm-npc')
   await enabled(npc)
@@ -356,6 +390,8 @@ try{
   const seen=await read(npc)
   const entry=seen.mind.records.find(r=>r.actor==='merchant')
   assert.ok(entry?.task==='strategy'&&entry.goal===seen.society.plan)
+  assert.ok(posts.some(r=>r.actor==='merchant'&&r.effort==='medium'))
+  assert.ok(posts.some(r=>r.model==='valley-trader'&&r.actor==='hero'&&r.task==='strategy'&&r.effort==='medium'))
   await advance(Math.ceil((seen.society.deadline-seen.time)*30)+1)
   const next=await read(npc)
   assert.equal(next.society.cargo,entry.goal)
@@ -363,10 +399,28 @@ try{
   await wisdom(npc)
   await advanced(npc)
   assert.match(await npc.textContent('#llm-stats'),/输入 [1-9].*输出 [1-9]/)
+  assert.match(await npc.textContent('#llm-stats'),/最近请求.*medium/)
   ok('重要人物单独上下文、市场选定进货路线、真实启程与用量显示')
+
+  // 固定档位覆盖自动分派。只触发神谕选项，以免在同一个时刻重启战略判断。
+  for(const effort of ['low','medium']){
+    await npc.selectOption('#llm-mode','dialogue')
+    await npc.selectOption('#llm-effort',effort)
+    await enabled(npc)
+    const response=npc.waitForResponse(r=>r.request().method()==='POST')
+    await click(npc,'oracle')
+    await (await response).finished()
+    assert.equal(posts.at(-1)?.task,'options')
+    assert.equal(posts.at(-1)?.effort,effort)
+    await click(npc,'close')
+    await wisdom(npc)
+    await advanced(npc)
+  }
+  ok('思考强度自动分派与四个固定值、旧配置、重载与清除、英雄和重要人物的实际请求参数')
 
   // 在自动规划和主动交流都开启时断线，选择“暂停联网至重新应用”。按 30 Hz 固定步继续半个模拟小时。
   scenario='drop'
+  await npc.selectOption('#llm-effort','auto')
   await npc.selectOption('#llm-mode','standard')
   await npc.selectOption('#llm-fallback','suspend')
   await enabled(npc)

@@ -1,5 +1,9 @@
 # 当前任务
 
+## v2.0 W09 自动选择思考强度 · 2026-12-21
+
+在 `feature/v2.0-living-world` 接续 `6415e28`。双击 `.tmp/v2/index.html`，在「智慧与认知 → 高级设置与用量」查看[自动分档规则](../docs/development/LIVING_API.md#按任务选择思考强度)。可改用固定档位，启用服务前保持完全离线。沿用世界存档版本 2，角色经历与神谕往来随 JSON 保存，详见[记忆和恢复](../docs/design/LIVING_COGNITION.md#记忆和恢复)。等待本人试玩反馈。
+
 ## v2.0 W08 工程验证完成，W09 等本人试玩 · 2026-12-21
 
 当前分支 `feature/v2.0-living-world`，游戏 `0a49717`，双击 `.tmp/v2/index.html`。首次直接跳过即可离线体验。见[玩法与队列](../docs/design/LIVING_WORLD.md)、[接入](../docs/development/LIVING_API.md)、[实测](../docs/reports/LIVING_PHASE2.md)。下一步收集真人反馈，暂不继续扩大内容。仅本地提交。以下均为历史。

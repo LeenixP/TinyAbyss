@@ -9,6 +9,36 @@ import { OpenAICompatibleProvider } from '../src/living/compatible'
 import { Provider } from '../src/living/provider'
 
 const land=makeLand(42),fresh=()=>createWorld(land)
+test('同一世界按任务与风险自动分档，额度与模拟状态不因选档改变',async()=>{
+  const w=fresh()
+  step(w,land)
+  const initial=structuredClone(w)
+  const sent:unknown[]=[]
+  let now=0
+  const p=new Provider(async({body})=>{
+    const data=JSON.parse(body)
+    sent.push(Object.hasOwn(data,'reasoning_effort')?data.reasoning_effort:'omitted')
+    return {status:200,text:JSON.stringify({choices:[{message:{content:'{"message":"路上小心。"}'}}]})}
+  },()=>now)
+  p.configure({baseURL:'http://localhost:8081',model:'fixture',mode:'immersive',allowNPC:true,interval:1})
+  const engine=new OpenAICompatibleProvider(p)
+  const send=async(req:ReturnType<typeof makeRequest>)=>{now+=1100;await engine.decide(req)}
+  for(const kind of ['reaction','options','summary','dialogue','strategy'] as const)await send(makeRequest(w,land,kind))
+  await send(makeRequest(w,land,'strategy','merchant'))
+  const summary=makeRequest(w,land,'summary')
+  if(summary.task!=='summary')throw Error()
+  await send({...summary,episodes:Array(5).fill('过去的经历')})
+  const plan=makeRequest(w,land,'strategy')
+  if(plan.task!=='strategy')throw Error()
+  await send({...plan,currentGoal:'vigil'})
+  const chat=makeRequest(w,land,'dialogue')
+  await send({...chat,perception:{...chat.perception,interaction:'rescue'}})
+  const reaction=makeRequest(w,land,'reaction')
+  await send({...reaction,perception:{...reaction.perception,health:25,maxHealth:100}})
+  assert.deepEqual(sent,['omitted','low','low','medium','medium','medium','medium','high','high','high'])
+  assert.equal(p.stats.calls,sent.length)
+  assert.deepEqual(w,initial)
+})
 test('相同请求由本地、固定响应服务处理，合法候选有边界，可回放',async()=>{
   const w=fresh()
   step(w,land)

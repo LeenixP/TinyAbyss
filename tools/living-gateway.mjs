@@ -22,12 +22,13 @@ async function read(stream,limit){
   return Buffer.concat(chunks).toString('utf8')
 }
 function allowed(data){
-  const fields=['model','messages','stream','max_tokens','max_completion_tokens','temperature']
+  const fields=['model','messages','stream','max_tokens','max_completion_tokens','temperature','reasoning_effort']
   const tokens=data.max_completion_tokens??data.max_tokens
   return Object.keys(data).every(k=>fields.includes(k))&&data.stream===false
     &&typeof data.model==='string'&&data.model.length>0&&data.model.length<=160
     &&(!('max_tokens' in data||'max_completion_tokens' in data)
       ||Number.isInteger(tokens)&&tokens>=64&&tokens<=8192&&('max_tokens' in data)!==('max_completion_tokens' in data))
+    &&(!('reasoning_effort' in data)||['low','medium','high'].includes(data.reasoning_effort))
     &&(!('temperature' in data)||Number.isFinite(data.temperature)&&data.temperature>=0&&data.temperature<=2)
     &&Array.isArray(data.messages)&&data.messages.length===2
     &&data.messages.every((m,i)=>Object.keys(m).length===2&&m.role===(i?'user':'system')&&typeof m.content==='string')
@@ -66,7 +67,9 @@ function publicError(body){
   if(/insufficient_quota|insufficient.balance|billing_hard_limit|余额不足/i.test(body))return 'insufficient_quota'
   if(/model[_ -]?not[_ -]?found|unknown model|model.{0,80}(does not exist|not available)|模型不存在/i.test(body))return 'model_not_found'
   if(/invalid_api_key|invalid api key/i.test(body))return 'invalid_api_key'
-  if(/temperature|max_(completion_)?tokens|unsupported.parameter|extra_forbidden/i.test(body))return 'unsupported_parameter'
+  if(/temperature/i.test(body))return 'unsupported_parameter_temperature'
+  if(/reasoning_effort/i.test(body))return 'unsupported_parameter_reasoning_effort'
+  if(/max_(completion_)?tokens|unsupported.parameter|extra_forbidden/i.test(body))return 'unsupported_parameter'
   return 'upstream_error'
 }
 

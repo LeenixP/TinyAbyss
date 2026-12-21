@@ -31,7 +31,7 @@ test('测试连接为独立最小请求，不发送世界数据，不更改配�
     return {status:200,text:JSON.stringify({model:'fixture-actual',choices:[{message:{content:'OK'}}],
       usage:{prompt_tokens:21,completion_tokens:2,total_tokens:23}})}
   },()=>now)
-  const result=await p.test(config)
+  const result=await p.test({...config,reasoningEffort:'high'})
   assert.equal(result.model,'fixture-actual')
   assert.match(result.message,/连接成功/)
   assert.equal(result.ms,311)
@@ -42,6 +42,63 @@ test('测试连接为独立最小请求，不发送世界数据，不更改配�
   assert.equal(p.stats.missing,0)
   assert.equal(p.stats.remaining,30)
   assert.equal(p.stats.calls,1)
+})
+
+test('固定思考档覆盖自动建议，默认不发字段，非法配置被拒绝',async()=>{
+  const bodies:string[]=[]
+  const p=new Provider(async({body})=>{bodies.push(body);return ok()})
+  assert.equal(p.config.reasoningEffort,'auto')
+  for(const reasoningEffort of ['high','medium','low','default','auto'] as const){
+    p.configure({...config,reasoningEffort})
+    await p.request({...task,event:'dialogue',effort:'low'})
+    const data=JSON.parse(bodies.at(-1)!)
+    if(reasoningEffort==='default')assert.ok(!('reasoning_effort' in data))
+    else assert.equal(data.reasoning_effort,reasoningEffort==='auto'?'low':reasoningEffort)
+  }
+  assert.throws(()=>p.configure({...config,reasoningEffort:'turbo' as never}))
+  assert.throws(()=>p.configure({...config,reasoningEffort:null as never}))
+  assert.equal(bodies.length,5)
+})
+
+test('拒绝思考强度只去掉该字段，重试有上限，换模型恢复选档',async()=>{
+  for(const options of [{},{compatRetry:false},{dailyCalls:1}]){
+    const bodies:string[]=[]
+    const p=new Provider(async({body})=>{
+      bodies.push(body)
+      return bodies.length===1?{status:422,text:'reasoning_effort is not supported'}:ok()
+    })
+    p.configure({...config,...options})
+    const chat={...task,event:'dialogue',effort:'high'} as const
+    await p.request(chat)
+    const first=JSON.parse(bodies[0])
+    assert.equal(first.reasoning_effort,'high')
+    if(Object.keys(options).length){
+      assert.equal(bodies.length,1)
+      continue
+    }
+    delete first.reasoning_effort
+    assert.deepEqual(JSON.parse(bodies[1]),first)
+    assert.match(p.effortStatus,/默认.*兼容/)
+    await p.request({...chat,id:'next',effort:'low'})
+    assert.deepEqual(JSON.parse(bodies[2]),first)
+    p.configure({...config,model:'other'})
+    await p.request(chat)
+    assert.equal(JSON.parse(bodies[3]).reasoning_effort,'high')
+  }
+})
+
+test('显式思考档与温度冲突，重试保留档位和输出上限',async()=>{
+  const bodies:string[]=[]
+  const p=new Provider(async({body})=>{
+    bodies.push(body)
+    return bodies.length===1?{status:400,text:'temperature is unsupported with reasoning_effort'}:ok()
+  })
+  p.configure({...config,reasoningEffort:'medium',modernLimit:true})
+  assert.ok(await p.request(task))
+  const data=JSON.parse(bodies[1])
+  assert.ok(!('temperature' in data))
+  assert.equal(data.reasoning_effort,'medium')
+  assert.equal(data.max_completion_tokens,512)
 })
 
 test('兼容服务拒绝可选参数，仅重试一次最小请求，统计两次真实调用',async()=>{
@@ -263,6 +320,31 @@ async function listen(server:Server){
   if(!address||typeof address==='string')throw Error()
   return 'http://127.0.0.1:'+address.port+'/v1'
 }
+test('网关只允许三个显式思考档，并保留上游拒绝该字段的分类',async t=>{
+  const {createGateway}=await import(new URL('../tools/living-gateway.mjs',import.meta.url).href)
+  const calls:string[]=[]
+  const upstream=createServer(async(req,res)=>{
+    let text=''
+    for await(const chunk of req)text+=chunk
+    calls.push(JSON.parse(text).reasoning_effort)
+    res.writeHead(422);res.end('unknown field reasoning_effort')
+  })
+  const token=randomUUID()
+  const gateway=createGateway({baseURL:await listen(upstream),token})
+  t.after(()=>{upstream.close();gateway.close()})
+  const url=await listen(gateway)+'/chat/completions'
+  const headers={'content-type':'application/json',origin:'null',authorization:'Bearer '+token}
+  const send=(reasoning_effort:unknown)=>fetch(url,{method:'POST',headers,body:JSON.stringify({
+    model:'test',stream:false,reasoning_effort,messages:[{role:'system',content:'test'},{role:'user',content:'OK'}]
+  })})
+  for(const invalid of ['default','auto',null,4,'turbo',['low']])assert.equal((await send(invalid)).status,400)
+  for(const level of ['low','medium','high']){
+    const res=await send(level)
+    assert.equal(res.status,422)
+    assert.match(await res.text(),/reasoning_effort/)
+  }
+  assert.deepEqual(calls,['low','medium','high'])
+})
 test('本地网关仅转发通过鉴权的固定端点，屏蔽上游密钥与错误正文',async t=>{
   const {createGateway}=await import(new URL('../tools/living-gateway.mjs',import.meta.url).href)
   const key=randomUUID(),token=randomUUID()

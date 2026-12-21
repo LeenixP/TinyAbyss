@@ -1,19 +1,27 @@
 // 会话传输与游戏模拟分离。只有明确启用后的事件，或用户点击测试连接，才会开始请求。
 import { localMeter, Meter, type MeterStore } from './provider-usage'
+import type { Task } from './decision'
+
+export const reasoningEfforts=['auto','default','low','medium','high'] as const
+export type Effort=Exclude<typeof reasoningEfforts[number],'auto'>
+const taskNames:Record<Task,string>={strategy:'英雄计划',dialogue:'对话',options:'神谕选项',reaction:'事件感想',summary:'记忆摘要'}
 
 export type Think={
-  actor:string,event:'dialogue'|'major'|'discovery'|'plan',id:string,system:string,context:unknown
+  actor:string,event:'dialogue'|'major'|'discovery'|'plan',id:string,system:string,context:unknown,
+  task?:Task,effort?:Effort
 }
 const modes={
   offline:[],dialogue:['dialogue'],economy:['dialogue','major'],
   standard:['dialogue','major','discovery'],immersive:['dialogue','major','discovery','plan']
 }
 export type ModelConfig={
+  reasoningEffort:typeof reasoningEfforts[number],
   mode:keyof typeof modes,baseURL:string,manual:boolean,model:string,temperature:number,maxTokens:number,modernLimit:boolean,
   timeout:number,interval:number,hourly:number,contextBudget:number,allowNPC:boolean,fallback:'backoff'|'suspend',
   memoryCount:number,dailyCalls:number,dailyTokens:number,pendingLimit:number,compatRetry:boolean
 }
 export const defaults:ModelConfig=Object.freeze({
+  reasoningEffort:'auto',
   mode:'offline',baseURL:'',manual:false,model:'',temperature:.7,maxTokens:512,modernLimit:false,
   timeout:30,interval:120,hourly:30,contextBudget:6000,allowNPC:false,fallback:'backoff',
   memoryCount:4,dailyCalls:0,dailyTokens:0,pendingLimit:4,compatRetry:true
@@ -25,8 +33,10 @@ type ResponseData={status:number,text:string,retry?:number}
 export type Transport=(request:{url:string,key:string,body:string,signal:AbortSignal})=>Promise<ResponseData>
 type Job={
   id:string,expires:number,priority:number,system:string,context:string,promise:Promise<unknown|null>,
+  label:string,effort:Effort,
   resolve:(result:unknown|null)=>void,test?:boolean
 }
+type Profile='full'|'noEffort'|'noTemperature'|'minimal'
 type Active={
   job:Job,abort:AbortController,timer:ReturnType<typeof setTimeout>,start:number,estimate:number
 }
@@ -69,6 +79,7 @@ function parse(input:Input,testing=false){
   c.baseURL=c.baseURL.trim()
   c.model=c.model.trim()
   const key=(input.key??'').trim()
+  if(!reasoningEfforts.includes(c.reasoningEffort))throw Error('请检查思考强度。')
   if(typeof c.mode!=='string'||!Object.hasOwn(modes,c.mode)||!['backoff','suspend'].includes(c.fallback)
     ||[c.manual,c.allowNPC,c.modernLimit,c.compatRetry].some(x=>typeof x!=='boolean'))throw Error('请检查模式选择。')
   endpoint(c.baseURL,c.manual)
@@ -116,12 +127,14 @@ export class Provider {
   private phase:State='offline'
   private message='离线 · 本地决策'
   private meter:Meter
-  private minimal=false
+  private profile:Profile='full'
+  private recentEffort=''
   constructor(private send:Transport=sendChat,private now:()=>number=()=>performance.now(),store:MeterStore|null=localMeter()){
     this.meter=new Meter(store)
   }
   get config(){return this.#config}
   get status(){return this.message}
+  get effortStatus(){return this.recentEffort}
   get state():State{
     if(this.#active)return 'thinking'
     if(this.phase==='unavailable'&&this.unavailableUntil<=this.now())return 'fallback'
@@ -133,7 +146,8 @@ export class Provider {
     this.cancel()
     this.#config=cfg
     this.#key=key
-    this.minimal=false
+    this.profile='full'
+    this.recentEffort=''
     this.failures=this.pauseUntil=0
     this.ready()
   }
@@ -176,13 +190,13 @@ export class Provider {
     const {cfg,key}=parsed
     const job=this.makeJob('test',0,'Only reply OK.','OK')
     job.test=true
-    this.launch(job,cfg,key,true)
+    this.launch(job,cfg,key,'minimal')
     return await job.promise as Connection
   }
   private makeJob(id:string,priority:number,system:string,context:string):Job{
     let resolve!:Job['resolve']
     const promise=new Promise<unknown|null>(done=>resolve=done)
-    return {id,expires:this.now()+8000,priority,system,context,promise,resolve}
+    return {id,expires:this.now()+8000,priority,system,context,promise,resolve,label:'连接测试',effort:'default'}
   }
   request(input:Think):Promise<unknown|null>{
     const c=this.config,events:readonly string[]=modes[c.mode]
@@ -201,6 +215,9 @@ export class Provider {
     }
     const priority=input.event==='dialogue'?0:input.actor==='hero'?1:2
     const job=this.makeJob(id,priority,input.system,context)
+    job.label=input.actor==='merchant'?'行商采购':input.task?taskNames[input.task]:'认知'
+    const effort=c.reasoningEffort==='auto'?input.effort:c.reasoningEffort
+    if(effort==='low'||effort==='medium'||effort==='high')job.effort=effort
     this.queue.push(job)
     this.queue.sort((a,b)=>a.priority-b.priority)
     if(this.queue.length+Number(!!this.#active)>c.pendingLimit)this.queue.pop()!.resolve(null)
@@ -215,14 +232,18 @@ export class Provider {
         job.resolve(null)
         continue
       }
-      this.launch(job,this.config,this.#key,this.minimal)
+      this.launch(job,this.config,this.#key,this.profile)
     }
   }
-  private launch(job:Job,cfg:ModelConfig,key:string,minimal:boolean){
+  private launch(job:Job,cfg:ModelConfig,key:string,profile:Profile){
+    const minimal=profile==='minimal'
+    const effort=minimal||profile==='noEffort'?'default':job.effort
     const body=JSON.stringify({
       model:cfg.model,stream:false,
       messages:[{role:'system',content:job.system},{role:'user',content:job.context}],
-      ...(minimal?{}:{temperature:cfg.temperature,[cfg.modernLimit?'max_completion_tokens':'max_tokens']:cfg.maxTokens})
+      ...(effort==='default'?{}:{reasoning_effort:effort}),
+      ...(minimal||profile==='noTemperature'?{}:{temperature:cfg.temperature}),
+      ...(minimal?{}:{[cfg.modernLimit?'max_completion_tokens':'max_tokens']:cfg.maxTokens})
     })
     const estimate=size(body)+(job.test?8:cfg.maxTokens)
     const reason=this.budget(cfg,!!job.priority,estimate)
@@ -239,11 +260,13 @@ export class Provider {
       this.finish('请求超时')
     },cfg.timeout*1000)
     const active=this.#active={job,abort,timer,start,estimate}
+    this.recentEffort='最近请求 · '+job.label+' / '+(effort==='default'?'默认':effort)+
+      (job.effort!==effort?'（兼容回退）':'')
     this.message=job.test?'正在测试连接':'正在思考'
     this.meter.begin(start,!!job.priority)
-    void this.execute(active,cfg,key,body,minimal)
+    void this.execute(active,cfg,key,body,profile)
   }
-  private async execute(active:Active,cfg:ModelConfig,key:string,body:string,minimal:boolean){
+  private async execute(active:Active,cfg:ModelConfig,key:string,body:string,profile:Profile){
     const {job,abort}=active
     let response:ResponseData
     try{
@@ -255,13 +278,15 @@ export class Provider {
     if(active!==this.#active)return
     const {status,text,retry}=response
     if(status!==200){
-      if(cfg.compatRetry&&!minimal&&[400,422].includes(status)&&/temperature|max_(completion_)?tokens|unsupported.parameter|extra_forbidden/i.test(text)){
+      if(cfg.compatRetry&&profile==='full'&&[400,422].includes(status)&&/reasoning_effort|temperature|max_(completion_)?tokens|unsupported.parameter|extra_forbidden/i.test(text)){
         // 仅当接口明确拒绝可选参数时降级一次。两次真实请求均计入额度。
         this.meter.end(this.now()-active.start,false,null,0)
         clearTimeout(active.timer)
         this.#active=undefined
-        this.minimal=true
-        this.launch(job,cfg,key,true)
+        // 只拒绝强度时保留原输出上限。若是温度与推理冲突，则保留玩家选定的档位。
+        this.profile=job.effort==='default'?'minimal':/temperature/i.test(text)?'noTemperature':
+          /reasoning_effort/i.test(text)?'noEffort':'minimal'
+        this.launch(job,cfg,key,this.profile)
         this.pump()
         return
       }
@@ -309,7 +334,8 @@ export class Provider {
     }
     this.failures=this.pauseUntil=0
     this.phase='connected'
-    this.message=this.minimal?'已连接 · 兼容精简请求':'已连接 · 收到模型回复'
+    this.message={full:'已连接 · 收到模型回复',minimal:'已连接 · 兼容精简请求',
+      noEffort:'已连接 · 兼容回退至服务默认思考强度',noTemperature:'已连接 · 已停用不兼容的温度参数'}[this.profile]
     job.resolve(result)
     this.pump()
   }
