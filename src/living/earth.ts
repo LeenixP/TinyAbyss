@@ -25,7 +25,7 @@ export function brushError(w:World,l:Land,a:Brush){
     w.goal&&dist(w.goal,e)<barrier(e)+.1)return '有人经过或正要前往'
   return ''
 }
-function connected(w:World,l:Land){
+export function terrainConnected(w:World,l:Land){
   const points=[...l.sites.slice(1),...w.village.plots.map(door),...w.actors.map(a=>a.spawn),
     ...occupants(w),...occupants(w).flatMap(a=>a.route.slice(-1)),...(w.goal?[w.goal]:[])]
   if(!points.every(p=>walkable(l,p.x,p.z)&&route(l,l.sites[0],p).length>0))return false
@@ -40,7 +40,7 @@ export function sculpt(w:World,l:Land,a:Brush){
   const earth=kind==='restore'?l.earth.filter(e=>dist(e,a)>.01):[...l.earth,{kind,x,z,radius}]
   const next={...l,earth,costs:l.costs.slice(),edges:l.edges.slice()}
   refreshLand(next,a)
-  if(!connected(w,next))return false
+  if(!terrainConnected(w,next))return false
   const paths=occupants(w).map(b=>{
     const goal=b.route.at(-1)
     return {b,path:goal?route(next,b,goal):null}
@@ -63,5 +63,5 @@ export function loadTerrain(w:World,l:Land){
     !Number.isInteger(e.x*2)||!Number.isInteger(e.z*2)||sheltered(w,l,e)||
     list.slice(0,i).some(a=>dist(a,e)<a.radius+e.radius)))return false
   syncEarth(l,list)
-  return !list.length||connected(w,l)
+  return true
 }

@@ -3,7 +3,7 @@ import { makeLand, setFords, type Point, type Land, dist } from './map'
 import { fordMask, miracleInput, newDivine, validDivine, migrateDivine, restoreEarth } from './divine'
 import { validateVillage } from './village-save'
 import {migrateBrush} from './divine'
-import {loadTerrain} from './earth'
+import {loadTerrain,terrainConnected} from './earth'
 
 import { validSociety } from './society'
 import { goals,kinds,adviceIds,type Mind } from './mind'
@@ -124,7 +124,9 @@ export function restore(raw:string):Loaded{
   setFords(land,fordMask(w.divine))
   check(restoreEarth(w,land))
   check(loadTerrain(w,land))
+  // 先按笔迹验证地块并同步建筑，清掉的树石不应再阻挡角色或目的地。
   check(validateVillage(w,land))
+  if(w.divine.terrain.length)check(terrainConnected(w,land))
   validateMind(w)
   check(validSociety(w,land))
   if(data.version<3){

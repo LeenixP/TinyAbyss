@@ -5,9 +5,24 @@ import {cast,aimAt,invalidTarget} from '../src/living/divine'
 import {clearLine,ground,makeLand,route,walkable,refreshLand} from '../src/living/map'
 import {encode,restore} from '../src/living/save'
 import {replay} from '../src/living/cognition'
-import {legalPlot} from '../src/living/village-land'
+import {legalPlot,syncPlots} from '../src/living/village-land'
 
 const known=Array(384).fill(0)
+test('种子 123 改地后读档，守望塔清掉的树不再挡住林鹿，塔身仍不可穿越',()=>{
+  const l=makeLand(123),w=createWorld(l),deer=w.actors[0]
+  assert.ok(cast(w,l,aimAt(w,l,'pond',{x:-17.5,z:10.5},1.5)))
+  Object.assign(deer,{x:-11.8,z:9.2})
+  assert.ok(!walkable(l,deer.x,deer.z))
+  w.village.plots.push({kind:'tower',x:-11,z:10.5,level:1,stage:4,work:0,hp:100,uses:0,
+    finished:0,usedAt:0,wood:0,ore:0})
+  syncPlots(l,w.village.plots)
+  assert.ok(walkable(l,deer.x,deer.z))
+  const b=restore(encode({w,known}))
+  assert.deepEqual(b.w,w)
+  assert.deepEqual(b.land.edges,l.edges)
+  Object.assign(deer,{x:-11,z:10.5})
+  assert.throws(()=>restore(encode({w,known})))
+})
 test('种子 7 南滩沉降后保留已倒下的狼，仍要求活物和重生点可通行',()=>{
   const l=makeLand(7),w=createWorld(l)
   cast(w,l,{kind:'creative',enabled:true})
