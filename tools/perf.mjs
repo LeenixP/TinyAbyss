@@ -163,7 +163,8 @@ if(evidence){
   assert(rooms.length>=8,'长期测试至少采样八次第二房')
   const tail=rooms.slice(-4),head=rooms.slice(0,4)
   const max=(rows,k)=>Math.max(...rows.map(row=>row[k]))
+  console.log('无尽同房位 GPU 样本',JSON.stringify(rooms))
   assert(['geometries','textures','programs'].every(k=>max(tail,k)<=max(head,k)+2),'无尽后段同房位资源数异常')
-  console.log('无尽种子 185 · 第 '+(last.cycle+1)+' 轮 '+last.phase+' · '+transitions+' 次房间变化 · 同房位 GPU 资源样本 '+JSON.stringify(rooms))
+  console.log('无尽种子 185 · 第 '+(last.cycle+1)+' 轮 '+last.phase+' · '+transitions+' 次房间变化')
 }
 await browser.close()

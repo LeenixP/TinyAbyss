@@ -4,6 +4,12 @@
   "version": "1.0.0-rc.1",
   "type": "module",
   "scripts": {
+    "duel": "node tools/duel-build.mjs",
+    "duel:pairs": "tsx tools/duel-pairs.ts",
+    "duel:routes": "tsx tools/duel-routes.ts",
+    "duel:perf": "npm run duel && node tools/duel-perf.mjs && node tools/duel-perf.mjs --paced",
+    "duel:watch": "npm run duel && node tools/duel-watch.mjs && node tools/duel-watch.mjs --small",
+    "duel:check": "npm run duel && npm run build && node --import tsx tools/duel-check.mjs",
     "dev": "node tools/build.mjs --dev",
     "check": "tsc --noEmit",
     "build": "node tools/build.mjs",
