@@ -1,5 +1,9 @@
 # 当前任务
 
+## v2.0 W08 工程验证完成，W09 等本人试玩 · 2026-12-21
+
+当前分支 `feature/v2.0-living-world`，游戏 `0a49717`，双击 `.tmp/v2/index.html`。首次直接跳过即可离线体验。见[玩法与队列](../docs/design/LIVING_WORLD.md)、[接入](../docs/development/LIVING_API.md)、[实测](../docs/reports/LIVING_PHASE2.md)。下一步收集真人反馈，暂不继续扩大内容。仅本地提交。以下均为历史。
+
 ## v2.0 W07 体验复核 · 2026-12-21
 
 收尾优化神谕对照与无人回应后的记录，已验证关页后绮罗继续兑现谢礼。继续 W08 打包复核。
