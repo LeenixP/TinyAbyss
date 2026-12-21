@@ -65,9 +65,9 @@ export function detectRadius(t:TribeState){
   return 4.6+Math.max(0,Math.min(100,t.facilities.watch))*.04
 }
 export function newTribe(l:Land):TribeState{
-  const c=campPoint(l)
-  return {site:TRIBE_CAMP_SITE,food:14,wood:8,ore:4,
-    facilities:{hut:82,store:78,watch:68,palisade:72},
+  const c=campPoint(l),s=Math.abs(l.seed)
+  return {site:TRIBE_CAMP_SITE,food:11+s%5,wood:6+Math.floor(s/4)%4,ore:3+Math.floor(s/16)%3,
+    facilities:{hut:80+s%5,store:76+Math.floor(s/5)%5,watch:66+Math.floor(s/25)%5,palisade:70+Math.floor(s/125)%5},
     alert:0,threatAt:0,alarmUntil:-1,threatX:c.x,threatZ:c.z,
     nextMeal:52,nextSpawn:38,collapsed:false,
     gathered:0,repairs:0,spawned:0,deaths:0,repels:0}

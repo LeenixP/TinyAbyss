@@ -9,7 +9,7 @@ import { needs, pauseJob, villageStep, lookout } from './village'
 import { stockCapacity } from './village-plan'
 import { clearLine, dist, LEGACY_BOUNDS, nearestLand, route, siteYield, walkable, type Land, type Point } from './map'
 import {newTribe,aliveMembers,campPoint,facilityPoint,detectRadius,FACILITY_NAMES,TRIBE_FACILITIES,TRIBE_GUARDS,TRIBE_NODES,TRIBE_PATROL,TRIBE_SLOTS,TRIBE_CAMP_SITE,tribeCaps,tribeIsMember,tribeRoleName,tribeRoleOf,type TribeState} from './tribe'
-import {newCity,CITY_FACILITIES,cityPoint,qimuPoint,cityFacilityPoint,cityCaps,guardPostOf,guardName,guardIsMember,neutralIsMember,neutralRoleOf,neutralRoleName,relationBetween,changeRelation,bumpFavor,cityNote,CITY_CENTER,type CityState} from './city'
+import {newCity,CITY_FACILITIES,CITY_FACILITY_NAMES,cityPoint,qimuPoint,cityFacilityPoint,cityCaps,cityHousing,qimuDemand,guardPostOf,guardName,guardIsMember,neutralIsMember,neutralRoleOf,neutralRoleName,relationBetween,changeRelation,bumpFavor,cityNote,CITY_CENTER,type CityState} from './city'
 
 import { createSociety, stockLimit, type Society } from './society'
 import { createChronicle, type Chronicle } from './chronicle'
@@ -254,8 +254,8 @@ function applyDamage(w:World,b:Actor,power:number,a?:Actor){
   b.respawnAt=w.time+(b.id?(b.id>LEGACY_ACTOR_COUNT?23+regionRoll(b.id,Math.round(w.time*30),7)*22:23+chance(w)*22):2)
   if(w.city){
     if(a&&a.kind==='neutral'&&neutralRoleOf(a.id)==='hunter'&&b.kind==='deer'){
-      const caps=cityCaps(w.city)
-      w.city.food=Math.min(caps.food,w.city.food+2);w.city.deliveries++
+      const caps=cityCaps(w.city),add=Math.min(2,Math.max(0,caps.food-w.city.food))
+      if(add>0){w.city.food+=add;w.city.deliveries++}
       note(w,'猎人 青羽 把猎物送回了望河城')
     }
     if(a&&(a.kind==='guard'||a.kind==='neutral')&&(b.kind==='wolf'||b.kind==='goblin'||b.kind==='archer'||tribeIsMember(b.id)))w.city.incidents++
@@ -417,26 +417,37 @@ function tribeNode(l:Land,camp:Point,kind:'food'|'wood'|'ore',id:number){
   const nodes=TRIBE_NODES.filter(n=>n.kind===kind),n=nodes[id%nodes.length]
   return nearestLand(l,{x:camp.x+n.dx,z:camp.z+n.dz})
 }
-function chooseGather(w:World,a:Actor,t:TribeState):'food'|'wood'|'ore'{
-  const caps=tribeCaps(t),members=aliveMembers(w).length
-  if(t.food<Math.max(3,members*1.6))return 'food'
-  if(a.id===33){
-    if(t.wood<Math.max(4,caps.wood*.5))return 'wood'
-    if(t.food<caps.food*.8)return 'food'
-    return t.wood<=t.ore?'wood':'ore'
+function gatherTargets(t:TribeState,members:number){
+  const caps=tribeCaps(t)
+  return {
+    food:Math.max(members*2+2,Math.floor(caps.food*.72)),
+    wood:Math.max(6,Math.floor(caps.wood*.72)),
+    ore:Math.max(3,Math.floor(caps.ore*.72))
   }
-  if(t.wood<Math.max(4,caps.wood*.5))return 'wood'
-  if(t.ore<Math.max(2,caps.ore*.5))return 'ore'
-  if(t.food<caps.food*.8)return 'food'
-  return t.wood<=t.ore?'wood':'ore'
+}
+function chooseGather(w:World,a:Actor,t:TribeState):'food'|'wood'|'ore'|null{
+  const members=aliveMembers(w).length,targets=gatherTargets(t,members)
+  const urgent=t.food<Math.max(4,members*1.5)?2.6:1
+  const list:[('food'|'wood'|'ore'),number][]=[
+    ['food',(targets.food-t.food)*urgent*(a.id===33?.85:1.08)],
+    ['wood',(targets.wood-t.wood)*(a.id===33?1.15:.9)],
+    ['ore',(targets.ore-t.ore)*(a.id===34?.8:1)]
+  ]
+  const best=list.filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1])[0]
+  return best?best[0]:null
 }
 function depositGather(w:World,a:Actor){
   const t=w.tribe,caps=tribeCaps(t),kind=a.carry
-  if(kind==='food')t.food=Math.min(caps.food,t.food+2)
-  else if(kind==='wood')t.wood=Math.min(caps.wood,t.wood+2)
-  else if(kind==='ore')t.ore=Math.min(caps.ore,t.ore+1)
+  let add=0
+  if(kind==='food')add=Math.min(2,Math.max(0,caps.food-t.food))
+  else if(kind==='wood')add=Math.min(2,Math.max(0,caps.wood-t.wood))
+  else if(kind==='ore')add=Math.min(1,Math.max(0,caps.ore-t.ore))
   else return
-  t.gathered++;a.carry=null
+  if(kind==='food')t.food+=add
+  else if(kind==='wood')t.wood+=add
+  else t.ore+=add
+  if(add>0)t.gathered++
+  a.carry=null
 }
 function tribeTurn(w:World,l:Land){
   const t=w.tribe
@@ -445,6 +456,13 @@ function tribeTurn(w:World,l:Land){
   if(!members.length){t.collapsed=true;t.alert=0;t.alarmUntil=-1;note(w,'黑牙部落最后一名成员倒下，营地溃散');return}
   const caps=tribeCaps(t)
   t.food=Math.min(t.food,caps.food);t.wood=Math.min(t.wood,caps.wood);t.ore=Math.min(t.ore,caps.ore)
+  // 营地也会在风雨里缓慢损耗，首领和采集者持续维护，储备不会只进不出。
+  const wear=Math.floor(w.time/210)
+  if(wear!==Math.floor((w.time-DT)/210)){
+    const kind=TRIBE_FACILITIES[(wear*3+w.seed)%TRIBE_FACILITIES.length]
+    const amount=2+(wear+w.seed)%3
+    if(t.facilities[kind]>62)t.facilities[kind]=Math.max(0,t.facilities[kind]-amount)
+  }
   if(w.time>=t.nextMeal){
     t.nextMeal=w.time+75
     if(t.food>=members.length)t.food-=members.length
@@ -539,7 +557,15 @@ function tribeActor(w:World,l:Land,all:Actor[],a:Actor){
       if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,store)){a.route=route(l,a,store);a.nextAt=w.time+1.4}
       advance(w,a,2.2,true);return
     }
-    const kind=chooseGather(w,a,t),node=tribeNode(l,camp,kind,a.id)
+    const kind=chooseGather(w,a,t)
+    if(!kind){
+      if(dist(a,home)>2.2){
+        if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,home)){a.route=route(l,a,home);a.nextAt=w.time+1.5}
+        advance(w,a,2.1,false);return
+      }
+      a.route=[];if(a.action!=='idle')act(w,a,'idle');return
+    }
+    const node=tribeNode(l,camp,kind,a.id)
     if(dist(a,node)>1.7){
       if(!a.route.length||a.nextAt<=w.time||!endsNear(a.route,node)){a.route=route(l,a,node);a.nextAt=w.time+2.2}
       advance(w,a,2.1,false);return
@@ -620,11 +646,27 @@ function cityTurn(w:World,l:Land){
     p.hunger=Math.min(100,p.hunger+DT*(p.role==='adventurer'||p.role==='hunter'?.27:.34))
     p.fear=Math.max(0,p.fear-DT*.55)
   }
+  // 风雨按种子与时序缓慢侵蚀设施，工匠会按需维护，避免城市长期停在初始耐久。
+  const wear=Math.floor(w.time/150)
+  if(wear!==Math.floor((w.time-DT)/150)){
+    const kind=CITY_FACILITIES[(wear*5+w.seed*3)%CITY_FACILITIES.length]
+    const amount=2+(wear+w.seed)%3
+    const before=t.facilities[kind]
+    if(before>68){
+      t.facilities[kind]=Math.max(0,before-amount)
+      if(before>=80&&t.facilities[kind]<80)cityNote(w,'风雨侵蚀了望河城的'+CITY_FACILITY_NAMES[kind]+'，需要工匠修缮')
+    }
+  }
   if(w.time>=t.nextMeal){
     t.nextMeal=w.time+60
+    const full=caps.food-t.food<=1
     if(t.food>=t.citizens){
       t.food-=t.citizens
-      if(t.citizens<8&&t.food>=caps.food-2){t.citizens++;cityNote(w,'望河城添了新住户，人口增至 '+t.citizens)}
+      const cap=cityHousing(t)
+      if(t.citizens<cap&&t.facilities.houses>=92&&t.facilities.granary>=90&&full&&t.food>=2){
+        t.citizens++
+        cityNote(w,'望河城修好民居和粮仓，新住户迁入，人口增至 '+t.citizens)
+      }
     }else{
       t.food=0;t.alert=Math.min(100,t.alert+12)
       t.citizens=Math.max(3,t.citizens-1)
@@ -632,11 +674,20 @@ function cityTurn(w:World,l:Land){
       if(mover){mover.home='qimu';t.migrations++;cityNote(w,neutralRoleName(mover.id)+'因望河城口粮紧张迁往栖木集')}
       else cityNote(w,'望河城口粮告急')
     }
+    // 栖木集自己也要吃饭、消耗货物；省下的货物换成金币，形成小集镇的循环。
+    if(t.qimu.food>1)t.qimu.food--
+    if(t.qimu.goods>2){t.qimu.goods--;t.qimu.coins=Math.min(999,t.qimu.coins+1)}
+    if(t.qimu.coins>20)t.qimu.coins=Math.max(20,t.qimu.coins-4)
   }
   if(w.time>=t.nextWork){
     t.nextWork=w.time+35
     if(t.facilities.fields>30&&t.food<caps.food)t.food=Math.min(caps.food,t.food+4)
     if(t.facilities.workshop>25&&t.wood>=1&&t.ore>=1&&t.goods<caps.goods){t.wood--;t.ore--;t.goods=Math.min(caps.goods,t.goods+2)}
+    // 市场摊位缴税，并把多余货物卖给过路商队，换回金币支撑补员与向栖木集采购。
+    if(t.facilities.market>20&&t.coins<caps.coins)t.coins=Math.min(caps.coins,t.coins+1)
+    if(t.facilities.market>20&&t.goods>=Math.max(4,Math.floor(caps.goods*.4))&&t.coins<caps.coins){
+      t.goods--;t.coins=Math.min(caps.coins,t.coins+2)
+    }
     if(t.qimu.food<24)t.qimu.food=Math.min(24,t.qimu.food+2)
     if(t.qimu.wood<24)t.qimu.wood=Math.min(24,t.qimu.wood+2)
     if(t.qimu.coins<24)t.qimu.coins=Math.min(24,t.qimu.coins+1)
@@ -767,9 +818,11 @@ function neutralActor(w:World,l:Land,all:Actor[],a:Actor){
   if(combatant){
     let prey:Actor|undefined,best=Infinity
     const range=role==='adventurer'?7:6.5
+    const huntDeer=role==='hunter'&&t.food<cityCaps(t).food-2
     for(const b of all){
       if(!b.hp||neutralIsMember(b.id)||guardIsMember(b.id))continue
       if(!hostile(a,b,w))continue
+      if(b.kind==='deer'&&!huntDeer)continue
       const d=dist(a,b)
       if(d<range&&d<best&&clearLine(l,a,b)){prey=b;best=d}
     }
@@ -789,56 +842,104 @@ function neutralActor(w:World,l:Land,all:Actor[],a:Actor){
   }
   if(role==='trader'){
     const market=nearestLand(l,cityFacilityPoint('market')),qp=nearestLand(l,qimuPoint())
+    const caps=cityCaps(t),target=qimuDemand(w.seed)
+    const woodTarget=Math.min(12,Math.max(6,Math.floor(caps.wood*.6)))
+    const foodTarget=Math.max(10,Math.min(caps.food-5,Math.floor(caps.food*.55)))
+    const needGoods=t.qimu.goods<target&&t.goods>=2
+    const needWood=t.wood<woodTarget-1&&t.qimu.wood>4
+    const needFood=t.food<foodTarget-3&&t.qimu.food>6
     if(p.carry>0){
       const goodsCarry=p.carryKind==='goods'
       const dest=goodsCarry?qp:market
       if(!moveToTarget(w,l,a,dest,2.3,false,1.8))return
       if(goodsCarry){
-        t.qimu.goods=Math.min(999,t.qimu.goods+p.carry)
-        const pay=Math.min(t.qimu.coins,p.carry*2)
-        t.qimu.coins-=pay;t.coins=Math.min(cityCaps(t).coins,t.coins+pay);t.trades++
+        const add=Math.min(p.carry,Math.max(0,16-t.qimu.goods))
+        t.qimu.goods+=add
+        const pay=Math.min(t.qimu.coins,add*2)
+        t.qimu.coins-=pay;t.coins=Math.min(caps.coins,t.coins+pay)
+        if(add>0)t.trades++
         p.carry=0;p.carryKind=null
-        const kind=t.wood<8&&t.qimu.wood>3?'wood':t.qimu.food>3?'food':null
-        if(kind){
-          const take=Math.min(2,kind==='wood'?t.qimu.wood-2:t.qimu.food-2)
-          if(take>0){if(kind==='wood')t.qimu.wood-=take;else t.qimu.food-=take;p.carry=take;p.carryKind=kind}
-        }
       }else if(p.carryKind==='food'||p.carryKind==='wood'){
-        const caps=cityCaps(t)
-        if(p.carryKind==='food')t.food=Math.min(caps.food,t.food+p.carry)
-        else t.wood=Math.min(caps.wood,t.wood+p.carry)
-        const pay=Math.min(t.coins,p.carry*2)
-        t.coins-=pay;t.qimu.coins=Math.min(999,t.qimu.coins+pay);t.trades++;t.deliveries++
+        const add=p.carryKind==='food'?Math.min(p.carry,Math.max(0,caps.food-t.food)):Math.min(p.carry,Math.max(0,caps.wood-t.wood))
+        if(p.carryKind==='food')t.food+=add
+        else t.wood+=add
+        const pay=Math.min(t.coins,add)
+        t.coins-=pay;t.qimu.coins=Math.min(999,t.qimu.coins+pay)
+        if(add>0){t.trades++;t.deliveries++}
         p.carry=0;p.carryKind=null
       }else{p.carry=0;p.carryKind=null}
+      a.nextAt=w.time+.2
       return
     }
-    if(!moveToTarget(w,l,a,market,2.2,false,1.8))return
-    if(t.goods>0){const take=Math.min(2,t.goods);t.goods-=take;p.carry=take;p.carryKind='goods';a.nextAt=w.time+.3}
-    else{a.route=[];act(w,a,'idle')}
+    // 空手时只做有货可运的下一程；城内木料见底时优先补木，其余按栖木集缺口与粮需安排。
+    const urgentWood=needWood&&t.wood<=3
+    if(needGoods&&!urgentWood){
+      if(!moveToTarget(w,l,a,market,2.15,false,1.8))return
+      a.route=[];a.target=-1
+      const take=Math.min(2,t.goods-1)
+      if(take>0){t.goods-=take;p.carry=take;p.carryKind='goods';a.nextAt=w.time+.2}
+      else act(w,a,'idle')
+      return
+    }
+    if(needWood||needFood){
+      if(!moveToTarget(w,l,a,qp,2.15,false,1.8))return
+      a.route=[];a.target=-1
+      const kind=needWood?'wood':'food'
+      const have=kind==='wood'?t.qimu.wood:t.qimu.food
+      const room=kind==='wood'?Math.max(0,woodTarget-t.wood):Math.max(0,foodTarget-t.food)
+      const take=Math.min(kind==='wood'?3:2,room,Math.max(0,have-3))
+      if(take>0){if(kind==='wood')t.qimu.wood-=take;else t.qimu.food-=take;p.carry=take;p.carryKind=kind;a.nextAt=w.time+.2}
+      else act(w,a,'idle')
+      return
+    }
+    if(needGoods){
+      if(!moveToTarget(w,l,a,market,2.15,false,1.8))return
+      a.route=[];a.target=-1
+      const take=Math.min(2,t.goods-1)
+      if(take>0){t.goods-=take;p.carry=take;p.carryKind='goods';a.nextAt=w.time+.2}
+      else act(w,a,'idle')
+      return
+    }
+    a.route=[];a.target=-1
+    if(a.action!=='idle')act(w,a,'idle')
     return
   }
   if(role==='farmer'){
-    const field=nearestLand(l,p.home==='city'?cityFacilityPoint('fields'):{x:qimuPoint().x+2.4,z:qimuPoint().z+1.2})
+    const homeCity=p.home==='city'
+    const field=nearestLand(l,homeCity?cityFacilityPoint('fields'):{x:qimuPoint().x+2.4,z:qimuPoint().z+1.2})
+    const caps=cityCaps(t)
     if(p.carry>0){
-      const dest=nearestLand(l,p.home==='city'?cityFacilityPoint('granary'):qimuPoint())
+      const dest=nearestLand(l,homeCity?cityFacilityPoint('granary'):qimuPoint())
       if(!moveToTarget(w,l,a,dest,2.15,true,1.8))return
-      if(p.home==='city'){if(t.facilities.fields>20){t.food=Math.min(cityCaps(t).food,t.food+p.carry);t.deliveries++}}
-      else t.qimu.food=Math.min(999,t.qimu.food+p.carry)
+      if(homeCity){
+        if(t.facilities.fields>20&&t.food<caps.food){const add=Math.min(p.carry,caps.food-t.food);t.food+=add;if(add>0)t.deliveries++}
+      }else t.qimu.food=Math.min(24,t.qimu.food+p.carry)
       p.carry=0;p.carryKind=null;return
     }
-    if(p.home==='city'&&t.facilities.fields<=20){a.route=[];act(w,a,'idle');return}
+    const need=homeCity?t.facilities.fields>20&&t.food<caps.food-1:t.qimu.food<18
+    if(!need){
+      const rest=nearestLand(l,homeCity?cityFacilityPoint('granary'):qimuPoint())
+      if(!moveToTarget(w,l,a,rest,1.8,false,1.6))return
+      a.route=[];if(a.action!=='idle')act(w,a,'idle');return
+    }
     if(!moveToTarget(w,l,a,field,2.05,false,1.7))return
     a.route=[];a.target=-1;if(a.action!=='idle')act(w,a,'idle')
     if(w.time-a.since>=2.6){p.carry=2;p.carryKind='food';a.nextAt=w.time+.1;act(w,a,'walk')}
     return
   }
   if(role==='miner'){
-    const node=nearestLand(l,{x:c.x+5,z:c.z-5})
+    const node=nearestLand(l,{x:c.x+5,z:c.z-5}),caps=cityCaps(t)
     if(p.carry>0){
       const dest=nearestLand(l,cityFacilityPoint('granary'))
       if(!moveToTarget(w,l,a,dest,2.15,true,1.8))return
-      t.ore=Math.min(cityCaps(t).ore,t.ore+p.carry);t.deliveries++;p.carry=0;p.carryKind=null;return
+      const add=Math.min(p.carry,caps.ore-t.ore)
+      if(add>0){t.ore+=add;t.deliveries++}
+      p.carry=0;p.carryKind=null;return
+    }
+    if(t.ore>=caps.ore-1){
+      const rest=nearestLand(l,cityFacilityPoint('granary'))
+      if(!moveToTarget(w,l,a,rest,1.8,false,1.6))return
+      a.route=[];if(a.action!=='idle')act(w,a,'idle');return
     }
     if(!moveToTarget(w,l,a,node,2.05,false,1.7))return
     a.route=[];a.target=-1;if(a.action!=='idle')act(w,a,'idle')
@@ -846,15 +947,20 @@ function neutralActor(w:World,l:Land,all:Actor[],a:Actor){
     return
   }
   if(role==='artisan'){
+    const caps=cityCaps(t)
     const damaged=CITY_FACILITIES.map(k=>({k,hp:t.facilities[k]})).filter(x=>x.hp<80).sort((x,y)=>x.hp-y.hp)[0]
-    if(damaged){
-      const ore=damaged.k==='tower'||damaged.k==='workshop'?1:0
+    const care=damaged??CITY_FACILITIES.map(k=>({k,hp:t.facilities[k]})).filter(x=>x.hp<100&&t.wood>=(x.k==='workshop'?4:3)&&
+      t.ore>=(x.k==='tower'||x.k==='workshop'||x.k==='keep'?1:0)).sort((x,y)=>x.hp-y.hp)[0]
+    if(care){
+      const ore=care.k==='tower'||care.k==='workshop'||care.k==='keep'?1:0
       if(t.wood>=2&&t.ore>=ore){
-        const pt=nearestLand(l,cityFacilityPoint(damaged.k))
+        const pt=nearestLand(l,cityFacilityPoint(care.k))
         if(!moveToTarget(w,l,a,pt,2.15,false,1.8))return
         a.route=[];a.target=-1;if(a.action!=='idle')act(w,a,'idle')
         if(w.time-a.since>=2.4){
-          t.wood-=2;t.ore-=ore;t.facilities[damaged.k]=Math.min(100,t.facilities[damaged.k]+20);t.repairs++
+          const before=t.facilities[care.k]
+          t.wood-=2;t.ore-=ore;t.facilities[care.k]=Math.min(100,before+(damaged?20:8));t.repairs++
+          if(t.facilities[care.k]>=100&&before<100)cityNote(w,'工匠 木岚 修缮了望河城的'+CITY_FACILITY_NAMES[care.k])
           act(w,a,'walk');a.nextAt=w.time+1
         }
         return
@@ -864,8 +970,11 @@ function neutralActor(w:World,l:Land,all:Actor[],a:Actor){
     if(!moveToTarget(w,l,a,ws,2.05,false,1.7))return
     a.route=[];a.target=-1;if(a.action!=='idle')act(w,a,'idle')
     if(w.time-a.since>=2.4){
-      const caps=cityCaps(t)
-      if(t.facilities.workshop>20&&t.wood>=1&&t.ore>=1&&t.goods<caps.goods){t.wood--;t.ore--;t.goods=Math.min(caps.goods,t.goods+2);t.deliveries++}
+      // 只有备足修缮余量才顺手开工坊制货，避免把维修木料提前耗尽。
+      if(!damaged&&t.facilities.workshop>20&&t.wood>=5&&t.ore>=3&&t.goods<=caps.goods-2){
+        const add=Math.min(2,caps.goods-t.goods)
+        t.wood--;t.ore--;t.goods+=add;t.deliveries++
+      }
       act(w,a,'walk');a.nextAt=w.time+1
     }
     return
@@ -873,11 +982,12 @@ function neutralActor(w:World,l:Land,all:Actor[],a:Actor){
   // 冒险者/猎人无目标时巡游；流浪者按口粮与住房在望河城与栖木集之间迁居。
   if(role==='wanderer'){
     const qp=nearestLand(l,qimuPoint()),gate=nearestLand(l,{x:c.x-4.8,z:c.z+.6})
+    const caps=cityCaps(t)
     if(p.home==='city'&&(t.citizens<=4||t.food<4)){
-      p.home='qimu';t.migrations++;cityNote(w,'流浪者 云舟 离开口粮紧张的望河城，迁往栖木集');a.nextAt=w.time+2;return
+      p.home='qimu';t.migrations++;cityNote(w,'流浪者 云舟 离开口粮紧张的望河城，迁往栖木集');return
     }
-    if(p.home==='qimu'&&t.food>=10&&t.facilities.houses>30&&t.citizens>=5&&dist(a,c)<13&&w.time>=a.nextAt-1){
-      p.home='city';t.migrations++;cityNote(w,'流浪者 云舟 在望河城落脚');a.nextAt=w.time+120;return
+    if(p.home==='qimu'&&t.food>=Math.max(16,Math.floor(caps.food*.65))&&t.facilities.houses>=85&&t.citizens>=5){
+      p.home='city';t.migrations++;cityNote(w,'流浪者 云舟 见望河城安稳，回城落脚');return
     }
     const spots=p.home==='city'?[[-4.0,.4],[-2.0,1.2],[1.2,-.2],[0,3.0]]:
       [[qp.x+2,qp.z+.6],[qp.x+2.8,qp.z-1.2],[c.x-6.4,c.z+.6],[qp.x-.6,qp.z+2.2]]

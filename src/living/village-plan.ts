@@ -51,7 +51,7 @@ function priorities(w:World){
   const pressure=Math.max(w.stock.wood,w.stock.ore,w.stock.herb)
   if(!house)prefer('house',73+t.independence*.32+dangerAt(w,-1)*2+v.fatigue*.3,'总在篝火旁打盹，我想搭间能挡风的屋子。')
   else if(house.uses>=3&&v.rested>=3)prefer('house',57+v.fatigue*.5+dangerAt(w,-1)*2,'夜里睡着还会冻醒，添堵石墙，再砌个壁炉吧。')
-  if(!field&&v.food<=2)prefer('field',62+v.hunger*.73+(2-v.food)*12+n.bond*.12,'干粮快见底了。开块田，就不用趟趟去找野菜了。')
+  if(!field&&v.food<=2)prefer('field',62+v.hunger*.73+(2-v.food)*12+n.bond*.12,n.exchanges>=3?'这几趟买粮花了不少钱。和禾音一起开块田，往后就有着落了。':'干粮快见底了。开块田，就不用趟趟去找野菜了。')
   else if(!field&&n.exchanges>=3)prefer('field',48+Math.min(65,n.exchanges*7),
     '这几趟买粮花了不少钱。和禾音一起开块田，往后就有着落了。')
   else if(field&&field.uses>=8&&n.exchanges>=3)prefer('field',44+v.hunger*.4,'禾音已收过好几茬麦子。多垦一畦，还能留些余粮。')

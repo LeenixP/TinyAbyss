@@ -7,6 +7,7 @@ import {plot,shortage,usable,stockCapacity} from './village-plan'
 import {door,type Motion} from './village-types'
 
 const hut={x:-13.15,z:4.6}
+const shelter=(w:World)=>{const h=usable(w,'house');return h&&w.village.npc.bond>=20?door(h):hut}
 function motion(w:World,action:Motion,intent:string,duration=0){
   const n=w.village.npc
   if(n.action!==action){n.action=action;n.since=w.time}
@@ -54,7 +55,7 @@ function conclude(w:World,l:Land){
     use(w,f)
   }else if(n.action==='harvest'&&f&&dist(n,door(f))<.1&&v.crop>=1){
     v.crop=0
-    n.food+=f.level+1;n.harvests++
+    n.food=Math.min(8,n.food+f.level+1);n.harvests++
     use(w,f)
     if(n.harvests===1){
       recall(w,'第一茬麦子收进袋了。得留一把给明年。')
@@ -62,10 +63,11 @@ function conclude(w:World,l:Land){
     }
   }else if(n.action==='craft'){
     const store=usable(w,'store')
-    if(store&&dist(n,door(store))<.1&&n.coins>=2&&n.food>=4&&!n.bread){
-      n.food-=2;n.coins-=2;n.bread=2
+    if(store&&dist(n,door(store))<.1&&n.coins>=1&&n.food>=3&&n.bread<2){
+      const make=Math.min(2-n.bread,n.coins,n.food-2)
+      n.food-=make;n.coins-=make;n.bread+=make
       use(w,store)
-      recall(w,'磨了两份麦子，花两枚钱买盐。烤干的饼能带上商路。')
+      recall(w,'磨了麦子，换些盐。烤干的饼能带上商路。')
       recordDay(w,'禾音第一次把余粮做成了商旅干粮')
     }
   }else if(n.action==='drop'){
@@ -76,6 +78,7 @@ function conclude(w:World,l:Land){
       recordDay(w,'禾音第一次向工地送来木料')
     }else if(dist(n,hut)<.1){
       if(n.bond>=15&&n.herb&&w.stock.herb<stockCapacity(w)){n.herb--;w.stock.herb++;n.helps++}
+      if(n.wood&&!w.village.project&&w.stock.wood<stockCapacity(w)){n.wood--;w.stock.wood++;n.helps++}
     }
   }else if(n.action==='sleep'||n.action==='rest'){
     n.fatigue=Math.max(0,n.fatigue-(n.action==='sleep'?78:40))
@@ -87,26 +90,37 @@ function conclude(w:World,l:Land){
 function choose(w:World,l:Land){
   const v=w.village,n=v.npc,p=plot(w,v.project),f=usable(w,'field'),h=usable(w,'house')
   if(n.hunger>60&&n.food){motion(w,'eat','吃一块麦饼',2);return}
+  const home=h&&n.bond>=20?door(h):hut
   if(n.fatigue>68||n.fearUntil>w.time){
-    const shelter=h&&n.bond>=20?door(h):hut
-    n.goal='找个安全地方歇脚'
-    n.thought=n.fearUntil>w.time?'等外头安静了再走。':'腿都走酸了，得歇一会儿。'
-    if(!travel(w,l,shelter,'往住处去'))motion(w,shelter===hut?'rest':'sleep','安心歇脚',6)
+    const scared=n.fearUntil>w.time
+    n.goal=scared?'先脱险':'找个安全地方歇脚'
+    n.thought=scared?'先躲一躲，东西可以晚些再搬。':'腿都走酸了，得歇一会儿。'
+    if(!travel(w,l,home,scared?'躲开危险':'往住处去',scared?'flee':'walk'))motion(w,scared||home===hut?'rest':'sleep','安心歇脚',6)
     return
   }
-  if(f&&(!v.crop||v.crop===1)&&n.food<=5){
-    n.goal=v.crop?'收好这一季的麦子':'开垦一块口粮田'
-    n.thought=v.crop?'麦穗沉甸甸的，今天就收。':'给麦种松松土，等一场好雨。'
+  if(f&&v.crop>=1&&n.food<8){
+    n.goal='收好这一季的麦子'
+    n.thought='麦穗沉甸甸的，今天就收。'
     if(!travel(w,l,door(f),'去田边')){
       n.facing=Math.PI
-      motion(w,v.crop?'harvest':'sow',v.crop?'弯腰收麦':'松土播种',4)
+      motion(w,'harvest','弯腰收麦',4)
     }
     return
   }
-  const help=p&&n.bond>=(n.trait==='热心'?12:20)&&n.food&&shortage(w,p).wood>0
+  if(f&&!v.crop&&n.food<=5){
+    n.goal='开垦一块口粮田'
+    n.thought='给麦种松松土，等一场好雨。'
+    if(!travel(w,l,door(f),'去田边')){
+      n.facing=Math.PI
+      motion(w,'sow','松土播种',4)
+    }
+    return
+  }
+  const need=p?shortage(w,p):{wood:0,ore:0}
+  const help=!!p&&n.bond>=(n.trait==='热心'?12:20)&&n.food>0&&need.wood>0
   if(help&&n.wood){
     n.goal='给工地送木料';n.thought='自己的口粮够了，这捆木料送过去正好。'
-    if(!travel(w,l,door(p),'背木料去工地','carry')){n.facing=Math.PI;motion(w,'drop','卸下木料',1.25)}
+    if(!travel(w,l,door(p!),'背木料去工地','carry')){n.facing=Math.PI;motion(w,'drop','卸下木料',1.25)}
     return
   }
   if(n.herb&&n.bond>=15&&w.stock.herb<stockCapacity(w)){
@@ -130,12 +144,18 @@ function choose(w:World,l:Land){
     }
     return
   }
-  if(f&&store&&n.harvests>=4&&n.bond>=30&&n.coins>=2&&n.food>=4&&!n.bread){
+  if(f&&store&&n.harvests>=4&&n.bond>=30&&n.coins>=1&&n.food>=3&&n.bread<2){
     n.goal='把余粮做成干粮';n.thought='多的麦子磨成粉，赶集时给走远路的人。'
     if(!travel(w,l,door(store),'背麦子去储物棚','carry')){
       n.facing=Math.PI
       motion(w,'craft','磨麦粉，烤干粮',5)
     }
+    return
+  }
+  if(n.wood&&!p){
+    n.goal='把木料收进公用棚'
+    n.thought='工地不用了，这捆木料先归到库里。'
+    if(!travel(w,l,hut,'把木料背回小筑','carry'))motion(w,'drop','卸下木料',1.2)
     return
   }
   const wild=n.food<2||(!f&&n.food<=4)
@@ -167,19 +187,19 @@ function choose(w:World,l:Land){
   }
 }
 export function farmer(w:World,l:Land){
-  const v=w.village,n=v.npc,f=usable(w,'field')
+  const v=w.village,n=v.npc,f=usable(w,'field'),home=shelter(w)
   if(f&&v.crop>0)v.crop=Math.min(1,v.crop+DT/(f.level===2?66:88))
   n.hunger=Math.min(100,n.hunger+DT*.52)
   n.fatigue=Math.min(100,n.fatigue+DT*(n.route.length?.72:.35))
   rememberMeeting(w,l)
-  if(w.time>=n.fearUntil&&dist(n,hut)>3&&w.actors.some(a=>a.hp&&a.kind!=='deer'&&a.kind!=='guard'&&a.kind!=='neutral'&&
+  if(w.time>=n.fearUntil&&dist(n,home)>2.5&&w.actors.some(a=>a.hp&&a.kind!=='deer'&&a.kind!=='guard'&&a.kind!=='neutral'&&
     dist(a,n)<(n.trait==='谨慎'?4:2.9)&&clearLine(l,n,a))){
     n.fearUntil=w.time+12
     recall(w,'林边有动静。下次还是结伴去吧。')
   }
-  if(w.time<n.fearUntil&&n.action!=='flee'&&dist(n,hut)>.1&&n.action!=='rest'){
+  if(w.time<n.fearUntil&&dist(n,home)>.12&&n.action!=='flee'&&n.action!=='rest'){
     n.site=-1;n.goal='先脱险';n.thought='先躲一躲，东西可以晚些再搬。'
-    travel(w,l,hut,'躲开危险','flee')
+    travel(w,l,home,'躲开危险','flee')
   }
   const next=n.route[0]
   if(next){

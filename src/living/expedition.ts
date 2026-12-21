@@ -25,10 +25,14 @@ export function homecoming(w:World,upgrade:()=>boolean){
     m.stars++;m.lightUntil=w.time+120
     finish(w,true,'点亮第 '+m.stars+' 盏星灯，夜路上的狼暂时收敛了')
   }else if(m.goal==='home'&&!(w.village.project&&m.advice?.id==='home')){
-    const title=goalTitle(w)
-    if(upgrade()||buildFacility(w)){
-      finish(w,true,'亲手'+title)
-      ask(w,'家里又多了一样东西。接下来往哪里使劲？')
+    if(!building(w)){
+      finish(w,true,'家园已经安顿妥当，往后多照看邻里')
+    }else{
+      const title=goalTitle(w)
+      if(upgrade()||buildFacility(w)){
+        finish(w,true,'亲手'+title)
+        ask(w,'家里又多了一样东西。接下来往哪里使劲？')
+      }
     }
   }else if(m.goal==='relic'&&w.bow)finish(w,true,'把星枝弓带回家，往后能远远地迎敌了')
   else if(m.goal==='survey'&&m.progress)finish(w,true,'把 '+m.progress+' 处新地标画进谷地图')

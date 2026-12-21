@@ -8,7 +8,7 @@ import {TRIBE_SLOTS,TRIBE_CAMP_SITE,tribeRoleOf,tribeRoleName,aliveMembers,tribe
 
 const known=Array(KNOWN_CELLS).fill(0)
 
-test('黑牙部落由八名固定职业成员组成，可随十版存档往返并从九版旧档补员',()=>{
+test('黑牙部落由八名固定职业成员组成，可随十一版存档往返并从九版旧档补员',()=>{
   const l=makeLand(42),w=createWorld(l)
   assert.equal(TRIBE_CAMP_SITE,17)
   assert.equal(LEGACY_ACTOR_COUNT,13)

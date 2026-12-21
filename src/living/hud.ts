@@ -10,7 +10,7 @@ import { bill, projectSteps, stockCapacity, villageReason, villageTitle } from '
 import type { Loaded, Session } from './save'
 import { KNOWN_CELLS, knownCell, regionAt } from './map'
 import { FACILITY_NAMES, TRIBE_FACILITIES, aliveMembers, tribeCaps, tribeRoleName, tribeRoleOf } from './tribe'
-import { CITY_FACILITIES, CITY_FACILITY_NAMES, cityCaps, guardIsMember, guardName, neutralIsMember, neutralRoleName, relationBetween, type Faction } from './city'
+import { CITY_FACILITIES, CITY_FACILITY_NAMES, cityCaps, cityHousing, guardIsMember, guardName, neutralIsMember, neutralRoleName, relationBetween, type Faction } from './city'
 
 const paths={
   pause:'M8 5v14M16 5v14',
@@ -331,8 +331,9 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
         const pairs:[Faction,Faction,string][]=[['valley','city','洛安↔望河城'],['valley','free','洛安↔旅人'],['city','tribe','望河城↔黑牙'],['free','tribe','旅人↔黑牙']]
         const people=t.people.map(p=>neutralRoleName(p.id)+'（'+(p.home==='city'?'城':'栖木集')+'） 饥'+Math.round(p.hunger)+' 惧'+Math.round(p.fear)).join('　')
         const last=t.relationEvents[0]
-        return `<details ${t.alert>0?'open':''}><summary>望河城 · ${t.citizens} 居民 · 警戒 ${Math.round(t.alert)}</summary>
+        return `<details ${t.alert>0?'open':''}><summary>望河城 · ${t.citizens}/${cityHousing(t)} 居民 · 警戒 ${Math.round(t.alert)}</summary>
           <p>储备　食物 ${t.food}/${caps.food}　木材 ${t.wood}/${caps.wood}　矿石 ${t.ore}/${caps.ore}　货物 ${t.goods}/${caps.goods}　金币 ${t.coins}/${caps.coins}<br>
+          栖木集　食物 ${t.qimu.food}　木材 ${t.qimu.wood}　货物 ${t.qimu.goods}　金币 ${t.qimu.coins}<br>
           设施　${CITY_FACILITIES.map(k=>CITY_FACILITY_NAMES[k]+' '+Math.ceil(t.facilities[k])+'%').join('　')}<br>
           关系　${pairs.map(([a,b,n])=>n+' '+({friendly:'友好',neutral:'中立',hostile:'敌对'} as const)[relationBetween(w,a,b)]).join('　')}<br>
           交易 ${t.trades}　入库 ${t.deliveries}　互助 ${t.aids}　护送 ${t.escorts}　迁居 ${t.migrations}　修复 ${t.repairs}　冲突 ${t.incidents}</p>

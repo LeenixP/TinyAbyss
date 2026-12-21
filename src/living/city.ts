@@ -111,6 +111,11 @@ export function cityCaps(t:CityState){
     goods:4+Math.floor(w*.07)+Math.floor(m*.05),coins:8+Math.floor(m*.2)
   }
 }
+// 民居决定人口上限；粮仓与民居修缮到 90/92 以上且满仓时才有新住户迁入。
+export function cityHousing(t:CityState){
+  return Math.min(8,4+Math.floor(Math.max(0,Math.min(100,t.facilities.houses))/25))
+}
+export const qimuDemand=(seed:number)=>4+Math.abs(seed)%3
 export function newCity():CityState{
   return {
     food:18,wood:8,ore:6,goods:4,coins:12,citizens:6,
