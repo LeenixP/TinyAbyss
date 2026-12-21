@@ -67,6 +67,58 @@ test('侧移中手动排盾即停步，弩手不跟转，重演保留队列和�
   assert.deepEqual(replay.run,r)
 })
 
+test('实箭从弩臂前端离弦，旧试验重演仍用原点并保持原命中步',()=>{
+  const d=new Duel(42,'knight','limited','class')
+  while(!d.bolt){
+    assert.ok(d.frame<900)
+    d.step()
+  }
+  const q=d.bolt,a=d.archer,record=JSON.parse(d.checkpoint())
+  assert.ok(Math.abs(Math.hypot(q.pos.x-a.x,q.pos.z-a.z)-.91)<1e-6)
+  assert.equal(record.format,'duel-2')
+  assert.deepEqual(Duel.resume(d.checkpoint()).bolt,q)
+  const old=Duel.resume(JSON.stringify({...record,format:'duel-1'}))
+  assert.equal(old.bolt?.pos.x,a.x)
+  const impact=(trial:Duel)=>{
+    while(trial.bolt){
+      assert.ok(trial.frame<900)
+      trial.step()
+    }
+    return trial.frame
+  }
+  assert.equal(impact(old),490)
+  assert.equal(impact(d),484)
+})
+
+test('祭司先完成起手星辉，缺 41 生命时祈愿后承箭，缺 39 时保留祈愿并避箭',()=>{
+  for(const [seed,missing] of [[55,41],[185,39]]){
+    const d=new Duel(seed,'priest','limited','class'),r=d.run,h=r.actors[0]
+    while(d.stage!=='aim'){
+      assert.ok(d.frame<1200)
+      d.step()
+    }
+    assert.equal(h.action,'starlight')
+    const target=h.target
+    while(h.action==='starlight'){
+      assert.ok(d.frame<1200)
+      assert.equal(h.target,target)
+      d.step()
+    }
+    assert.equal(h.maxHp-h.hp,missing)
+    assert.equal(d.sidestepping,missing<40)
+    assert.equal(h.action,missing<40?'':'benediction')
+    const before=h.hp
+    for(;;){
+      assert.ok(d.frame<1200)
+      const bolt=d.step().find(e=>e.type==='hit-result'&&e.move==='quarrel')
+      if(!bolt||bolt.type!=='hit-result') continue
+      assert.equal(bolt.outcome,missing<40?'miss':'hit')
+      assert.equal(h.hp+bolt.hpLoss-before,missing<40?0:40)
+      break
+    }
+  }
+})
+
 test('离开试验首房后即使误传首房调度器，追灯和首领锁定仍逐步等同规则 6 读档',()=>{
   const d=new Duel(42,'knight','limited','class'),r=d.run
   while(r.phase==='battle'){

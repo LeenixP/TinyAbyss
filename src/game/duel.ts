@@ -9,7 +9,7 @@ export const strategies = ['nearest','pair','threat','class'] as const
 export type Formation = typeof formations[number]
 export type Strategy = typeof strategies[number]
 export const TUNING = {
-  shots:1, radius:.43, boltSpeed:9, retreat:1.65, retreatSpeed:2.85, draw:1.26,
+  shots:1, radius:.43, boltSpeed:9, muzzle:.91, retreat:1.65, retreatSpeed:2.85, draw:1.26,
   sideStep:.93, pressHealth:.72, spacing:1.04
 } as const
 type Stage = 'melee'|'retreat'|'ready'|'aim'|'recover'|'spent'
@@ -47,6 +47,8 @@ export class Duel implements Encounter {
   private blockedBy=0
   private setup=0
   private reacted=false
+  private format:'duel-1'|'duel-2'='duel-2'
+  private get muzzle(){ return this.format==='duel-1'?0:TUNING.muzzle }
   get sidestepping(){ return this.flank!==null }
 
   constructor(seed:number,hero:string,readonly formation:Formation,readonly strategy:Strategy,rule:RuleId='normal'){
@@ -130,7 +132,7 @@ export class Duel implements Encounter {
         const finish=nearest.hp<=Math.max(1,a.atk-nearest.def)
         const goal=this.safeSide(a,bow,nearest)
         if(goal && !needsHeal && !finish && !a.shield){
-          const untilContact=(IMPACT-bow.progress)*bow.duration+distance(bow,goal)/TUNING.boltSpeed
+          const untilContact=(IMPACT-bow.progress)*bow.duration+Math.max(0,distance(bow,goal)-this.muzzle)/TUNING.boltSpeed
           const evade=distance(a,goal)*TUNING.radius/(TUNING.sideStep*unit(this.run,0).speed)
           if(untilContact>evade) this.flank=goal
         }
@@ -218,7 +220,9 @@ export class Duel implements Encounter {
   strike(a:Actor,_out:GameEvent[]){
     if(a!==this.archer || this.stage!=='aim' || a.action!=='basic') return false
     if(this.run.actors[0].hp){
-      this.bolt={from:point(a),pos:point(a),to:point(a.aim),launch:this.frame}
+      // 弩臂已伸出身体。离弦后从箭头所在处推进，贴身时绝不越过瞄点。
+      const from=towards(a,a.aim,Math.min(this.muzzle,distance(a,a.aim)))
+      this.bolt={from,pos:point(from),to:point(a.aim),launch:this.frame}
       this.shots++
       this.stage='recover'
     }
@@ -250,14 +254,15 @@ export class Duel implements Encounter {
   /** 小于一分钟的单房使用版本化命令回放恢复，不信任任意坐标或待结算伤害。 */
   checkpoint(){
     const {seed,classId,rule}=this.run
-    return JSON.stringify({format:'duel-1',seed,classId,rule,formation:this.formation,strategy:this.strategy,frame:this.frame,commands:this.commands})
+    return JSON.stringify({format:this.format,seed,classId,rule,formation:this.formation,strategy:this.strategy,frame:this.frame,commands:this.commands})
   }
   static resume(json:string){
     if(json.length>65536) throw Error('试验记录过大')
     const c=JSON.parse(json)
-    if(!['normal','hard'].includes(c.rule) || c.format!=='duel-1'||!Number.isInteger(c.frame)||c.frame<0||c.frame>7200||!Array.isArray(c.commands))
+    if(!['normal','hard'].includes(c.rule) || !['duel-1','duel-2'].includes(c.format)||!Number.isInteger(c.frame)||c.frame<0||c.frame>7200||!Array.isArray(c.commands))
       throw Error('试验记录无效')
     const d=new Duel(c.seed,c.classId,c.formation,c.strategy,c.rule)
+    d.format=c.format
     const seek=(frame:number)=>{
       if(!Number.isInteger(frame)||frame<d.frame||frame>c.frame) throw Error('试验步无效')
       while(d.frame<frame){
