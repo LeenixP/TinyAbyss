@@ -1,11 +1,10 @@
 # 当前任务
 
-## 松灯谷 v2.0 · S07 神力、神谕与世界认知完成 · 2026-12-21
+## 松灯谷 v2.0 · S08 完整回归与交付完成 · 2026-12-21
 
-- 本地分支 `feature/v2.0-living-world`。S06 基线 `d5baa22`，本轮检查点看 `git log -1 --oneline`。先读[交接](HANDOFF.md)。
-- Chrome 双击 `.tmp/v2/index.html`（约 919 KB，919478 字节），跳过模型设置即可离线玩。Node.js 24 下用 `npm run world` 重建。若要移动文件，先导出 JSON。
-- 已完成：W17 地图底层；S02 连续地形神力；S03 区域活动与跨区踏勘；S04 黑牙敌对部落；S05 望河城与中立势力；S06 多角色自主生活与聚落发展；S07 神力/神谕与世界认知联动（山脉与深渊改道后的商路绕远与重估、药泉/深谷积水影响麦田选址、部落粮仓被毁后的资源危机与优先修复、禾音真实目击后的信仰/见闻与转述交流、望河城守卫/旅人目击温和神迹的好感、英雄目睹危险神迹后的紧张与神谕质疑、长期守护后的星愿龛献麦祭祀；存档保持版本 11）。
-- 验证：`npm run check`、`npm test`（253 项）、`npm run world:cognition`（Chrome 480×540/320×360 真实按钮施法实拍）、`npm run world:cognition:soak`（42/7/123 三种子 × 900 秒剧本 + 改道/水域/质疑校验）、`npm run world:community`、`npm run world:city` 通过；旧谷 `world:soak` 20 种子 × 30 分钟在 S07 后复跑（见 HANDOFF）。报告与实拍在 `.tmp/v2/`（`cognition-browser.json`、`cognition-soak.json`、`screenshots/cognition-*.png` 等）。
-- **尚未实现**：S08 完整回归链与最终交付（离线 HTML、源码 ZIP、完整回归报告、美术体验优化清单、已知问题与最终交接）。
-- 下一步：S08 完整回归与交付：依次跑 `check`/`check:docs`/`validate`/`examples`/`test`/`build`/`test:offline`/`test:visual`/`world:api`/`world:vault`/`world:economy`/`world:powers`/`world:fords`/`world:soak`/`world:growth`/`world:community`/`world:cognition`/`balance`/`perf` 等，整理多种子报告、性能/内存对照、代表性事件、实拍汇总、美术优化清单、已知问题、离线 HTML 与源码 ZIP，更新交接并建立最终本地检查点。
-- 未推送、合并或发布。`tools/living-blessings.mjs` 仍是未跟踪草稿，勿提交。
+- 本地分支 `feature/v2.0-living-world`。S07 基线 `5822283`，本轮最终检查点看 `git log -1 --oneline`。先读[交接](HANDOFF.md)。
+- **直接游玩**：Chrome 双击 `.tmp/v2/deliverables/TinyAbyss-Living-v2.0.html`（并由 `.tmp/v2/index.html` 提供同内容，919478 字节，SHA-256 `7F697517D13F7FE4DCBB06F144E6DFD60339A99E9AA92A5EC88DEFFD6D3E3952`），跳过模型设置即可完全离线玩。Node.js 24 下用 `npm run world` 重建。
+- **交付物**：`.tmp/v2/deliverables/TinyAbyss-Living-v2.0.html`（离线 HTML）、`.tmp/v2/deliverables/TinyAbyss-v2.0-source.zip`（最终 Git 跟踪源码/文档/测试/工具的完整源码 ZIP）、`.tmp/v2/deliverables/FINAL_REPORT.md`（完整回归与性能/内存报告、代表性事件、美术优化清单、已知问题）、`.tmp/v2/deliverables/GALLERY.html`（302 张实拍、10 组汇总）；报告数据在 `.tmp/v2/reports/`。
+- 已完成全部阶段：W17 地图底层；S02 连续地形神力；S03 区域活动与跨区踏勘；S04 黑牙部落；S05 望河城与中立势力；S06 多角色自主生活与聚落发展；S07 神力、神谕与世界认知联动；S08 完整回归与最终交付。
+- 最终验证（全部通过）：`check`、`check:docs`、`validate`、`examples`、`test`（253 项）、`build`、`test:offline`、`test:visual`、`balance`（摘要 `7575ae2ee43f9153`）、`perf`（p95 64.5/57.6 ms）；v2 `world:check`、`world:api`、`world:vault`、`world:economy`、`world:powers`、`world:fords`、`world:terrain`、`world:sculpt`、`world:regions`、`world:regions:soak`、`world:tribe`、`world:tribe:soak`、`world:city`、`world:city:soak`、`world:community`、`world:community:soak`、`world:cognition`、`world:cognition:soak`、`world:soak`（20 种子）、`world:growth`（30 种子 × 60 分钟等价并行）、`living-perf`。详细数据与已知限制见 HANDOFF 与 FINAL_REPORT。
+- 未推送、合并或发布。`tools/living-blessings.mjs` 仍是未跟踪草稿，未提交。
