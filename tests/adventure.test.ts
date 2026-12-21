@@ -45,6 +45,17 @@ test('跨河指令中途改道，自动关闭时到点留驻，返家后可重�
   assert.ok(w.trips>0)
 })
 
+test('先下令再关闭自主仍然完成手动行程，重新托管可以解除指令',()=>{
+  const {w,land}=peaceful()
+  go(w,land,land.sites[2],2)
+  setAuto(w,false)
+  run(w,land,40)
+  assert.ok(w.bow && !w.manual && !w.auto && dist(w.hero,land.sites[2])<.3)
+  recall(w,land)
+  setAuto(w,true)
+  assert.ok(!w.manual&&w.auto)
+})
+
 test('建设不透支，背包与仓库分开，濒危用药与返家',()=>{
   const {w,land}=peaceful()
   const before=capacity(w)

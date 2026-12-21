@@ -97,6 +97,8 @@ export function recall(w:World,l:Land){
 }
 export function setAuto(w:World,value:boolean){
   w.auto=value
+  // 关闭自主只取消自选行程。已经下达的指令到点后转为驻留。
+  if(!value && w.manual)return
   if(w.hero.hp && !w.restUntil){
     clearGoal(w)
     if(w.hero.action!=='drink') act(w,w.hero,'idle')

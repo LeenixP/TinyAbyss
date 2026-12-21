@@ -1,0 +1,131 @@
+import * as T from 'three'
+import { disposeTree, halo } from '../engine/scene/atmosphere'
+import { Masonry } from '../engine/scene/masonry'
+import type { World } from './adventure'
+import { ground, type Land } from './map'
+import { beam, bridge, camp, cottage, resource, ruins } from './scenery-kit'
+import { details, meadow, nightLights, partition, stream, woods } from './scenery-land'
+
+function homestead(land:Land, m:Masonry, glow:Masonry, root:T.Group){
+  const {x,z}=land.sites[0]
+  const h=(u:number,v:number)=>ground(land,u,v)
+  // 围栏沿山坡逐根落地，避开出发道路。
+  for(const s of [-1,1]){
+    const u=x+s*2.32
+    for(let i=0;i<4;i++){
+      const v=z-3.78+i*.81
+      m.block(u,h(u,v)+.21,v,.15,.73,.15,0x905c3b,.022)
+      if(i>0)for(const a of [.14,.39])beam(m,[u,h(u,v)+a,v],[u,h(u,v-.81)+a,v-.81],.15,0xc68a50)
+    }
+    const b=x+1.51*s, t=z-.58
+    m.cylinder(b,h(b,t)+.23,t,.29,.31,.53,8,0x8a522d)
+    for(const offset of [.09,.43])m.cylinder(b,h(b,t)+offset,t,.327,.327,.075,8,0x515256)
+    m.cylinder(b,h(b,t)+.5,t,.27,.27,.02,8,0xdf9b59)
+  }
+  const u=x-1.45,v=z+.59,y=h(u,v)
+  for(let i=0;i<9;i++){
+    const a=i*Math.PI*2/9
+    m.rock(u+.43*Math.cos(a),y+.06,v+.43*Math.sin(a),.41,.27,.36,m.vary(0x88776a),[a,0,.15])
+    if(i%3===0)beam(m,[u+.37*Math.cos(a),y+.04,v+.37*Math.sin(a)],[u,y+.37,v],.16,0x704239,6)
+  }
+  glow.cylinder(u,y+.085,v,.29,.29,.08,8,0xff7325)
+  const fire=new Masonry(land.seed)
+  for(const i of [-1,0,1])fire.rock(i*.13,.27,0,.33,i?.49:.94,.43,i?0xff9525:0xffdf43,[.1,i*.48,-i*.28],true)
+  const flame=fire.mesh(true),light=halo(0xff9629,2.3,.53)
+  flame.position.set(u,y+.12,v)
+  light.position.set(u,y+.39,v)
+  const windows=halo(0xffb745,3,.35)
+  windows.position.set(x-.89,h(x,z-2.15)+.91,z-.85)
+  root.add(flame,light,windows)
+  const smoke=Array.from({length:5},()=>{
+    const particle=new T.Mesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:0xfff7ce,transparent:true,depthWrite:false}))
+    root.add(particle)
+    return particle
+  })
+  return (w:World, low:boolean, day:number)=>{
+    const t=w.time
+    flame.scale.y=1+.22*Math.sin(t*17)+.09*Math.sin(t*27)
+    light.material.opacity=.42+.4*(1-day)+.15*Math.sin(t*12)
+    windows.material.opacity=.1+.42*(1-day)
+    const top=h(x,z-2.15)+(w.level===1?3.14:3.58)
+    for(let i=0;i<smoke.length;i++){
+      const s=smoke[i]
+      s.visible=!low
+      if(low)continue
+      const u=(t*.29+i*.2)%1
+      s.position.set(x-.94+u*u*1.13,top+u*2.25,z-2.57+.28*Math.sin(t*1.7+u*4)*u)
+      s.scale.setScalar(.13+.25*u)
+      s.material.opacity=.46*(1-u)
+      s.rotation.y=t+u
+    }
+  }
+}
+
+/** 场景只消费地形和模拟快照。资源开闭与房屋变体各自预烘焙，跨档重建统一释放。 */
+export function createScenery(scene:T.Scene, land:Land){
+  const root=new T.Group()
+  const decor=new Masonry(land.seed+51), lights=new Masonry(land.seed+6)
+  const water=stream(land),flies=nightLights(land)
+  partition(root,meadow(land,decor))
+  root.add(water.mesh,flies.mesh)
+  for(const b of land.bridges)bridge(decor,lights,b.x,b.z)
+  const fire=homestead(land,decor,lights,root)
+  const ruin=land.sites[2]
+  ruins(decor,lights,ruin.x,ground(land,ruin.x,ruin.z-2.15),ruin.z-2.15)
+  partition(root,decor.mesh())
+  root.add(lights.mesh(true))
+  const forest=new Masonry(land.seed+105),grass=new Masonry(land.seed+3723)
+  woods(land,forest)
+  details(land,grass)
+  const canopy=forest.mesh(),blades=grass.mesh()
+  blades.castShadow=false
+  partition(root,canopy)
+  partition(root,blades)
+  const wind={value:0}
+  blades.material.onBeforeCompile = shader=>{
+    shader.uniforms.wind=wind
+    shader.vertexShader='uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      transformed.x+=.035*sin(position.y*6.+position.x+position.z*2.+wind*2.);
+    `)
+  }
+  const variants=land.sites.map(site=>{
+    const {x,z,kind,id}=site
+    return Array.from({length:kind==='home'?3:2},(_,i)=>{
+      const group=new T.Group()
+      const m=new Masonry(land.seed+id),g=new Masonry(land.seed-id)
+      const y=ground(land,x,z-2.15)
+      if(kind==='home')cottage(m,g,x,y,z-2.15,i+1)
+      else if(kind==='camp')camp(m,x,y,z-2.15,i===0)
+      else {
+        // 与采集动作的伸手方向对应，维持交互格本身可站立。
+        const u=kind==='ruin'?x:x+.69,v=kind==='ruin'?z-.8:z-.66
+        resource(m,g,kind,u,ground(land,u,v),v,i===0)
+      }
+      const lit=g.mesh(true)
+      group.add(m.mesh())
+      if(lit.geometry.attributes.position.count)group.add(lit)
+      group.visible=i===0
+      root.add(group)
+      return group
+    })
+  })
+  scene.add(root)
+  return {
+    update(w:World,low:boolean){
+      const day=Math.min(1,Math.max(0,Math.sin(w.time*Math.PI*2/150+.27)*1.38+.57))
+      water.time.value=w.time
+      water.day.value=.36+day*.64
+      flies.mesh.visible=!low&&day<1
+      flies.time.value=w.time
+      flies.brightness.value=1-day
+      wind.value=low?0:w.time
+      fire(w,low,day)
+      for(let i=0;i<variants.length;i++){
+        const visible=i===0 ? w.level-1 : Number(w.sites[i].readyAt>w.time)
+        for(let j=0;j<variants[i].length;j++)variants[i][j].visible=visible===j
+      }
+    },
+    dispose(){disposeTree(root)}
+  }
+}

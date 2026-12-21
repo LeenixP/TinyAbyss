@@ -4,6 +4,10 @@
   "version": "1.0.0-rc.1",
   "type": "module",
   "scripts": {
+    "world": "node tools/living-build.mjs",
+    "world:check": "npm run world && node tools/living-check.mjs",
+    "world:watch": "npm run world && node tools/living-watch.mjs",
+    "world:soak": "tsx tools/living-soak.ts",
     "duel": "node tools/duel-build.mjs",
     "duel:pairs": "tsx tools/duel-pairs.ts",
     "duel:routes": "tsx tools/duel-routes.ts",

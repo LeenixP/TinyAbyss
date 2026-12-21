@@ -1,0 +1,212 @@
+import * as T from 'three'
+import { createCast } from './cast'
+import { createScenery } from './scenery'
+import type { World } from './adventure'
+import { height, type Land, type Point, nearestLand } from './map'
+import type { Loaded } from './save'
+
+const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(x,max))
+const offset=new T.Vector3(.36,1.18,1).normalize().multiplyScalar(68)
+const dayGold=new T.Color(0xffedd2),nightBlue=new T.Color(0xb1caff)
+const sky=new T.Color(0xfff9e6),moon=new T.Color(0xadc8fc)
+type Mode='follow'|'home'|'free'|'atlas'
+export class View {
+  readonly renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
+  private scene=new T.Scene()
+  private cam=new T.OrthographicCamera(-1,1,1,-1,.1,160)
+  private sun=new T.DirectionalLight(0xffedd2,2.25)
+  private hemi=new T.HemisphereLight(0xfff9e6,0xc3b9ce,1.62)
+  private ink:CanvasRenderingContext2D
+  private scenery:ReturnType<typeof createScenery>
+  private cast:ReturnType<typeof createCast>
+  private center=new T.Vector3()
+  private dest=new T.Vector3()
+  private pos=new T.Vector3()
+  private width=14
+  private zoom=14
+  private pixels=0
+  private W=0
+  private H=0
+  private labels:{x:number,y:number,id:number}[]=[]
+  private showHero=0
+  mode:Mode='follow'
+  constructor(private land:Land,hero:Point){
+    const root=document.querySelector('#field')!
+    root.prepend(this.renderer.domElement)
+    this.ink=document.querySelector<HTMLCanvasElement>('#overlay')!.getContext('2d')!
+    this.renderer.shadowMap.type=T.PCFShadowMap
+    this.sun.castShadow=true
+    this.sun.shadow.mapSize.set(2048,2048)
+    this.sun.shadow.normalBias=.028
+    this.sun.shadow.bias=-.00035
+    const rim=new T.DirectionalLight(0xa8e5ff,.6)
+    rim.position.set(2,4,-7)
+    this.scene.add(this.sun,this.sun.target,this.hemi,rim)
+    this.scenery=createScenery(this.scene,land)
+    this.cast=createCast(this.scene,land)
+    this.center.set(hero.x,height(land,hero.x,hero.z)+.44,hero.z)
+    this.dest.copy(this.center)
+  }
+  replace(land:Land,hero:Point){
+    this.scenery.dispose()
+    this.cast.dispose()
+    this.land=land
+    this.scenery=createScenery(this.scene,land)
+    this.cast=createCast(this.scene,land)
+    this.focus('follow')
+    this.center.set(hero.x,height(land,hero.x,hero.z)+.44,hero.z)
+  }
+  focus(mode:Mode){
+    if(this.mode==='atlas'||mode==='home'||this.zoom>26)this.zoom=14
+    this.mode=mode
+    if(mode==='follow')this.showHero=1
+  }
+  wheel(delta:number){
+    if(this.mode==='atlas'){this.mode='free';this.zoom=this.width}
+    this.zoom=clamp(this.zoom*Math.exp(clamp(delta,-180,180)*.002),7,62)
+  }
+  drag(dx:number,dy:number){
+    this.mode='free'
+    this.zoom=this.width
+    const a=this.unproject(0,0,0),b=this.unproject(dx,dy,0)
+    this.dest.copy(this.center)
+    this.dest.x=clamp(this.dest.x+a.x-b.x,-23,23)
+    this.dest.z=clamp(this.dest.z+a.z-b.z,-15,15)
+    this.center.copy(this.dest)
+  }
+  private unproject(x:number,y:number,h:number){
+    const p=new T.Vector3(x*2/this.W-1,1-y*2/this.H,0).unproject(this.cam)
+    return p.addScaledVector(offset,(h-p.y)/offset.y)
+  }
+  private project(p:Point,rise=0){
+    const v=this.pos.set(p.x,height(this.land,p.x,p.z)+rise,p.z).project(this.cam)
+    return {x:(v.x+1)*this.W*.5,y:(1-v.y)*this.H*.5}
+  }
+  pick(x:number,y:number,w:World){
+    let d=Infinity,site=-1,target=-1
+    for(const m of this.labels){
+      const t=Math.hypot(x-m.x,y-m.y)
+      if(t<16&&t<d){d=t;site=m.id}
+    }
+    if(site<0){
+      for(const a of w.actors){
+        if(!a.hp||a.kind==='deer')continue
+        const p=this.project(a,.77),t=Math.hypot(p.x-x,p.y-y)
+        if(t<Math.max(11,.8*this.W/this.width)&&t<d){d=t;target=a.id}
+      }
+      if(target<0)for(const s of this.land.sites){
+        const p=this.project(s,s.id<3?1.45:.5)
+        const t=Math.hypot(p.x-x,p.y-y)
+        if(t<Math.max(11,this.W/this.width*(s.id<3?1.9:1.05))&&t<d){site=s.id;d=t}
+      }
+    }
+    let p=this.unproject(x,y,.5)
+    for(let i=0;i<4;i++)p=this.unproject(x,y,height(this.land,p.x,p.z))
+    if(site<0&&target<0&&(Math.abs(p.x)>24||Math.abs(p.z)>16))return
+    return {p:site>=0?this.land.sites[site]:target>0?w.actors[target-1]:nearestLand(this.land,p),site,target}
+  }
+  render({w,known}:Loaded,delta:number,low:boolean){
+    const W=innerWidth,H=innerHeight
+    const px=low?Math.min(1,940/W):Math.min(1.75,Math.max(1,1500/W),Math.max(1.25,devicePixelRatio))
+    if(this.W!==W||this.H!==H||this.pixels!==px){
+      this.W=W;this.H=H;this.pixels=px
+      this.renderer.setPixelRatio(px)
+      this.renderer.setSize(W,H,false)
+      this.ink.canvas.width=W*2
+      this.ink.canvas.height=H*2
+      this.ink.setTransform(2,0,0,2,0,0)
+    }
+    const scale=1-Math.exp(-delta*9)
+    const overview=this.mode==='atlas'
+    const frame=Math.min(90,Math.max(61,43*W/Math.max(200,H-154)))
+    this.width+=((overview?frame:this.zoom*Math.max(1,W/H*.83))-this.width)*scale
+    const target=this.mode==='follow'?w.hero:this.mode==='home'?this.land.sites[0]:null
+    if(target)this.dest.set(target.x,height(this.land,target.x,target.z)+.44,target.z)
+    if(overview)this.dest.set(0,0,0)
+    this.center.lerp(this.dest,scale)
+    const ww=this.width/2,hh=ww*H/W,cam=this.cam
+    Object.assign(cam,{left:-ww,right:ww,top:hh,bottom:-hh})
+    cam.position.copy(this.center).add(offset)
+    cam.lookAt(this.center)
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    this.showHero=Math.max(0,this.showHero-delta)
+    const day=Math.sin(w.time*Math.PI/75+.27),d=clamp(day*1.38+.57,0,1)
+    this.hemi.color.copy(moon).lerp(sky,d)
+    this.hemi.intensity=1.14+d*.48
+    this.sun.color.copy(nightBlue).lerp(dayGold,d)
+    this.sun.intensity=.92+d*1.33
+    this.sun.position.set(-9+day*2,14,7).add(this.center)
+    this.sun.target.position.copy(this.center)
+    const radius=Math.max(12,Math.ceil(Math.hypot(ww,hh)*1.27))
+    const c=this.sun.shadow.camera
+    Object.assign(c,{left:-radius,right:radius,top:radius,bottom:-radius,near:.1,far:72})
+    c.updateProjectionMatrix()
+    this.renderer.shadowMap.enabled=!low
+    this.scenery.update(w,low)
+    this.cast.update(w,low)
+    this.renderer.render(this.scene,cam)
+    this.annotate(w,known,overview||this.width>34)
+  }
+  private annotate(w:World,known:number[],wide:boolean){
+    const g=this.ink
+    g.clearRect(0,0,this.W,this.H)
+    this.labels=[]
+    const dot=(x:number,y:number,r:number,fill:string,stroke='')=>{
+      g.beginPath();g.arc(x,y,r,0,2*Math.PI)
+      g.fillStyle=fill;g.fill()
+      if(stroke){g.lineWidth=1.5;g.strokeStyle=stroke;g.stroke()}
+    }
+    const hero=this.project(w.hero)
+    if(wide){
+      g.fillStyle='rgba(11,32,47,.39)'
+      g.beginPath()
+      for(let i=0;i<known.length;i++){
+        if(known[i])continue
+        const x=(i%24)*2-24,z=Math.floor(i/24)*2-16
+        for(const [dx,dz] of [[0,0],[2,0],[2,2],[0,2]]){
+          const p=this.project({x:x+dx,z:z+dz},.3)
+          if(dx===0&&dz===0)g.moveTo(p.x,p.y)
+          else g.lineTo(p.x,p.y)
+        }
+        g.closePath()
+      }
+      g.fill()
+    }
+    if(w.goal&&(w.manual||wide)){
+      g.strokeStyle='#fff3ad';g.lineWidth=2
+      g.setLineDash([3,5]);g.beginPath();g.moveTo(hero.x,hero.y)
+      for(const v of w.hero.route){const p=this.project(v);g.lineTo(p.x,p.y)}
+      g.stroke();g.setLineDash([])
+      const p=this.project(w.goal)
+      dot(p.x,p.y,8,'#ffbe3750','#ffefa1')
+    }
+    g.textAlign='center';g.textBaseline='middle'
+    g.font='bold 11px "Microsoft YaHei",sans-serif'
+    for(const s of this.land.sites){
+      const o=w.sites[s.id],highlight=s.id===w.site
+      if(!wide && (!highlight||s.id===0||w.hero.action==='gather'||w.hero.target>=0))continue
+      const p=this.project(s,s.id<3?2.7:1.4)
+      if(Math.hypot(p.x-hero.x,p.y-hero.y)<21&&!wide)continue
+      this.labels.push({...p,id:s.id})
+      const tint=highlight?'#ffe38e':!o.seen?'#faf2d1':s.id===1?'#ffb19e':'#aff3cb'
+      dot(p.x,p.y,10,o.readyAt>w.time?'#52636aaf':'#142d34eb',tint)
+      g.fillStyle=tint
+      g.fillText(!o.seen?'?':{wood:'木',herb:'草',ore:'矿',home:'家',camp:'营',ruin:'遗'}[s.kind],p.x,p.y+.5)
+    }
+    if(!wide)for(const a of w.actors){
+      if(!a.hp||a.hp===a.maxHp)continue
+      const p=this.project(a,a.kind==='wolf'?1.45:1.9)
+      g.fillStyle='#242426dd';g.fillRect(p.x-12,p.y-2,24,5)
+      g.fillStyle='#ff8b67';g.fillRect(p.x-11,p.y-1,22*a.hp/a.maxHp,3)
+    }
+    const p=this.project(w.hero,2.12)
+    if(wide)dot(hero.x,hero.y,5.3,'#fff3a5','#1c3036')
+    else{
+      const y=p.y+Math.sin(w.time*3)*1.8
+      g.beginPath();g.moveTo(p.x-5,y-6);g.lineTo(p.x,y+1);g.lineTo(p.x+5,y-6);g.lineTo(p.x,y-4)
+      g.closePath();g.strokeStyle='#54432b';g.lineWidth=2;g.stroke();g.fillStyle='#ffeb88';g.fill()
+    }
+    if(this.showHero)dot(hero.x,hero.y,12+26*(1-this.showHero),'#fff1a011','#fff1a0')
+  }
+}
