@@ -1,4 +1,4 @@
-import { Color, Group, Mesh } from 'three'
+import { Color, Group, Mesh, Quaternion, Vector3 } from 'three'
 import { IMPACT, type ModelId, type Motion } from '../../contracts/visual'
 import { part } from './forge'
 import { costume, type ActorOptions, type Style } from './style'
@@ -106,6 +106,8 @@ function biped(group:Group,style:Style,boss:boolean) {
   const a=arm(side), b=arm(-side)
   const mainHand=hand(a,side),offHand=hand(b,-side)
   const left=leg(-1),right=leg(1)
+  const inverse=new Quaternion(), neutral=new Quaternion(), anchor=new Vector3()
+  const up=new Vector3(0,1,0)
   const heft=boss?.66:1
   if(!boss && weapon==='hammer') mainHand.scale.setScalar(.47)
   return {
@@ -123,14 +125,18 @@ function biped(group:Group,style:Style,boss:boolean) {
       if(tail) tail.rotation.set(.113+.089*sin(t*4)+.436*pace+.18*impact,.16*sin(t*3.3)-sweep*.49,.07*cos(t*4))
       left.rotation.set(step*.716-.176*impact+1.164*die, -.19,.103+dodge*.339)
       right.rotation.set(-step*.716+.259*impact+1.385*die,.19,-.103-dodge*.22)
-      // 反向补偿髋的扭转和前送，让支撑脚留在地面，另一脚随出剑踏出再收回。
-      const plant = Math.max(wind,impact,sweep,block)*(1-pace)
-      for(const leg of [left,right]) {
-        const sign=leg===left?-1:1
-        leg.position.set(sign*(boss?.448:.16)-trunk.position.x*plant,
-          -hip*bob*plant, -trunk.position.z*plant+(sign===side?.12*impact:0))
-        leg.rotation.y-=trunk.rotation.y*plant
-        leg.rotation.x-=trunk.rotation.x*plant
+      // 将固定的脚位换算到髋关节局部坐标，避免扭身时腿的支点也绕髋转。
+      const plant = smooth((wind+impact+sweep+block)*1.3)*(1-pace)
+      if(plant) inverse.copy(trunk.quaternion).invert()
+      for(let sign=-1;sign<=1;sign+=2) {
+        const leg=sign===-1?left:right
+        const x=sign*(boss?.448:.16)
+        leg.position.set(x,0,0)
+        if(!plant) continue
+        const stride=sign===side?impact:0
+        anchor.set(x,hip+.075*sin(PI*stride),.15*stride).sub(trunk.position).applyQuaternion(inverse)
+        leg.position.lerp(anchor,plant)
+        leg.quaternion.slerp(neutral.setFromAxisAngle(up,sign*.19).premultiply(inverse),plant)
       }
       a.position.z=thrust*.175
       a.rotation.set(-.064+.056*breathe-.49*step*side-(boss?.86:.52)*wind-.694*impact-1.19*cheer-.22*thrust+.64*die,

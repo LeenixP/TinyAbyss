@@ -1,6 +1,13 @@
 import type { GameEvent, HitResultEvent } from '../game/types'
 import type { Cue } from './sound'
 
+/** 普攻的接触特效紧邻落空结果。只在表现副本去掉它，保留已挥出的动作。 */
+export function contactEvents(events: GameEvent[]) {
+  const missed=(e?:GameEvent)=>e?.type==='hit-result' && e.move==='basic' && e.outcome==='miss'
+  if(!events.some(missed)) return events
+  return events.filter((e,i)=>e.type!=='fx'||!missed(events[i+1]))
+}
+
 /** 受击闪白的色调：受伤红、盾挡蓝、普攻暖白、金色（暴击与反击）。 */
 export type Glow = 'hurt' | 'ward' | 'warm' | 'gold'
 

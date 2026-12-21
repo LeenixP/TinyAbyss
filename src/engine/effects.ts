@@ -350,7 +350,11 @@ function createEffect(cue:Cue,low:boolean) {
       root.add(coin);glow(0,0,0,1.1)
       updates.push(p=>{
         coin.rotation.y=amber?0:p*8
-        root.position.set(from.x+(to.x-from.x)*p,amber?.39+.14*Math.sin(Math.PI*p):.82+Math.sin(Math.PI*p)*(fx==='loot'?1.12:.26),from.z+(to.z-from.z)*p)
+        // 琥珀沿低处迅速折返，余下原时长留给触点收光，三倍速仍可辨认。
+        const travel=amber?Math.min(1,p*1.82):p
+        if(amber) coin.scale.z=2.35-1.55*Math.max(0,(p-.55)/.45)
+        const y=amber ? .39+.14*Math.sin(Math.PI*travel) : .82+Math.sin(Math.PI*p)*(fx==='loot'?1.12:.26)
+        root.position.set(from.x+(to.x-from.x)*travel,y,from.z+(to.z-from.z)*travel)
       })
       break
     }

@@ -52,6 +52,13 @@ export class Stage {
     const v=this.projection.set(x,y,z).project(this.camera)
     return {x:(v.x+1)*WIDTH/2,y:(1-v.y)*HEIGHT/2}
   }
+  dispose(){
+    this.room?.dispose()
+    this.room=undefined
+    this.sun.shadow.dispose()
+    this.renderer.dispose()
+    this.renderer.domElement.remove()
+  }
   draw(seconds:number){
     this.room?.animate(seconds,1)
     this.renderer.render(this.scene,this.camera)

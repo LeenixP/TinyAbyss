@@ -111,13 +111,18 @@ function aura(run: Run) {
 
 function lanternMesh() {
   const lamp = new T.Group()
-  lamp.position.set(0,.09,.23)
-  lamp.scale.setScalar(1.22)
+  lamp.position.set(0,.61,0)
+  lamp.scale.setScalar(1.04)
   const frame = new T.MeshStandardMaterial({ color: 0x482a19, metalness: .35, roughness: .55 })
   const flame = new T.MeshStandardMaterial({ color: 0xffdc83, emissive: 0xff751b, emissiveIntensity: 1.7 })
   const glass = new T.Mesh(new T.BoxGeometry(.23,.33,.23),flame)
   lamp.add(glass)
   const post = new T.BoxGeometry(.044,.40,.044)
+  // 托灯短柄穿过握拳，灯体高于挤在一起的剑盾。
+  const grip=new T.Mesh(post,frame)
+  grip.scale.set(1.4,1.4,1.4)
+  grip.position.y=-.47
+  lamp.add(grip)
   for (const x of [-.132,.132]) for (const z of [-.132,.132]) {
     const rail = new T.Mesh(post,frame)
     rail.position.set(x,0,z)
@@ -132,7 +137,7 @@ function lanternMesh() {
   const handle = new T.Mesh(new T.TorusGeometry(.08,.019,5,10),frame)
   handle.position.y=.28
   lamp.add(handle)
-  return {lamp,flame}
+  return {lamp,flame,lift:0}
 }
 
 function buildUnit(actor: Actor, parent: HTMLElement, id: string, run: Run, outfit?: HeroOutfit, parts: string[] = []) {
@@ -197,8 +202,10 @@ export class World {
   private entranceGrow = false
   private appliedParts = ''
   private time = 0
+  private accent = { thrust:false, recoil:0, riposte:1 }
   private shake = 0
   low = false
+  viewpoint?: {x:number;z:number}
   constructor(parent: HTMLElement) {
     this.stage = new Stage(parent)
     this.fx = new Effects(this.stage.scene)
@@ -298,6 +305,8 @@ export class World {
       if (label.age > .91) { label.el.remove(); this.labels.splice(i, 1) }
     }
     const lamp = lanternActor(run), result = run.lantern?.result
+    const light=lamp && this.views[lamp.id].lantern
+    if(light) light.lift=result==='lit'?Math.max(0,Math.min(1,run.roomTime-5)):Math.max(0,light.lift-3.5*dt)
     if (lamp && this.lampResult === 'lit' && result !== 'lit') {
       const from = {x:lamp.x,z:lamp.z}
       // 截住的火芯飞向英雄。超时则由灯手向实际得盾同伴传火。
@@ -307,7 +316,7 @@ export class World {
     }
     this.lampResult = result
     if (!events.length) return
-    const responses = responseCues(events)
+    const responses = events.some(e=>e.type==='hit-result' && e.move==='retaliate') ? responseCues(events) : null
     // 同一模拟步内按顺序配对飘字与命中结果（只读）：暴击/致命/破盾/反击单列，普通伤害可合并。
     const meta = new Map<number, { move: string; outcome: string }>()
     {
@@ -326,8 +335,8 @@ export class World {
     }
     events.forEach((e, index) => {
       if (e.type === 'fx') {
-        const cue = responses.get(index)
-        if (cue) this.fx.emit(cue.tint ? {...e,tint:cue.tint,duration:.23} : e, this.low, cue.delay)
+        const cue = responses?.get(index)
+        if (cue) this.fx.emit(cue.tint ? {...e,tint:cue.tint} : e, this.low, cue.delay)
         else if (lamp && result === 'quenched' && e.fx === 'loot' && e.from.x === lamp.x && e.from.z === lamp.z)
           this.fx.emit(e, this.low, .28)
         else this.emitCue(run, e)
@@ -550,7 +559,19 @@ export class World {
       mergeKey: p.mergeKey, lastMerge: p.born, amount: p.amount, side: p.side || heroSide, sideShifted: !!p.merged })
     return true
   }
-  draw(run: Run, victoryDisplay = false) {
+  /** 仅在独立预览的全新 Run 开始前重置表现时钟。 */
+  rewind(){
+    this.time=0
+    this.metrics.clear()
+  }
+  dispose(){
+    this.fx.clear()
+    for(const {unit,foot} of this.views){ unit.dispose(); disposeTree(foot) }
+    this.views=[]
+    this.layer.remove()
+    this.stage.dispose()
+  }
+  draw(run: Run, victoryDisplay = false, decorate?: (actor: Actor, unit: ReturnType<typeof createActor>)=>void) {
     this.sync(run)
     // 小窗口规则会改飘字字号：视口宽度变化时丢掉量过的尺寸。
     if (innerWidth !== this.lastWidth) { this.lastWidth = innerWidth; this.metrics.clear() }
@@ -558,7 +579,12 @@ export class World {
     const camera = this.stage.camera, hero = run.actors[0]
     const focus = (1 - Math.cos(Math.PI * Math.min(run.roomTime / 1.55, 1))) * .5
     camera.zoom = 1 + .22 * focus
-    camera.position.set(9 + hero.x * .48 * focus, 12.8, 15.75 + hero.z * .48 * focus)
+    if(this.viewpoint){
+      camera.position.set(this.viewpoint.x,14.6,this.viewpoint.z)
+      camera.lookAt(0,1.12,0)
+      camera.position.x+=hero.x*.48*focus
+      camera.position.z+=hero.z*.48*focus
+    }else camera.position.set(9 + hero.x * .48 * focus, 12.8, 15.75 + hero.z * .48 * focus)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     // 震动施加在场景根节点：模型与场景一起抖，血条和飘字保持稳定。
@@ -587,20 +613,29 @@ export class World {
       else if (!dead && a.action) {
         // 防御和受击仅叠加局部姿势，主手沿真实前摇与命中进度走完。
         const brace = Math.max(guard, 1-view.blockAge/BLOCK)
-        unit.pose(a.motion, a.progress, this.time + a.id*.73, brace, {
-          thrust: a.action==='basic' && (a.model==='skeleton' || a.turns%2===0),
-          recoil: ease, riposte: view.riposteAge
-        })
+        this.accent.thrust = a.action==='basic' && (a.model==='skeleton' || a.turns%2===0)
+        this.accent.recoil = ease
+        this.accent.riposte = view.riposteAge
+        unit.pose(a.motion, a.progress, this.time + a.id*.73, brace, this.accent)
         view.lastPose = a.motion
       }
       else if (!dead && a.id === 0 && view.blockAge < BLOCK) { unit.pose('block', .5 + .5 * view.blockAge / BLOCK, this.time, 0, {riposte:view.riposteAge}); view.lastPose = 'block' }
       else if (!dead && view.shoveAge < SHOVE) { unit.pose(a.id === 0 ? 'knockback' : 'hit', view.shoveAge / SHOVE, this.time); view.lastPose = a.id === 0 ? 'knockback' : 'hit' }
       else if (growing && a.id === 0 && !acting) { unit.pose('grow', run.roomTime / .5, this.time, guard); view.lastPose = 'grow' }
       else { unit.pose(a.motion, a.progress, this.time + a.id * .73, guard); view.lastPose = a.motion }
+      decorate?.(a,unit)
       if (view.lantern) {
         const lit = run.lantern?.result === 'lit'
-        const lift = lit ? Math.min(1, Math.max(0,run.roomTime-5)) : 0
-        view.lantern.lamp.position.y = .09+.42*lift
+        const lift = view.lantern.lift
+        // 抬肩时回正手腕，灯提梁跟着副手，灯芯熄灭后顺势放下。
+        const amount=lift*lift*(3-2*lift)
+        unit.sockets.offHand.parent!.rotation.x-=1.35*amount
+        unit.sockets.offHand.rotation.x+=1.35*amount
+        const {lamp}=view.lantern
+        unit.sockets.offHand.getWorldQuaternion(lamp.quaternion).invert()
+        // 立灯始终握在手心，阵亡时连柄一起朝外放倒。
+        lamp.rotateZ(dead?-a.progress*1.4:-.12*amount)
+        lamp.position.set(0,.61,0).applyQuaternion(lamp.quaternion)
         view.lantern.flame.color.setHex(lit ? 0xffdc83 : dead ? 0x423839 : 0x957151)
         view.lantern.flame.emissiveIntensity = lit ? 1.4 + lift*1.7 + .2*Math.sin(this.time*10) : 0
       }
