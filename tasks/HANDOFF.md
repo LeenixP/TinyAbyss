@@ -1,5 +1,9 @@
 # Tiny Abyss 交接
 
+## v2.0 W06 认知协议 · 2026-12-21
+
+从 27156b4 干净工作树接手，Node 24.15.0 重装依赖。用户授权仅在 v2 明确启用或测试兼容服务时访问所选端点。provider.ts、provider-usage.ts 和可选回环网关不依赖世界。定向协议测试 12 项通过。未读私人凭据，未接入收费服务。下一步对接统一候选、感知、首启与实机验证。
+
 ## v2.0 W04 实测完成 · 2026-12-21
 
 最终游戏 `4f8ace1`，原版 `6004064`，不合并、推送或发布。优先阅读[实测与停止点](../docs/reports/LIVING_WORLD.md)。Chrome 直接打开 `.tmp/v2/index.html`，原版仍是 `dist/index.html`。本地进度按文件位置存储，移走前导出 JSON。两段实录位于 `.tmp/v2/videos/`，普通截图和原始数据在同级 screenshots 与 reports。体验文件由独立源码归档 npm ci 后复建一致。

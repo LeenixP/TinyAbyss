@@ -1,0 +1,273 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { createServer, type Server } from 'node:http'
+import { once } from 'node:events'
+import { Provider, endpoint, type Think, type Transport } from '../src/living/provider'
+
+const task:Think={actor:'hero',event:'major',id:'camp-1',system:'只给一个合法选项',context:{name:'洛安'}}
+const config={mode:'standard',baseURL:'http://127.0.0.1:4321/v1/',model:'fixture',interval:1} as const
+const ok=(content='{"goal":"rest"}')=>({
+  status:200,text:JSON.stringify({choices:[{message:{content}}],usage:{total_tokens:19}})
+})
+test('根地址、版本前缀、自定义完整地址和手动路径',()=>{
+  for(const suffix of ['','/','/v1','/v1/','/v1/chat/completions','/v1/chat/completions/']){
+    assert.equal(endpoint('https://host.invalid'+suffix),'https://host.invalid/v1/chat/completions')
+  }
+  assert.equal(endpoint('https://host.invalid/team/v1/'),'https://host.invalid/team/v1/chat/completions')
+  assert.equal(endpoint('http://localhost:7001/custom/',true),'http://localhost:7001/custom/')
+  assert.throws(()=>endpoint('http://host.invalid/v1',true))
+})
+
+test('测试连接为独立最小请求，不发送世界数据，不更改配置，支持免密服务',async()=>{
+  let now=50
+  const p=new Provider(async({key,body})=>{
+    const data=JSON.parse(body)
+    assert.deepEqual(Object.keys(data).sort(),['messages','model','stream'])
+    assert.equal(data.messages[1].content,'OK')
+    assert.ok(!body.includes('洛安'))
+    assert.equal(key,'')
+    now+=311
+    return {status:200,text:JSON.stringify({model:'fixture-actual',choices:[{message:{content:'OK'}}],
+      usage:{prompt_tokens:21,completion_tokens:2,total_tokens:23}})}
+  },()=>now)
+  const result=await p.test(config)
+  assert.equal(result.model,'fixture-actual')
+  assert.match(result.message,/连接成功/)
+  assert.equal(result.ms,311)
+  assert.equal(p.config.mode,'offline')
+  assert.equal(p.stats.input,21)
+  assert.equal(p.stats.output,2)
+  assert.equal(p.stats.total,23)
+  assert.equal(p.stats.missing,0)
+  assert.equal(p.stats.remaining,30)
+  assert.equal(p.stats.calls,1)
+})
+
+test('兼容服务拒绝可选参数，仅重试一次最小请求，统计两次真实调用',async()=>{
+  let count=0
+  const p=new Provider(async({body})=>{
+    const data=JSON.parse(body)
+    if(!count++)return {status:400,text:'{"error":{"message":"unsupported parameter: temperature"}}'}
+    assert.deepEqual(Object.keys(data).sort(),['messages','model','stream'])
+    return ok()
+  })
+  p.configure(config)
+  assert.deepEqual(await p.request(task),{goal:'rest'})
+  assert.equal(p.stats.calls,2)
+  assert.equal(p.stats.failed,1)
+  assert.equal(p.stats.success,1)
+  assert.equal(p.stats.remaining,28)
+})
+
+test('连接测试中文分类，不打印错误正文、密钥或请求头',async()=>{
+  const key=randomUUID()
+  for(const [status,code,match] of [
+    [401,'unauthorized',/密钥/],[404,'model_not_found',/模型/],[404,'not_found',/地址/],
+    [402,'payment_required',/额度/],[429,'insufficient_quota',/额度/],[429,'slow_down',/限流/],
+    [500,'server_error',/服务/],[200,'',/格式/],[0,'',/跨域/]
+  ] as const){
+    const p=new Provider(async()=>{
+      if(!status)throw new TypeError(key)
+      return {status,text:JSON.stringify({error:{code,message:key}})}
+    })
+    const result=await p.test({...config,key})
+    assert.equal(result.ok,false)
+    assert.match(result.message,match)
+    assert.ok(!JSON.stringify(result).includes(key))
+  }
+})
+
+test('网页隐藏取消在途与待处理调用，前台恢复；测试期间不让游戏并发发送',async()=>{
+  const pending:Array<()=>void>=[]
+  const p=new Provider(()=>new Promise(resolve=>pending.push(()=>resolve(ok()))))
+  p.configure(config)
+  const first=p.request(task)
+  const second=p.request({...task,event:'dialogue'})
+  p.setHidden(true)
+  assert.equal(await first,null)
+  assert.equal(await second,null)
+  assert.equal(await p.request(task),null)
+  assert.equal((await p.test(config)).ok,false)
+  p.setHidden(false)
+  const check=p.test(config)
+  assert.equal(await p.request({...task,event:'dialogue'}),null)
+  assert.equal(pending.length,2)
+  pending[0]()
+  pending[1]()
+  assert.equal((await check).ok,true)
+})
+test('本地日预算跨页面恢复，无 usage 时显式标记，额度用完不阻塞本地',async()=>{
+  const values=new Map<string,string>()
+  const store={getItem:(s:string)=>values.get(s)??null,setItem:(s:string,v:string)=>{values.set(s,v)}}
+  const key=randomUUID()
+  const p=new Provider(async()=>ok(),undefined,store)
+  p.configure({...config,key,dailyCalls:1})
+  assert.ok(await p.request(task))
+  assert.equal(p.stats.today,1)
+  assert.equal(p.stats.missing,1)
+  assert.ok(!JSON.stringify([...values]).includes(key))
+  const next=new Provider(async()=>ok(),undefined,store)
+  next.configure({...config,dailyTokens:19})
+  assert.equal(await next.request(task),null)
+  assert.equal(next.state,'budget')
+  next.configure({...config,dailyCalls:1})
+  assert.equal(await next.request({...task,event:'dialogue'}),null)
+  assert.equal(next.stats.calls,0)
+})
+test('离线零请求，显式启用后按模式、角色、UTF-8 上下文预算过滤',async()=>{
+  let now=0,count=0
+  const p=new Provider(async()=>{count++;return ok()},()=>now)
+  assert.equal(await p.request(task),null)
+  for(const url of ['file:///x','http://remote.invalid','https://abc@service.invalid','https://a.invalid/?key=x']){
+    assert.throws(()=>p.configure({...config,baseURL:url}))
+  }
+  assert.throws(()=>p.configure({...config,contextBudget:200}))
+  p.configure({...config,mode:'dialogue',contextBudget:1024})
+  assert.equal(await p.request(task),null)
+  assert.equal(await p.request({...task,event:'dialogue',actor:'merchant'}),null)
+  assert.equal(await p.request({...task,event:'dialogue',context:'字'.repeat(500)}),null)
+  assert.equal(count,0)
+  assert.deepEqual(await p.request({...task,event:'dialogue'}),{goal:'rest'})
+  now+=1000
+  for(const mode of ['economy','standard','immersive'] as const){
+    p.configure({...config,mode,allowNPC:true})
+    for(const event of ['major','discovery','plan'] as const){
+      const result=await p.request({...task,event,actor:'merchant'})
+      const expected=event==='major'||(event==='discovery'&&mode!=='economy')||mode==='immersive'
+      assert.equal(!!result,expected)
+      now+=1000
+    }
+  }
+  assert.equal(count,7)
+})
+
+test('兼容请求不含多余字段，重复合并，限频限额跨切换保持，密钥不出现在状态里',async()=>{
+  let now=0
+  const calls:Parameters<Transport>[0][]=[]
+  const key=randomUUID()
+  const p=new Provider(async request=>{calls.push(request);return ok()},()=>now)
+  p.configure({...config,key,hourly:2,temperature:.6,maxTokens:256})
+  const first=p.request(task)
+  assert.equal(first,p.request(task))
+  assert.deepEqual(await first,{goal:'rest'})
+  assert.equal(calls[0].url,'http://127.0.0.1:4321/v1/chat/completions')
+  assert.ok(calls[0].key===key)
+  assert.ok(!JSON.stringify(p).includes(key)&&!p.status.includes(key))
+  assert.deepEqual(JSON.parse(calls[0].body),{
+    messages:[{role:'system',content:task.system},{role:'user',content:JSON.stringify(task.context)}],
+    model:'fixture',temperature:.6,max_tokens:256,stream:false
+  })
+  assert.equal(await p.request({...task,id:'next'}),null)
+  now+=1500
+  p.configure({...config,hourly:2,modernLimit:true,model:'fixture-2'})
+  await p.request(task)
+  assert.equal(calls[1].key,'')
+  assert.ok(JSON.parse(calls[1].body).max_completion_tokens)
+  now+=1600
+  assert.equal(await p.request(task),null)
+  assert.equal(p.stats.total,38)
+  assert.equal(calls.length,2)
+  now+=3600000
+  assert.ok(await p.request(task))
+})
+
+test('队列单飞，取消时释放所有等待者，切换模型后旧响应失效',async()=>{
+  let now=0
+  const waiting:Array<()=>void>=[]
+  const p=new Provider(()=>new Promise(resolve=>waiting.push(()=>resolve(ok()))),()=>now)
+  p.configure({...config,allowNPC:true})
+  const first=p.request(task)
+  now+=1000
+  const next=p.request({...task,actor:'merchant'})
+  assert.equal(waiting.length,1)
+  waiting[0]()
+  assert.ok(await first)
+  assert.equal(waiting.length,2)
+  const later=p.request({...task,id:'later'})
+  p.configure({...config,model:'other'})
+  assert.equal(await next,null)
+  assert.equal(await later,null)
+  waiting[1]()
+  assert.equal(waiting.length,2)
+  now+=1100
+  const switched=p.request(task)
+  waiting[2]()
+  assert.deepEqual(await switched,{goal:'rest'})
+})
+
+test('错误 JSON、空选择、限流、断网与回显密钥均回退，退避后只处理新事件',async()=>{
+  const key=randomUUID()
+  const escaped=key.split('').map(c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')).join('')
+  for(const response of [
+    {status:429,text:'',retry:120},{status:200,text:'!'},{status:200,text:'{"choices":[]}'},
+    ok('wrong'),ok('[]'),ok('{"message":"'+escaped+'"}'),null
+  ]){
+    let now=0,count=0
+    const p=new Provider(async()=>{
+      if(count++)return ok()
+      if(!response)throw new Error('模拟断网')
+      return response
+    },()=>now)
+    p.configure({...config,key})
+    assert.equal(await p.request(task),null)
+    now+=response?.status===429?90000:2000
+    assert.equal(await p.request(task),null)
+    assert.equal(count,1)
+    assert.ok(!p.status.includes(key))
+    now+=121000
+    assert.ok(await p.request(task))
+  }
+})
+
+test('超时终止传输，暂停策略需重新应用，世界可继续使用本地决策',async()=>{
+  let now=0,aborted=false
+  const p=new Provider(({signal})=>new Promise(()=>signal.addEventListener('abort',()=>aborted=true)),()=>now)
+  p.configure({...config,timeout:1,fallback:'suspend'})
+  assert.equal(await p.request(task),null)
+  assert.equal(aborted,true)
+  now+=3600000
+  assert.equal(await p.request(task),null)
+  assert.match(p.status,/暂停/)
+})
+
+async function listen(server:Server){
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const address=server.address()
+  if(!address||typeof address==='string')throw Error()
+  return 'http://127.0.0.1:'+address.port+'/v1'
+}
+test('本地网关仅转发通过鉴权的固定端点，屏蔽上游密钥与错误正文',async t=>{
+  const {createGateway}=await import(new URL('../tools/living-gateway.mjs',import.meta.url).href)
+  const key=randomUUID(),token=randomUUID()
+  let calls=0,authorized=false
+  const upstream=createServer(async(req,res)=>{
+    calls++
+    authorized=req.headers.authorization==='Bearer '+key&&req.url==='/v1/chat/completions'
+    if(calls===2){res.writeHead(429);res.end(key);return}
+    if(calls===3){res.end(ok(JSON.stringify({message:key})).text);return}
+    res.end(ok().text)
+  })
+  const baseURL=await listen(upstream)
+  const gateway=createGateway({baseURL,key,token})
+  t.after(()=>{upstream.close();gateway.close()})
+  const url=await listen(gateway)+'/chat/completions'
+  const headers={'content-type':'application/json',origin:'null',authorization:'Bearer '+token}
+  const body=JSON.stringify({model:'fixture',messages:[{role:'system',content:'只输出 JSON'},
+    {role:'user',content:'{}'}],max_tokens:120,temperature:.4,stream:false})
+  const options={method:'POST',headers,body}
+  const cors=await fetch(url,{method:'OPTIONS',headers:{origin:'null'}})
+  assert.equal(cors.status,204)
+  assert.ok(cors.headers.get('access-control-allow-headers')?.toLowerCase().includes('authorization'))
+  assert.equal((await fetch(url,{...options,headers:{...headers,origin:'https://foreign.invalid'}})).status,403)
+  assert.equal((await fetch(url,{...options,headers:{...headers,authorization:''}})).status,403)
+  assert.equal((await fetch(url,{...options,body:JSON.stringify({...JSON.parse(body),tools:[]})})).status,400)
+  assert.equal(calls,0)
+  assert.equal(await (await fetch(url,options)).text(),ok().text)
+  assert.ok(authorized)
+  const fail=await fetch(url,options)
+  assert.equal(fail.status,429)
+  assert.ok(!(await fail.text()).includes(key))
+  assert.ok(!(await (await fetch(url,options)).text()).includes(key))
+})

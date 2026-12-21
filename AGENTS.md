@@ -6,6 +6,6 @@
 - [架构](docs/architecture/ARCHITECTURE.md)和[接口](docs/architecture/API.md)约束 `src/contracts/`、`src/engine/` 与 `tools/build.mjs`。未经授权禁止破坏性重构。兼容修复需附复现和回归。新模型优先组合已有部件。
 - `src/game/`、`src/ui/`、主入口、会话和工具遵守固定步进、存档校验、HUD 组件与命名契约。核心变动先写测试。模拟不读 DOM、系统时间或 Math.random，独占伤害结算。渲染只消费事件。
 - 扩展按[内容](docs/development/CONTENT_GUIDE.md)和[美术](docs/development/ART_GUIDE.md)指南小批实施。保留 ID、规则分派与旧档。基准在 `tests/fixtures/`，确认变化后才更新。[普通截图和实验](docs/development/STORAGE.md)写入 `.tmp/`。
-- 必须保留 Chrome 双击单文件运行。禁止运行时 fetch、外部字体、CDN、外置模块、服务器依赖及安全开关。第三方素材记录来源与许可。
+- 必须保留 Chrome 双击单文件运行。默认完全断网。仅 v2 玩家主动测试连接或明确启用智慧增强后，允许协议适配层向玩家选定的兼容接口发请求，禁止重定向或从模型执行代码。配置与进度隔离，测试用本地模拟服务，不读取私人凭据。其余路径禁止运行时 fetch、外部字体、CDN、外置模块、服务器依赖及安全开关。第三方素材记录来源与许可。
 - Node.js 24 下从干净源码 `npm ci`。依次执行 `npm run check`、`npm run validate`、`npm test`、`npm run examples`、`npm run build`、`npm run test:offline`。画面变动另跑 `npm run test:visual` 并看实拍。工坊用 `npm run studio`。详见[测试指南](docs/development/TESTING.md)和[发版流程](docs/development/RELEASE.md)。
 - 每阶段更新 CURRENT 与 HANDOFF，记录真实结果、风险和下一步。检查暂存差异与 `git diff --cached --check`，用简洁英文 `type(scope): verb …` 建立单一职责本地检查点并复核身份。不得混入私人存档、临时产物或他人改动。推送、打发布标签和发布需另行授权。
