@@ -47,9 +47,11 @@ export class Duel implements Encounter {
   private blockedBy=0
   private setup=0
   private reacted=false
+  get sidestepping(){ return this.flank!==null }
 
   constructor(seed:number,hero:string,readonly formation:Formation,readonly strategy:Strategy,rule:RuleId='normal'){
-    if(!validSeed(seed)||!formations.includes(formation)||!strategies.includes(strategy)) throw Error('试验配置无效')
+    if(!validSeed(seed)||!['knight','priest'].includes(hero)||!['normal','hard'].includes(rule)||
+        !formations.includes(formation)||!strategies.includes(strategy)) throw Error('试验配置无效')
     const r=this.run=createRun(seed,hero,'default',rule,false,undefined,6)
     start(r)
     this.archer=r.actors.find(a=>a.id>1 && a.model==='skeleton')!
@@ -68,24 +70,36 @@ export class Duel implements Encounter {
     if(this.formation==='original') {
       const events=step(r)
       this.reason='规则 6 · 就近接敌'
-      this.intentTarget=r.actors[0].target
+      this.intentTarget=r.clearedAt===null ? r.actors[0].target : 0
       return events
     }
-    if(r.queued>=0 && !r.actors[0].action) {
+    const h=r.actors[0],manual=r.queued,turns=h.turns
+    if(manual>=0 && !h.action) {
       this.flank=null
+      this.intentTarget=0
       this.reason='优先执行手动技能'
     }
     const events=advanceBattle(r,this)
-    if(!this.archer.hp){
+    if(manual>=0 && h.turns!==turns && h.action===skillsFor(r.classId,6)[manual]?.id){
+      this.flank=null
+      this.intentTarget=h.target
+      this.reason='执行手动技能'
+    }
+    if(!this.archer.hp || r.clearedAt!==null){
       this.stage='spent'
       this.committed=false
       this.flank=null
+      this.withdraw=null
     }
     if(!r.actors[this.intentTarget]?.hp) {
       this.intentTarget=0
       this.reason='目标倒下，重新观察'
     }
-    if(r.clearedAt!==null) this.bolt=null
+    if(r.clearedAt!==null){
+      this.bolt=null
+      this.intentTarget=0
+      this.reason=r.actors[0].hp?'已清场':'战败'
+    }
     return events
   }
 
@@ -251,7 +265,9 @@ export class Duel implements Encounter {
         d.step()
       }
     }
-    for(const [frame,kind,n] of c.commands){
+    for(const command of c.commands){
+      if(!Array.isArray(command)||command.length!==3) throw Error('试验指令无效')
+      const [frame,kind,n]=command
       seek(frame)
       if(kind==='auto' && (n===0||n===1)) d.setAuto(!!n)
       else if(kind!=='queue'||!Number.isInteger(n)||!d.queue(n)) throw Error('试验指令无效')
