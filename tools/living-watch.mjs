@@ -1,6 +1,10 @@
 import {chromium} from 'playwright-core'
 import {pathToFileURL} from 'node:url'
-import {writeFile,rename} from 'node:fs/promises'
+import {writeFile,stat} from 'node:fs/promises'
+import {readdirSync} from 'node:fs'
+import {spawn} from 'node:child_process'
+import {homedir} from 'node:os'
+import path from 'node:path'
 import assert from 'node:assert/strict'
 
 const small=process.argv.includes('--small')
@@ -10,10 +14,47 @@ const build=process.argv.includes('--build')
 const village=build||process.argv.includes('--village')
 const name=build?'house-480-1x':village?(small?'fair-320-4x':'fair-480-1x'):small?'oracle-320-4x':'oracle-480-1x'
 const duration=build?248:village?(small?474:1815):small?605:315
+// Playwright 自带的录制器把相邻两帧的间隔四舍五入到 1/25 秒，采集帧率不是 25 帧/秒时录像会整体变快或变慢。
+// 这里直接取浏览器的投屏帧，按时间戳累计补帧，录像时长与真实运行一致。
+function ffmpegPath(){
+  const base=process.env.PLAYWRIGHT_BROWSERS_PATH||path.join(process.env.LOCALAPPDATA||path.join(homedir(),'AppData','Local'),'ms-playwright')
+  const rev=readdirSync(base).find(d=>d.startsWith('ffmpeg-'))
+  if(!rev)throw new Error('找不到 Playwright 自带的 ffmpeg：'+base)
+  return path.join(base,rev,process.platform==='win32'?'ffmpeg-win64.exe':process.platform==='darwin'?'ffmpeg-mac':'ffmpeg-linux')
+}
+async function startRecording(page,file){
+  const {width,height}=size
+  const ff=spawn(ffmpegPath(),['-loglevel','error','-f','image2pipe','-avioflags','direct','-fpsprobesize','0','-probesize','32','-analyzeduration','0','-c:v','mjpeg','-i','pipe:0','-y','-an','-r','25','-c:v','vp8','-qmin','0','-qmax','50','-crf','8','-deadline','realtime','-speed','8','-b:v','1M','-threads','1','-vf','pad='+width+':'+height+':0:0:gray,crop='+width+':'+height+':0:0',file],{stdio:['pipe','ignore','ignore']})
+  const client=await page.context().newCDPSession(page)
+  let first=0,written=0,lastFrame=null,queue=Promise.resolve()
+  const push=buf=>{queue=queue.then(()=>new Promise(done=>ff.stdin.write(buf,done)))}
+  client.on('Page.screencastFrame',({data,metadata,sessionId})=>{
+    const ts=metadata.timestamp
+    if(!first)first=ts
+    const index=Math.round((ts-first)*25),buf=Buffer.from(data,'base64')
+    // 投屏比 25 帧/秒快时，同一个时间槽只保留先到的画面；慢时用上一帧补齐空槽。
+    if(index>=written){
+      if(lastFrame)for(let i=written;i<index;i++)push(lastFrame)
+      push(buf);lastFrame=buf;written=index+1
+    }
+    client.send('Page.screencastFrameAck',{sessionId}).catch(()=>{})
+  })
+  await client.send('Page.startScreencast',{format:'jpeg',quality:80,everyNthFrame:1})
+  return async()=>{
+    await client.send('Page.stopScreencast').catch(()=>{})
+    // 收尾最多再补 5 秒，避免两套时钟不一致时拖出长尾。
+    const end=Math.min(written+125,Math.round((Date.now()/1000-first)*25))
+    if(lastFrame)for(let i=written;i<end;i++)push(lastFrame)
+    await queue
+    ff.stdin.end()
+    await new Promise(done=>ff.on('close',done))
+  }
+}
 const browser=await chromium.launch({channel:'chrome',headless:true,
   ignoreDefaultArgs:['--enable-unsafe-swiftshader','--allow-file-access-from-files','--disable-web-security']})
 try{
-  const p=await browser.newPage({offline:true,viewport:size,recordVideo:{dir:dir+'/videos',size}})
+  const p=await browser.newPage({offline:true,viewport:size})
+  const stopRecording=await startRecording(p,dir+'/videos/'+name+'.webm')
   const errors=[],events=[],samples=[]
   p.on('pageerror',e=>errors.push(e.message))
   p.on('request',r=>{if(!r.url().startsWith(root))errors.push(r.url())})
@@ -52,9 +93,9 @@ try{
     }
     await p.waitForTimeout(500)
   }
-  const video=p.video()
   await p.close()
-  await rename(await video.path(),dir+'/videos/'+name+'.webm')
+  await stopRecording()
+  assert.ok((await stat(dir+'/videos/'+name+'.webm')).size>100000,'录像应已写入')
   await writeFile(dir+'/reports/'+name+'.json',JSON.stringify({samples,events,errors}))
   assert.deepEqual(errors,[])
   assert.ok(samples.every(r=>!r.overflow))

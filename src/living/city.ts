@@ -1,4 +1,4 @@
-import {dist,insideWorld,CITY_CENTER,QIMU_CENTER,CITY_WALL_RADIUS,type Point} from './map'
+import {dist,insideWorld,CITY_CENTER,CITY_KEEP_OFFSET,QIMU_CENTER,CITY_WALL_RADIUS,type Point} from './map'
 export {CITY_CENTER,QIMU_CENTER,CITY_WALL_RADIUS,CITY_GATE_HALF,CITY_WALL_SEGMENTS} from './map'
 import type {World} from './adventure'
 export const cityPoint=():Point=>({x:CITY_CENTER.x,z:CITY_CENTER.z})
@@ -38,7 +38,7 @@ export function cityFacilityPoint(kind:CityFacility):Point{
   const c=CITY_CENTER
   const off:Record<CityFacility,[number,number]>={
     wall:[0,0],gate:[-CITY_WALL_RADIUS,0],tower:[0,4.0],houses:[-2.2,-1.9],granary:[2.5,-1.2],
-    fields:[-6.6,2.0],workshop:[.4,-2.9],market:[-1.9,1.9],keep:[1.4,.4]
+    fields:[-6.6,2.0],workshop:[.4,-2.9],market:[-1.9,1.9],keep:CITY_KEEP_OFFSET
   }
   const [dx,dz]=off[kind]
   return {x:c.x+dx,z:c.z+dz}

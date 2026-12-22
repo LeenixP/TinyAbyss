@@ -31,9 +31,11 @@ export const QIMU_SPOTS=[
   {kind:'stall',x:-30.6,z:3.4,r:.9},{kind:'stall',x:-36.0,z:3.4,r:.9},{kind:'sign',x:-35.6,z:1.0,r:.3}
 ] as const
 export const CITY_WALL_RADIUS=5.2,CITY_GATE_HALF=.34,CITY_WALL_SEGMENTS=32
+/** 城守厅落点（相对城心）：设施位置与通行障碍共用一份，城心保持为可站立的广场。 */
+export const CITY_KEEP_OFFSET:[number,number]=[2.3,1.0]
 /** 望河城建筑占地（相对城心）：与建筑模型的外接尺寸一致，角色绕行而不是穿墙。 */
 export const CITY_OBSTACLES=[
-  [-3.15,-2.15,.95],[-1.25,-1.55,.95],[2.5,-1.2,1.25],[.4,-2.9,1.2],[-1.9,1.9,1.35],[1.4,.4,1.6],[0,4.0,1.0],
+  [-3.15,-2.15,.95],[-1.25,-1.55,.95],[2.5,-1.2,1.25],[.4,-2.9,1.2],[-1.9,1.9,1.35],[CITY_KEEP_OFFSET[0],CITY_KEEP_OFFSET[1],1.6],[0,4.0,1.0],
   [-5.2,1.3,.6],[-5.2,-1.3,.6]
 ] as const
 export const TRIBE_CAMP_SITE=17

@@ -14,6 +14,7 @@ import { tribeScenery } from './scenery-tribe'
 import { qimuScenery } from './scenery-qimu'
 import { cityScenery } from './scenery-city'
 import { CITY_CENTER } from './map'
+import { cityFacilityPoint } from './city'
 import { facilityPoint } from './tribe'
 
 // 飞鸟：七只小鸟在世界上空盘旋，白天出现，夜里归巢。每只鸟两片翅膀，共用一个实例批次。
@@ -147,12 +148,12 @@ export function createScenery(scene:T.Scene, land:Land, mood:{storm:{value:numbe
   const city=cityScenery(root,land)
   const qimu=qimuScenery(root,land)
   const flock=birds(root)
-  const c0=CITY_CENTER,watch=facilityPoint(land,'watch')
+  const c0=CITY_CENTER,watch=facilityPoint(land,'watch'),keepAt=cityFacilityPoint('keep')
   const banners=flags(root,[
     {x:c0.x-5.2,y:ground(land,c0.x-5.2,c0.z)+4.72,z:c0.z+1.3,col:0xa44836,len:.95},
     {x:c0.x-5.2,y:ground(land,c0.x-5.2,c0.z)+4.72,z:c0.z-1.3,col:0xa44836,len:.95},
-    {x:c0.x+2.3,y:ground(land,c0.x+1.4,c0.z)+3.22,z:c0.z+1.26,col:0x3f6d96,len:.9},
-    {x:c0.x+.5,y:ground(land,c0.x+1.4,c0.z)+3.22,z:c0.z+1.26,col:0x3f6d96,len:.9},
+    {x:keepAt.x+.9,y:ground(land,keepAt.x,keepAt.z)+3.22,z:keepAt.z+.86,col:0x3f6d96,len:.9},
+    {x:keepAt.x-.9,y:ground(land,keepAt.x,keepAt.z)+3.22,z:keepAt.z+.86,col:0x3f6d96,len:.9},
     {x:watch.x,y:ground(land,watch.x,watch.z)+6.52,z:watch.z-.1,col:0xd84832,len:1.1}
   ])
   const wonders=divineFx(root,land,mood,shake,calm),terrain=causeways(root,land)

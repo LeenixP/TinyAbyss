@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld,step} from '../src/living/adventure'
 import {cast} from '../src/living/divine'
-import {makeLand,dist,walkable,route,KNOWN_CELLS,type Point} from '../src/living/map'
+import {makeLand,dist,walkable,route,KNOWN_CELLS,CITY_OBSTACLES,type Point} from '../src/living/map'
 import {encode,restore} from '../src/living/save'
 import {CITY_FACILITIES,CITY_FACILITY_NAMES,CITY_CENTER,CITY_WALL_RADIUS,GUARD_SLOTS,NEUTRAL_SLOTS,cityPoint,cityFacilityPoint,cityCaps,damageCity,relationBetween,changeRelation,bumpFavor,qimuPoint} from '../src/living/city'
 
@@ -29,6 +29,13 @@ test('望河城有固定守卫与七类中立单位、城墙阻挡且只经城�
   assert.equal(relationBetween(w,'valley','free'),'neutral')
   // 城墙阻挡，城门可通行，城内踏勘点可达
   const c=cityPoint()
+  assert.equal(walkable(l,c.x,c.z),true,'城心应可站立')
+  const facilityPoints=(['gate','tower','houses','granary','workshop','market','keep'] as const).map(k=>cityFacilityPoint(k))
+  for(const [dx,dz,r] of CITY_OBSTACLES){
+    const p={x:CITY_CENTER.x+dx,z:CITY_CENTER.z+dz}
+    assert.ok(facilityPoints.some(f=>dist(f,p)<=r+.8),'建筑占地应与设施落点一致')
+    assert.ok(dist(c,p)>r+.5,'城心应与建筑保持距离')
+  }
   const west={x:c.x-CITY_WALL_RADIUS,z:c.z},north={x:c.x,z:c.z+CITY_WALL_RADIUS}
   assert.equal(walkable(l,north.x,north.z),false,'城墙应阻挡')
   assert.equal(walkable(l,west.x,west.z),true,'城门应可通行')

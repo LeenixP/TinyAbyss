@@ -97,6 +97,8 @@ export function bindRelief(root:T.Group,l:Land,lawn:T.Mesh,grass:T.Mesh){
     // 缓动结束后重算法线，再按坡度补裸岩、按高度补雪线、按深度压暗谷底。
     function settle(){
       if(!base)return
+      // 缓动用的起止数组用完即放，下一笔再分配。
+      from=new Float32Array(0);to=new Float32Array(0)
       mesh.geometry.computeVertexNormals()
       if(grassy)return
       const n=mesh.geometry.attributes.normal

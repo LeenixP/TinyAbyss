@@ -192,7 +192,7 @@ const frames:Partial<Record<CityFacility,[number,number,number,number]>>={
 }
 const ARTISAN=NEUTRAL_SLOTS.find(s=>s.role==='artisan')!.id
 // 街道：路灯沿主街与广场边缘布置，避开建筑与守卫岗位。
-const LAMPS=[[-4.4,1.3],[-4.4,-1.3],[-3.0,3.0],[-.7,3.0],[.2,1.9],[3.7,.2],[-1.1,-3.8],[2.3,3.1]]
+const LAMPS=[[-4.4,1.3],[-4.4,-1.3],[-3.0,3.0],[-.7,3.0],[.2,1.9],[3.95,.2],[-1.1,-3.8],[2.3,3.1]]
 
 // 库存：粮仓的粮袋、工坊的木料矿石、市场的货箱与钱箱，数量跟随城市储备。
 function stock(m:Masonry,land:Land,food:number,logs:number,ore:number,goods:number,coins:number){
@@ -264,8 +264,13 @@ export function cityScenery(root:T.Group,land:Land){
     return {kind,x:p.x,z:p.z,mesh,glow,wreck,frame}
   })
   // 炊烟：两户民居、城守厅与工坊各一缕；工坊只在真的开工时冒烟。
-  const stacks=[...([[-.95,-.25,2.58],[.95,.35,2.66],[1.4,.4,3.52]] as const).map(([x,z,y])=>({x:c.x-2.2+x,z:c.z-1.9+z,y:ground(land,c.x-2.2+x,c.z-1.9+z)+y,work:false})),
-    {x:c.x+.4+.52,z:c.z-2.9-.2,y:ground(land,c.x+.4,c.z-2.9)+2.78,work:true}]
+  const hp=cityFacilityPoint('houses'),kp=cityFacilityPoint('keep'),wp=cityFacilityPoint('workshop')
+  const stacks=[
+    {x:hp.x-.95,z:hp.z-.25,y:ground(land,hp.x-.95,hp.z-.25)+2.58,work:false},
+    {x:hp.x+.95,z:hp.z+.35,y:ground(land,hp.x+.95,hp.z+.35)+2.66,work:false},
+    {x:kp.x-.72,z:kp.z-.3,y:ground(land,kp.x,kp.z)+3.52,work:false},
+    {x:wp.x+.52,z:wp.z-.2,y:ground(land,wp.x,wp.z)+2.78,work:true}
+  ]
   const smoke=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:0xfff4d8,transparent:true,opacity:.36,depthWrite:false}),stacks.length*4)
   smoke.frustumCulled=false
   smoke.visible=false
