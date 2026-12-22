@@ -11,6 +11,7 @@ const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(x,max))
 const offset=new T.Vector3(.36,1.18,1).normalize().multiplyScalar(68)
 const dayGold=new T.Color(0xffedd2),nightBlue=new T.Color(0xb1caff)
 const sky=new T.Color(0xfff9e6),moon=new T.Color(0xadc8fc),stormTint=new T.Color(0xff9a5c)
+const duskSun=new T.Color(0xff9d5c),duskSky=new T.Color(0xffc9a8)
 type Mode='follow'|'home'|'free'|'atlas'|'watch'
 export class View {
   readonly renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
@@ -31,6 +32,7 @@ export class View {
   private H=0
   private labels:{x:number,y:number,id:number}[]=[]
   private showHero=0
+  private night=-1
   // 神力引起的天光与震动：storm 压暗并染暖，flash 瞬间提亮，jolt 驱动镜头震动。
   readonly mood={storm:{value:0},flash:{value:0}}
   private jolt=0
@@ -77,6 +79,8 @@ export class View {
     this.draft=[]
   }
   clearDraft(){this.draft=[]}
+  /** 镜头当前对准的地面点，供环境音按位置调整。 */
+  get aimed(){return this.dest}
   focus(mode:Mode){
     if(this.mode==='atlas'||this.mode==='home'||mode==='home'||this.zoom>26)this.zoom=14
     this.framedPlots=-1
@@ -330,6 +334,11 @@ export class View {
     this.hemi.intensity=1.14+d*.48
     this.sun.color.copy(nightBlue).lerp(dayGold,d)
     this.sun.intensity=.92+d*1.33
+    // 晨昏：太阳接近地平线时染暖并略微压低；夜里保持偏冷的月光。
+    const warm=Math.exp(-day*day/.05)
+    this.sun.color.lerp(duskSun,warm*.55)
+    this.hemi.color.lerp(duskSky,warm*.35)
+    this.sun.intensity*=1-.18*warm
     const storm=this.mood.storm.value,flash=this.mood.flash.value
     this.hemi.intensity*=1-.36*storm
     this.sun.intensity*=1-.3*storm
@@ -345,6 +354,9 @@ export class View {
     this.renderer.shadowMap.enabled=!low
     this.scenery.update(w,low)
     this.cast.update(w,low,this.mode==='watch'?this.watchId:-1)
+    // 页面背景随昼夜变暗，只影响世界之外的留白，不盖住场景。
+    const night=Math.round((1-d)*10)/10
+    if(night!==this.night){this.night=night;document.body.style.setProperty('--night',String(night*.74))}
     this.renderer.render(this.scene,cam)
     if(document.body.classList.contains('cinema'))return
     this.annotate(w,known,overview||this.width>34)

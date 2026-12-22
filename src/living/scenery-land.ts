@@ -513,24 +513,39 @@ export function nightLights(land:Land){
     points.push(x+i*2.46,1.45,z+s*1.24)
     phases.push(-1)
   }
+  // 白天在河岸芦苇间巡飞的蜻蜓，相位取 -2 到 -1.5 之间。
+  for(let i=0;i<30;i++){
+    const z=r()*58-29,side=r()>.5?1:-1
+    points.push(river(land,z)+side*(1.7+r()*.9),.55+r()*.3,z)
+    phases.push(-2+r()*.49)
+  }
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
   geometry.setAttribute('phase',new T.Float32BufferAttribute(phases,1))
-  const time={value:0},brightness={value:0}
+  const time={value:0},brightness={value:0},noon={value:1}
   const material=new T.ShaderMaterial({
-    uniforms:{time,brightness},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{time,brightness,noon},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`
       uniform float time;
+      uniform float noon;
       attribute float phase;
       varying float shine;
+      varying float kind;
       void main(){
         vec3 p=position;
         float scale=340.;
-        shine=phase< -1.?0.:.86;
+        shine=phase< -1.5?0.:.86;
+        kind=0.;
         if(phase>=0.){
           p+=vec3(.83*cos(time+phase),.41*sin(time*1.8+phase),.9*sin(time*.61+phase));
           shine=.17+.53*smoothstep(.22,.93,sin(time*2.1+phase));
           scale=95.;
+        }else if(phase<-1.5){
+          float a=phase*40.;
+          p+=vec3(.9*cos(time*1.7+a),.22*sin(time*2.9+a),.9*sin(time*1.3+a*1.7));
+          shine=noon*(.55+.45*sin(time*5.3+a));
+          scale=62.;
+          kind=1.;
         }
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
         gl_PointSize=max(3.,scale*projectionMatrix[0][0]);
@@ -539,13 +554,15 @@ export function nightLights(land:Land){
     fragmentShader:`
       uniform float brightness;
       varying float shine;
+      varying float kind;
       void main(){
         vec2 delta=gl_PointCoord-.5;
         float d=dot(delta,delta);
         vec3 col=vec3(1.,.73,.26)*exp(-d*18.)+vec3(.88,.93,.49)*exp(-d*225.);
-        gl_FragColor=vec4(col,shine*brightness);
+        if(kind>.5)col=vec3(.55,.9,1.)*exp(-d*26.)+vec3(1.)*exp(-d*300.);
+        gl_FragColor=vec4(col,shine*(kind>.5?1.:brightness));
       }
     `
   })
-  return {mesh:new T.Points(geometry,material),time,brightness}
+  return {mesh:new T.Points(geometry,material),time,brightness,noon}
 }

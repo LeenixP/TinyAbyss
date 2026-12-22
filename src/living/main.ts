@@ -1,16 +1,19 @@
-import { makeLand, KNOWN_CELLS, STROKE_RADII, STROKE_STRENGTHS } from './map'
-import { createWorld, step, DT } from './adventure'
+import { makeLand, regionAt, river, KNOWN_CELLS, STROKE_RADII, STROKE_STRENGTHS, type Land } from './map'
+import { createWorld, step, DT, type World } from './adventure'
 import { answer, readOracle, setFrequency, toggleNotifications } from './oracle'
 import { Provider } from './provider'
 import { Wisdom } from './provider-ui'
 import { Cognition } from './cognition'
 import { OpenAICompatibleProvider } from './compatible'
 import { Sound } from '../engine/sound'
+import { Soundscape } from './soundscape'
+import { CITY_CENTER } from './city'
+import { campPoint } from './tribe'
 import { restore, encode, chart, KEY, MAX_SAVE_BYTES, Session, type Loaded } from './save'
 import { markdown } from './chronicle'
 import { Vault } from './vault'
 import { View } from './view'
-import { aimStroke, cast, invalidTarget, powers, strokePower, unavailable, type Power } from './divine'
+import { aimStroke, cast, invalidTarget, powers, strikes, strokePower, unavailable, type Power } from './divine'
 import { rune,tints } from './powers-ui'
 import { setup, update, contents, el, text, icon, frequency, refreshOracle, type Tab } from './hud'
 
@@ -28,6 +31,8 @@ game.id??=crypto.randomUUID()
 chart(game.known,game.w.hero)
 setup()
 const sound=new Sound()
+const soundscape=new Soundscape()
+const audioPrefs={volume:.6,ambient:true,events:true}
 const view=new View(game.land,game.w.hero)
 const dialog=document.querySelector('dialog')!
 const file=el('file') as HTMLInputElement
@@ -78,10 +83,16 @@ if(!capture)try{
   const settings=JSON.parse(local()?.getItem(preference)??'null')
   if(settings?.low===true)low=true
   if(settings?.calm===true)calm=true
+  if(typeof settings?.volume==='number'&&settings.volume>=0&&settings.volume<=1)audioPrefs.volume=settings.volume
+  if(typeof settings?.ambient==='boolean')audioPrefs.ambient=settings.ambient
+  if(typeof settings?.events==='boolean')audioPrefs.events=settings.events
   if([1,2,4].includes(settings?.speed))speed=settings.speed
   text('speed',speed+'×')
 }catch{/* 偏好损坏时仍能继续当前冒险。 */}
 view.calm=calm
+soundscape.volume=audioPrefs.volume
+soundscape.ambientOn=audioPrefs.ambient
+soundscape.eventsOn=audioPrefs.events
 let prev=0,rendered=0,lastSave=0,acc=0,dirty=true,hintTimer=0
 const samples:number[]=[],intervals:number[]=[]
 function hint(msg:string){
@@ -110,7 +121,7 @@ function panel(name:Tab){
   if(view.aiming)target(null)
   const changed=name!==tab
   tab=name
-  contents(name,game,low,sound.enabled,session.status,calm)
+  contents(name,game,low,{on:sound.enabled,...audioPrefs},session.status,calm)
   if(name==='backup'){
     text('storage-status',session.status==='ok'?'浏览器每 2 秒自动保存，手动档另存一份。':
       session.status==='conflict'?'另一窗口正在保存，请导出或重载。':
@@ -289,7 +300,10 @@ function command(key:string,choiceId?:string){
     case 'showmap':view.focus('atlas');close();break
     case 'hero':case 'follow':view.focus('follow');close();break
     case 'locate':case 'showhome':view.focus('home');close();break
-    case 'audio':sound.setEnabled(!sound.enabled);sound.play('coin');panel('settings');break
+    case 'audio':sound.setEnabled(!sound.enabled);soundscape.setEnabled(sound.enabled);sound.play('coin');panel('settings');break
+    case 'volume':audioPrefs.volume=audioPrefs.volume>=1?.3:Math.min(1,audioPrefs.volume+.3);soundscape.volume=audioPrefs.volume;if(sound.enabled)soundscape.setEnabled(true);panel('settings');break
+    case 'ambient':audioPrefs.ambient=!audioPrefs.ambient;soundscape.ambientOn=audioPrefs.ambient;panel('settings');break
+    case 'events':audioPrefs.events=!audioPrefs.events;soundscape.eventsOn=audioPrefs.events;panel('settings');break
     case 'low':low=!low;panel('settings');break
     case 'calm':calm=!calm;view.calm=calm;panel('settings');break
     case 'cinema':
@@ -305,7 +319,7 @@ function command(key:string,choiceId?:string){
       void backupAction(key).catch(()=>alert('未能完成备份操作，请检查存档和权限。'));return
   }
   if(!capture&&(key==='speed'||key==='low'||key==='calm'))try{
-    local()?.setItem(preference,JSON.stringify({low,speed,calm}))
+    local()?.setItem(preference,JSON.stringify({low,speed,calm,...audioPrefs}))
   }catch{/* 存储受限时偏好仅在本次有效。 */}
   dirty=true
   save()
@@ -462,6 +476,31 @@ field.addEventListener('wheel',e=>{
   e.preventDefault()
   view.wheel(e.deltaY);dirty=true
 },{passive:false})
+// 事件音只由真实的模拟事件触发：落雷落地、流星命中、庇护生效、祈祷、劳作敲击与部落警报。
+const cues={bolt:false,blessed:-1,motion:'',alarm:false,rain:Array(7).fill(false)}
+function cue(w:World,land:Land){
+  const d=w.divine,v=w.village,h=w.hero
+  const landed=!!d.bolt?.landed
+  if(landed&&!cues.bolt)soundscape.play('thunder',undefined,w.time)
+  cues.bolt=landed
+  if(d.rain){
+    const pts=strikes(d.rain)
+    for(let i=0;i<pts.length;i++){
+      const t=w.time-pts[i].at,now=t>=0&&t<DT*1.5
+      if(now&&!cues.rain[i])soundscape.play('impact',undefined,w.time)
+      cues.rain[i]=now
+    }
+  }else cues.rain.fill(false)
+  if(d.blessedAt!==cues.blessed){cues.blessed=d.blessedAt;if(d.blessedAt>=0)soundscape.play('bless',undefined,w.time)}
+  if(v.motion!==cues.motion){cues.motion=v.motion;if(v.motion==='pray')soundscape.play('bell',undefined,w.time)}
+  if(v.motion==='build'||v.motion==='craft'){const k=((w.time-v.since)%.841)/.841;if(k>=.33&&k<.4)soundscape.play('hammer',undefined,w.time)}
+  if(h.action==='gather'){const k=((w.time-h.since)%.85)/.85;if(k>=.49&&k<.56)soundscape.play(land.sites[w.site]?.kind==='ore'?'mine':'chop',undefined,w.time)}
+  const n=v.npc
+  if(n.action==='chop'||n.action==='mine'){const k=((w.time-n.since)%.85)/.85;if(k>=.49&&k<.56)soundscape.play(n.action==='mine'?'mine':'chop',undefined,w.time)}
+  const alarm=!!w.tribe&&w.time<w.tribe.alarmUntil
+  if(alarm&&!cues.alarm)soundscape.play('horn',undefined,w.time)
+  cues.alarm=alarm
+}
 function advance(steps:number){
   const {w,land,known}=game
   const conversation=w.mind.serial
@@ -470,6 +509,7 @@ function advance(steps:number){
     cognition.boundary(w,land)
     step(w,land)
     chart(known,w.hero)
+    if(soundscape.enabled)cue(w,land)
     if(!sound.enabled)continue
     if(hit!==h.hitAt)sound.play('hurt')
     if(w.log[0]!==last)sound.play(w.log[0].text.includes('击败')?'kill':'coin')
@@ -482,7 +522,7 @@ function advance(steps:number){
   if(tab==='oracle'&&conversation!==w.mind.serial)refreshOracle(game,paused,reply)
   cognition.poll(w,land)
 }
-let settling=0,lastConversation=0
+let settling=0,lastConversation=0,lastScene=0
 function draw(dt:number){
   const start=performance.now()
   view.render(game,dt,low)
@@ -505,6 +545,22 @@ function animate(now:number){
   if(document.hidden)return
   if(dirty)settling=now+1050
   // 神谕期间不接管世界时钟。低频刷新选项，暂停时也能收到异步回话。
+  if(now-lastScene>500){
+    lastScene=now
+    // 环境音跟随镜头所在位置：河流、森林、篝火、城市、夜色与降雨各占一层。
+    const {w,land}=game,c=view.aimed,region=regionAt(land,{x:c.x,z:c.z})
+    const near=(x:number,z:number,r:number)=>Math.max(0,Math.min(1,1-(Math.hypot(c.x-x,c.z-z)-r)/10))
+    const camp=campPoint(land)
+    soundscape.scene({
+      open:region?.kind==='mountain'||region?.kind==='grass'||region?.kind==='wild'?1:.45,
+      river:Math.max(0,Math.min(1,1-(Math.abs(c.x-river(land,c.z))-2)/12)),
+      forest:Math.max(near(-34,-19,10),region?.kind==='forest'?1:0),
+      fire:Math.max(near(-15.45,4.59,1.5),near(camp.x,camp.z,2)),
+      city:near(CITY_CENTER.x,CITY_CENTER.z,6),
+      night:1-Math.max(0,Math.min(1,Math.sin(w.time*Math.PI/75+.27)*1.38+.57)),
+      rain:w.divine.shower?near(w.divine.shower.x,w.divine.shower.z,5):0
+    })
+  }
   if(now-lastConversation>200){
     wisdom.tick()
     if(tab==='oracle')refreshOracle(game,paused,reply)
@@ -528,6 +584,7 @@ function animate(now:number){
 function visible(){
   prev=0;dirty=true
   sound.setHidden(document.hidden)
+  soundscape.setHidden(document.hidden)
   provider.setHidden(document.hidden)
   if(document.hidden){
     wisdom.cancelTest()
@@ -549,8 +606,10 @@ if(probe||capture)Object.assign(window,{valley:{
   read:()=>JSON.parse(encode(game)),
   info:()=>({mode:view.mode,paused,speed,low,status:session.status,aiming:view.aiming,brushRadius:view.brushRadius,brushStrength:view.brushStrength,
     calls:view.renderer.info.render.calls,triangles:view.renderer.info.render.triangles,
-    memory:{...view.renderer.info.memory},samples,intervals}),
+    memory:{...view.renderer.info.memory},samples,intervals,
+    audio:{on:sound.enabled,played:soundscape.played,counts:{...soundscape.counts},volume:audioPrefs.volume,ambient:audioPrefs.ambient,events:audioPrefs.events}}),
   screen:(x:number,z:number)=>view.screenPoint({x,z}),
+  audio:()=>soundscape.measure(),
   // 仅 capture 模式提供定格推进与取景接口，供回归脚本对任意地点和生灵取证。
   ...(capture?{advance:(n:number)=>{advance(n);draw(1)},
     look:(x:number,z:number,zoom=12)=>{view.lookAt({x,z},zoom);draw(1)},

@@ -13,7 +13,67 @@ import { causeways } from './causeways'
 import { tribeScenery } from './scenery-tribe'
 import { qimuScenery } from './scenery-qimu'
 import { cityScenery } from './scenery-city'
+import { CITY_CENTER } from './map'
+import { facilityPoint } from './tribe'
 
+// 飞鸟：七只小鸟在世界上空盘旋，白天出现，夜里归巢。每只鸟两片翅膀，共用一个实例批次。
+function birds(root:T.Group){
+  const wing=new T.BufferGeometry()
+  wing.setAttribute('position',new T.Float32BufferAttribute([0,0,.1,.62,0,.03,.44,0,-.15],3))
+  const mesh=new T.InstancedMesh(wing,new T.MeshBasicMaterial({color:0x2b3440,side:T.DoubleSide}),14)
+  mesh.frustumCulled=false
+  root.add(mesh)
+  const o=new T.Object3D()
+  return (time:number,day:number)=>{
+    mesh.visible=day>.5
+    if(!mesh.visible)return
+    const cx=-6+12*Math.sin(time*.021),cz=2+7*Math.cos(time*.017)
+    for(let i=0;i<7;i++){
+      const a=time*.11+i*.9,r=15+6*Math.sin(i*1.7)
+      const x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r*.7,y=10.5+Math.sin(i*2.3)*1.2
+      const heading=Math.atan2(-Math.sin(a)*r,Math.cos(a)*r*.7)+Math.PI/2
+      const flap=Math.sin(time*9+i*1.9)*.62
+      for(const s of [-1,1]){
+        o.position.set(x,y,z)
+        o.rotation.set(0,heading,s*flap,'YXZ')
+        o.scale.set(s,1,1)
+        o.updateMatrix()
+        mesh.setMatrixAt(i*2+(s>0?1:0),o.matrix)
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true
+  }
+}
+
+// 旗帜：城门、城守厅与瞭望塔顶的三角旗，顶点按时间起伏，随风轻摆。
+function flags(root:T.Group,spots:{x:number,y:number,z:number,col:number,len:number}[]){
+  const seg=4,verts=spots.length*seg*6
+  const pos=new Float32Array(verts*3),rgb=new Float32Array(verts*3)
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.BufferAttribute(pos,3))
+  geo.setAttribute('color',new T.BufferAttribute(rgb,3))
+  const c=new T.Color()
+  spots.forEach((s,i)=>{c.setHex(s.col);for(let k=0;k<seg*6;k++){rgb[(i*seg*6+k)*3]=c.r;rgb[(i*seg*6+k)*3+1]=c.g;rgb[(i*seg*6+k)*3+2]=c.b}})
+  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
+  mesh.frustumCulled=false
+  root.add(mesh)
+  return (time:number)=>{
+    let n=0
+    for(const [i,s] of spots.entries()){
+      const pt=(u:number,top:boolean):[number,number,number]=>{
+        const sway=Math.sin(time*4.6-u*4.2+i*1.3)*.11*u,drop=u*(top?.12:.62)
+        return [s.x+u*s.len,s.y-drop+sway*.3,s.z+sway]
+      }
+      for(let j=0;j<seg;j++){
+        const a=j/seg,b=(j+1)/seg
+        for(const q of [pt(a,true),pt(a,false),pt(b,true),pt(b,true),pt(a,false),pt(b,false)]){pos[n++]=q[0];pos[n++]=q[1];pos[n++]=q[2]}
+      }
+    }
+    geo.attributes.position.needsUpdate=true
+  }
+}
+
+const clamp=(n:number)=>Math.max(0,Math.min(1,n))
 function homestead(land:Land, m:Masonry, glow:Masonry, root:T.Group){
   const {x,z}=land.sites[0]
   const h=(u:number,v:number)=>ground(land,u,v)
@@ -86,6 +146,15 @@ export function createScenery(scene:T.Scene, land:Land, mood:{storm:{value:numbe
   const tribe=tribeScenery(root,land)
   const city=cityScenery(root,land)
   const qimu=qimuScenery(root,land)
+  const flock=birds(root)
+  const c0=CITY_CENTER,watch=facilityPoint(land,'watch')
+  const banners=flags(root,[
+    {x:c0.x-5.2,y:ground(land,c0.x-5.2,c0.z)+4.72,z:c0.z+1.3,col:0xa44836,len:.95},
+    {x:c0.x-5.2,y:ground(land,c0.x-5.2,c0.z)+4.72,z:c0.z-1.3,col:0xa44836,len:.95},
+    {x:c0.x+2.3,y:ground(land,c0.x+1.4,c0.z)+3.22,z:c0.z+1.26,col:0x3f6d96,len:.9},
+    {x:c0.x+.5,y:ground(land,c0.x+1.4,c0.z)+3.22,z:c0.z+1.26,col:0x3f6d96,len:.9},
+    {x:watch.x,y:ground(land,watch.x,watch.z)+6.52,z:watch.z-.1,col:0xd84832,len:1.1}
+  ])
   const wonders=divineFx(root,land,mood,shake,calm),terrain=causeways(root,land)
   const ruin=land.sites[2]
   ruins(decor,lights,ruin.x,ground(land,ruin.x,ruin.z-2.15),ruin.z-2.15)
@@ -160,6 +229,7 @@ export function createScenery(scene:T.Scene, land:Land, mood:{storm:{value:numbe
       flies.mesh.visible=!low&&day<1
       flies.time.value=w.time
       flies.brightness.value=1-day
+      flies.noon.value=clamp(day*2-1)
       wind.value=low?0:w.time
       syncTrees()
       sculpt(w.time,day)
@@ -169,6 +239,8 @@ export function createScenery(scene:T.Scene, land:Land, mood:{storm:{value:numbe
       tribe(w,low,day)
       city(w,low,day)
       qimu(w,low,day)
+      flock(w.time,day)
+      banners(w.time)
       terrain(w,low)
       wonders(w,low)
       const n=w.village.npc

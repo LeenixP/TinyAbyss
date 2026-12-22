@@ -163,7 +163,7 @@ function benefit(w:World,p:Plot){
   }[p.kind]
 }
 
-export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean,status:Session['status'],calm=false){
+export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:{on:boolean,volume:number,ambient:boolean,events:boolean},status:Session['status'],calm=false){
   const body=document.querySelector('article')!
   const dialog=document.querySelector('dialog')!
   dialog.dataset.tab=tab
@@ -351,7 +351,8 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
     body.innerHTML=`<b>松灯谷　·　种子 ${w.seed}</b>
       <div class="row">${choice('backup',icon('book')+'本地存档与迁移')}</div>
       <div class="row">${choice('wisdom',icon('oracle')+'智慧与认知　·　模型设置')}</div>
-      <div class="row">${choice('audio',audio?'声音开':'声音关',audio)}${choice('low',low?'低占用':'标准画质',low)}</div>
+      <div class="row">${choice('audio',audio.on?'声音开':'声音关',audio.on)}${choice('low',low?'低占用':'标准画质',low)}</div>
+      <div class="row">${choice('volume','音量 '+Math.round(audio.volume*100)+'%')}${choice('ambient',audio.ambient?'环境音开':'环境音关',audio.ambient)}${choice('events',audio.events?'事件音开':'事件音关',audio.events)}</div>
       <div class="row">${choice('calm',calm?'闪光与震动已减弱':'减少闪光与震动',calm)}</div>
       <div class="row">${choice('cinema','隐藏界面　H　·　点画面恢复',false,status==='conflict')}</div>
       <b>洛安主动询问的频率</b>
@@ -360,7 +361,7 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
       <p>静默持续一个谷地日。全自主时不再主动询问，仍可点击洛安传达神谕。</p>
       <b>${danger[status]||'浏览器自动保存已开启'}</b><p>JSON 包含世界和长期记忆。导入将替换当前世界并解除原目录关联。</p>
       <div class="row">${choice('export','导出存档')}${choice('import','导入存档',false,status==='conflict')}</div>
-      <p>页面隐藏时暂停，重新可见后继续。低占用降低分辨率和帧率，关闭动态阴影。减少闪光与震动会压低神力的提亮、镜头震动和云量。</p>
+      <p>页面隐藏时暂停，重新可见后继续。低占用降低分辨率和帧率，关闭动态阴影。减少闪光与震动会压低神力的提亮、镜头震动和云量。环境音随镜头位置变化，事件音只在真实事件发生时响起；音量按 30% 一档循环。</p>
       <small>空格暂停　·　M 全图　·　F 跟随　·　Esc 收起</small>`
   }
   if(tab==='backup'){

@@ -263,14 +263,36 @@ export function cityScenery(root:T.Group,land:Land){
     root.add(group)
     return {kind,x:p.x,z:p.z,mesh,glow,wreck,frame}
   })
+  // 炊烟：两户民居、城守厅与工坊各一缕；工坊只在真的开工时冒烟。
+  const stacks=[...([[-.95,-.25,2.58],[.95,.35,2.66],[1.4,.4,3.52]] as const).map(([x,z,y])=>({x:c.x-2.2+x,z:c.z-1.9+z,y:ground(land,c.x-2.2+x,c.z-1.9+z)+y,work:false})),
+    {x:c.x+.4+.52,z:c.z-2.9-.2,y:ground(land,c.x+.4,c.z-2.9)+2.78,work:true}]
+  const smoke=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:0xfff4d8,transparent:true,opacity:.36,depthWrite:false}),stacks.length*4)
+  smoke.frustumCulled=false
+  smoke.visible=false
+  root.add(smoke)
+  const puff=new T.Object3D()
   const street=new Masonry(land.seed+980),sg=new Masonry(land.seed+981)
   for(const [dx,dz] of LAMPS)lamp(street,sg,c.x+dx,ground(land,c.x+dx,c.z+dz),c.z+dz)
   root.add(street.mesh())
   const streetGlow=sg.mesh(true)
   root.add(streetGlow)
   let piles:T.Mesh|undefined,key=''
-  return (w:World,_low:boolean,day:number)=>{
+  return (w:World,low:boolean,day:number)=>{
     const t=w.city,lit=.36+.64*(1-day)
+    smoke.visible=!low
+    if(!low){
+      const busy=!!t&&t.facilities.workshop>25&&t.wood>=1&&t.ore>=1
+      for(const [i,s] of stacks.entries()){
+        for(let k=0;k<4;k++){
+          const f=(w.time*.3+i*.17+k*.25)%1
+          puff.position.set(s.x+f*f*.9,s.y+f*1.9,s.z+f*.25*Math.sin(w.time*1.3+i+k))
+          puff.scale.setScalar(s.work&&!busy?0:.1+f*.24)
+          puff.updateMatrix()
+          smoke.setMatrixAt(i*4+k,puff.matrix)
+        }
+      }
+      smoke.instanceMatrix.needsUpdate=true
+    }
     // 脚手架只出现在工匠正在修缮的那一处受损设施上。
     const fixer=w.actors.find(a=>a.id===ARTISAN&&a.hp>0)
     let target:typeof built[number]|undefined,best=3.2
