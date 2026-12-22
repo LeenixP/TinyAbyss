@@ -37,3 +37,10 @@ dist/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# 本地模型与浏览器用户数据
+*.pem
+*.key
+/.envrc
+/.playwright-mcp/
+/.browser-profile/

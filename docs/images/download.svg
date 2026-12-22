@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="268" height="54" viewBox="0 0 268 54" role="img" aria-label="下载 TinyAbyss.html">
+  <rect x="1" y="1" width="266" height="52" rx="12" fill="#143837" stroke="#d8ad61" stroke-width="2"/>
+  <path fill="#ffdb8c" d="M13 27l18-18 18 18-18 18z"/>
+  <path d="M31 18v14m-6-6 6 6 6-6m-13 9h14" stroke="#143837" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="59" y="33" font-family="system-ui,sans-serif" font-weight="bold" font-size="18" fill="#fff1cb">下载 TinyAbyss.html</text>
+</svg>

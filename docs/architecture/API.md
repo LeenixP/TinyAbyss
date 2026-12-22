@@ -1,5 +1,7 @@
 # 公共接口速查
 
+本文保留地牢版与共享模块的工程契约。松灯谷的默认入口是 `src/living/main.ts`，详见[世界设计](../design/LIVING_WORLD.md)与[构建测试](../development/TESTING.md)。
+
 以 [game/index.ts](../../src/game/index.ts)、[game/types.ts](../../src/game/types.ts) 和 [visual.ts](../../src/contracts/visual.ts) 为准。所有动作时间以秒计。调用者持有可变 Run，渲染只读。
 
 ```ts

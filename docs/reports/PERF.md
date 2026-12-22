@@ -14,11 +14,11 @@
 - 种子 6 第 24 帧普通雷击绘制 179 → 99，三角面 38,720 → 34,142。种子 32 第三房第 18 帧进化群雷绘制 715 → 184，三角面 55,108 → 43,548，几何计数 330 → 113。相同操作与时点，使用折线棱柱替代重复管道采样，批量提交同时间轴的粒子与冰棱，合并目标数字的规则未动。
 - 普通路线 29 次房间变化，八次第二房几何、纹理、程序均为 64 / 4 / 13。无尽种子 185 到第 20 轮营地，79 次房间变化，几何 63–67，纹理 4，程序 13。强制 GC 后 JS 堆在第 1、5、10、15、20 轮分别为 10.66、12.02、12.70、12.62、12.88 MiB。后期未见持续线性增长，未测驱动显存。
 - `node tools/realtime-soak.mjs` 从同种子准备局重开普通入口，320 低占用、3×、真实时钟，连打三轮 176.2 模拟秒，实用 62.8 秒，自动化点击 16 次、关间停顿 9 次，重载状态一致。20 轮测试走逐帧接口。
-- 从仓库根目录执行 `node tools/perf.mjs <基线HTML> dist/index.html`。另设 `TINY_ABYSS_ENDLESS_CAPTURE=.tmp/soak` 跑 `npm run perf`，再用 `node tools/release-probe.mjs <基线HTML>` 测群雷、模拟可见性与 WebAudio 电平。实机最小化、真人听感和真实低端设备待验。
+- 从仓库根目录执行 `node tools/perf.mjs <基线HTML> dist/legacy/index.html`。另设 `TINY_ABYSS_ENDLESS_CAPTURE=.tmp/soak` 跑 `npm run perf`，再用 `node tools/release-probe.mjs <基线HTML>` 测群雷、模拟可见性与 WebAudio 电平。实机最小化、真人听感和真实低端设备待验。
 
 ## 历史测量
 
-测量命令：`npm run perf`（先 `npm run build`，再用本机 Chrome 159 无头模式打开 `file://dist/index.html` 的 `?capture&seed=2`）。
+测量命令：`npm run perf`（先 `npm run build:legacy`，再用本机 Chrome 159 无头模式打开 `file://dist/legacy/index.html` 的 `?capture&seed=2`）。
 
 测量机：11th Gen Intel Core i7-11700（16 线程）· 32 GiB · ANGLE Intel UHD Graphics 750 · Chrome 159.0.8154.59。不是低配办公机；用 Chrome DevTools Protocol 的 CPU 8× 节流近似低配机，只用于同机相对比较。每次取 180 个 `preview.advance(1)` 的同步处理时长（不含显示器垂直同步，单次噪声较大）。
 

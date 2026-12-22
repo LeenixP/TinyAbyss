@@ -1,21 +1,9 @@
 # 当前任务
 
-## 松灯谷 v2.0 · 美术与体验专项 · M08 回归与交付完成 · 2026-12-22
+## Tiny Abyss 2.0.0 · 松灯谷 · 2026-12-22
 
-- 本地分支 `feature/v2.0-living-world`。检查点：M01 `d61ddcc`、M02 `84eeaf9`、M03 `7b10ece`、M04 `1e97859`、M05 `53d928c`、M06 `7fe3afe`、M07 `6a299f3`，M08 看 `git log -1 --oneline`。先读[交接](HANDOFF.md)。
-- 本轮目标：全局美术、三维建模、动画特效、交互与沉浸感专项演进，按 M01–M08 推进；每阶段实跑验证并建立本地检查点，不推送、不合并、不发布。
-- **M01**：实跑审查、三尺寸视觉基线、性能基线、问题优先级清单（`.tmp/v2/m01/REVIEW.md`）；补跑 `world:fair` 与 `world:watch`。
-- **M02**：霜脊山脉岩峰与雪线、谷地边缘折痕平滑、地表干湿斑块与活动痕迹、白桦与林下细节、树冠风动、水面泡沫。
-- **M03**：栖木集建筑、古王遗庭残柱庭、望河城与黑牙营地细节与四种耐久状态，建筑加入通行障碍。
-- **M04**：职业与部落成员专属装束、工作中立职业、攻击幅度、坡度前倾、遮挡轮廓。
-- **M05**：神力天光与残留、甘霖云团与湿地、连续地形缓动与扬尘、减少闪光与震动选项。
-- **M06**：晨昏暖色、飞鸟、旗帜、炊烟、蜻蜓，环境音与事件音及音量控制。
-- **M07**：首屏世界介绍、鸟瞰标记精简、窗口适配、中文文本扫描。
-- **M08 已完成**：
-  - 全量回归：v1 链（`check`、`check:docs`、`validate`、`examples`、`build`、`test:offline`、`test:visual`）与 `npm test` 253 项；v2 链（`world:check`、`api`、`vault`、`economy`、`powers`、`fords`、`terrain`、`sculpt`、`tribe`、`city`、`fair`、六个长测与 `world:growth`）全部通过。
-  - 回归暴露并修复五处：城守厅占地压住城心（寻路测试失败）、城守厅炊烟位置错位、地形缓动数组不释放、两个长测的减员断言需要区分断粮危机、观战录像播放速度偏离真实运行。
-  - 性能：把 M01 基线提交在现场重建后与终版同场对照，帧间隔与绘制 CPU 持平；三角形多 2.5%–9.8%，几何体多 5%，GC 后堆多约 2.3 MB。
-  - 交付物在 `.tmp/v2/deliverables/`：离线 HTML、源码 ZIP、前后对照页、实拍图库、四段录像、最终报告、校验和。
-- 证据：`.tmp/v2/m08/`（`final/`、`final320/`、`videos/`、`frames/`、`logs/`、`review/`、`accept/`）与 `.tmp/v2/deliverables/`。
-- `tools/living-blessings.mjs` 仍是未跟踪草稿，未提交。
-- 下一步：按最终报告的「下一阶段问题清单」推进；未经授权不推送、不发布。
+默认交付入口已切换到松灯谷。先看[交接](HANDOFF.md)、[版本验收](../docs/reports/RELEASE_2.md)和[发布流程](../docs/development/RELEASE.md)。以 Git 远程标签、[发行页](https://github.com/LeenixP/TinyAbyss/releases)与实际下载结果判定发布状态。
+
+- 从 `290d5c2` 的美术和体验回归基线接手。未改变固定步模拟与存档格式。
+- 核对分支、HEAD 和工作区。保留未跟踪的本机草稿，禁止混入正式源码或附件。
+- 下一阶段优先处理[玩家反馈](https://github.com/LeenixP/TinyAbyss/issues)中的启动、存档和性能问题。[路线图](../docs/ROADMAP.md)列出待验证方向。

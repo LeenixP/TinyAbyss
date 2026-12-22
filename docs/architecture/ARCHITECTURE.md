@@ -1,5 +1,7 @@
 # 分层与数据流
 
+本文保留地牢版与共享模块的工程契约。松灯谷的默认入口是 `src/living/main.ts`，详见[世界设计](../design/LIVING_WORLD.md)与[构建测试](../development/TESTING.md)。
+
 ```text
 contracts/visual ← content/dungeon + game/types
                        ↓

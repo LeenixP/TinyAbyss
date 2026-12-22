@@ -1,111 +1,133 @@
+<h1 align="center">Tiny Abyss　·　松灯谷</h1>
+
 <p align="center">
-  <img src="docs/images/banner.webp" width="100%" alt="Tiny Abyss · 微型深渊｜宣传插画，余烬骑士举剑走向星门">
+  <strong>在桌面的一角，守望一个自行生长的世界。</strong><br>
+  <sub>2.0.0　／　桌面 Chrome　／　单文件离线游玩</sub>
 </p>
 
 <p align="center">
-  <strong>方寸之间，无尽深渊。</strong><br>
-  一款放在桌面角落的 3D Roguelike。<br>四间地牢，三次选牌，一次接招。
+  <a href="docs/images/valley.webp"><img src="docs/images/valley.webp" width="100%" alt="松灯谷实机全景，双桥边的小筑已经有了农田、仓库和瞭望塔"></a>
 </p>
 
 <p align="center">
-  <img src="docs/images/platforms.svg" width="414" alt="离线单机 · 单文件 HTML · 桌面 Chrome · WebGL 2">
+  <a href="https://github.com/LeenixP/TinyAbyss/releases/latest/download/TinyAbyss.html"><img width="268" src="docs/images/download.svg" alt="下载 TinyAbyss.html"></a><br>
+  <strong><a href="https://github.com/LeenixP/TinyAbyss/releases/latest/download/TinyAbyss.zip">下载便携 ZIP</a></strong>　·　<a href="https://github.com/LeenixP/TinyAbyss/releases/latest">最新版本</a>　·　<a href="https://github.com/LeenixP/TinyAbyss/releases/latest/download/SHA256SUMS.txt">校验和</a>
 </p>
 
 <p align="center">
-  <strong><a href="#下载与运行">下载运行</a></strong> · <a href="#实机画廊">实机画廊</a> · <a href="#操作与存档">操作存档</a> · <a href="#参与开发">开发</a><br>
-  <sub>候选版尚未发布 · <a href="#源码构建">从源码构建</a> · <a href="https://github.com/LeenixP/TinyAbyss/releases">查看 Releases</a></sub>
+  <a href="#第一次游玩">上手</a>　·　<a href="#谷地见闻">实机画廊</a>　·　<a href="#操作与存档">操作</a>　·　<a href="#常见问题">常见问题</a>　·　<a href="#参与开发">源码</a>　·　<a href="https://github.com/LeenixP/TinyAbyss/issues">反馈</a>
 </p>
+
+## 第一次游玩
+
+1. 下载 [TinyAbyss.html](https://github.com/LeenixP/TinyAbyss/releases/latest/download/TinyAbyss.html)，用支持 WebGL 2 的桌面 Chrome 打开。选了 ZIP 就先解压，再打开里面的 `index.html`。
+2. 首屏直接点 **开始观察**，留空模型设置。游戏可以全程断网，不需要安装 Node.js 或启动服务器。
+3. 跟着洛安出门。等他第一次背着物资回家，点 **家园** 看还差多少木料。也可以点 **世界**，换个角度跟着商人绮罗走一趟。
+
+**换版本、移动或改名之前，先到「设置与存档 → 导出存档」备份 JSON。** 浏览器可能把不同位置的 HTML 当成不同的存储空间。
+
+## 谷地见闻
+
+你是松灯谷的守护神。洛安有自己的目标，会在受伤时撤回，也会为了赶去救人而放下手头的事。你说过的话、他遇见的人、亲眼见到的神迹，都可能影响下一次选择。
 
 <p align="center">
-  <a href="docs/images/thunderstorm.webp"><img src="docs/images/thunderstorm.webp" width="480" alt="实机画面，余烬骑士在誓约回廊施展天罚雷暴，闪电在五个敌人之间跳跃"></a><br>
-  <sub>实机 · 誓约回廊　／　余烬骑士的「天罚雷暴」</sub>
+  <a href="docs/images/corner.webp"><img src="docs/images/corner.webp" width="44%" alt="480 × 540 桌角窗口中跟随洛安"></a>
+  <a href="docs/images/oracle.webp"><img src="docs/images/oracle.webp" width="44%" alt="传达神谕后，洛安说会优先考虑绘制谷地地图"></a><br>
+  <sub>跟随洛安　／　听听他怎样回答你的神谕</sub>
 </p>
 
-## 实机画廊
-
-英雄会自己追敌、挥剑、施法。你可以坐看战局，也可以关掉自动施法，把护盾留到锤子落下的那一刻。**点图可看原尺寸实拍。**
+**从一间小筑到一片聚落。** 禾音照料田地，绮罗带货过桥，洛安采集木矿、建造和升级设施。点开「意识」看他准备做什么，再到「记忆」翻翻那些让他改变主意的经历。
 
 <p align="center">
-  <a href="docs/images/priest.webp"><img src="docs/images/priest.webp" width="48%" alt="幽烬地牢，星辉祭司手持星杖，准备开始冒险"></a>
-  <a href="docs/images/lantern.webp"><img src="docs/images/lantern.webp" width="48%" alt="紫晶回廊，余烬骑士越过近敌追击执灯者"></a>
+  <a href="docs/images/city.webp"><img src="docs/images/city.webp" width="49%" alt="望河城内的市集、工坊和城门守卫"></a>
+  <a href="docs/images/blackfang.webp"><img src="docs/images/blackfang.webp" width="49%" alt="黑牙部落的营棚、栅栏与巡逻者"></a><br>
+  <sub>望河城的市集　／　黑牙营地的木栅</sub>
 </p>
 
-**星杖与灯火**　凑齐「雷鸣回响」和「寒霜刻印」，骑士能召来群雷，祭司则让霜爆进化成「霜华新星」。遇见执灯者时，六秒内追上并击败它能换一次牌。绕过前排的代价，可能是多挨两剑。
+**走出旧谷。** 88 × 56 米的连续地图连起十个区域。穿过栖木集，去看望河城的工匠修缮建筑，或把镜头留在黑牙营地。一次袭击过后，部落还得重新采集口粮、修补设施。
 
 <p align="center">
-  <a href="docs/images/forge-king.webp"><img src="docs/images/forge-king.webp" width="48%" alt="熔火锻王举锤蓄力，骑士已锁定接首招"></a>
-  <a href="docs/images/frost-guardian.webp"><img src="docs/images/frost-guardian.webp" width="48%" alt="冰晶守卫狂暴后开扇，骑士接住冰扇并反击"></a>
+  <a href="docs/images/meteor.webp"><img src="docs/images/meteor.webp" width="49%" alt="流星雨落向赤旗哨营，地面留下弹坑"></a>
+  <a href="docs/images/relief.webp"><img src="docs/images/relief.webp" width="49%" alt="用连绵山脉在家园旁抬起岩脊"></a><br>
+  <sub>流星雨落向哨营　／　小筑旁新起的山脊</sub>
 </p>
 
-**这一招，接还是留？**　「接首招」让第一记重击伤害减半，活下来就能还击。「留给狂暴」能挡住第二阶段的第一记重招，连盾都保得住，但接下来的护盾和治疗要等一等。
+**留下一道山，或一场雨。** 流星会引燃草木，甘霖能灭火。沿林缘画出山脉或深渊，再看看商人怎么绕路。神谕由洛安自己权衡，神力则由你选定落点。
 
-**再下一层**　想换个解法就用原种子重试。想带着战利品继续走，就开无尽模式。在营地调整六件装备的搭配，还能向刚击败的首领借一招。借招的下一轮，你得放弃接招。
+<p align="center">
+  <a href="docs/images/atlas.webp"><img src="docs/images/atlas.webp" width="75%" alt="松灯谷鸟瞰图，探索足迹和已发现的地标在地图上亮起"></a><br>
+  <sub>灯火亮起时，按 M 看看今天走过的路</sub>
+</p>
 
-## 下载与运行
+[下载角色与建设演示 · 109 秒](https://github.com/LeenixP/TinyAbyss/releases/download/v2.0.0/life.webm)　·　[下载神力与地形演示 · 65 秒](https://github.com/LeenixP/TinyAbyss/releases/download/v2.0.0/powers.webm)
 
-**当前还没有可下载的发行包。** 仓库为私有，查看源码和发行页需要访问权限。现在可按[源码构建](#源码构建)生成游戏。
-
-发布后，到 [Releases](https://github.com/LeenixP/TinyAbyss/releases) 的 **Assets** 选择一种方式。
-
-- **单文件**　下载 `TinyAbyss.html`，双击或选择用桌面 Google Chrome 打开。
-- **便携包**　下载 `TinyAbyss-v版本.zip`，完整解压，打开 `TinyAbyss/index.html`。
-
-两者均可离线游玩，无需安装 Node.js、Git 或 Python。**Source code** 和仓库的 **Code → Download ZIP** 是开发源码，需要先构建。
+两段 WebM 均由游戏逐帧推进录制，播放节奏与实时游玩有差异。上图均为游戏实拍，部分使用隐藏界面取景。
 
 ## 操作与存档
 
-选择余烬骑士或星辉祭司，点击「开始冒险」。第一次可以保留自动施法，等房间清空再挑强化、逛商店。
-
-| 操作 | 方法 |
+| 想做什么 | 操作 |
 | --- | --- |
-| 暂停 | <kbd>Space</kbd> 或底部暂停键。切到后台也会暂停 |
-| 施法 | 关闭「自动」，按 <kbd>1</kbd> 至 <kbd>4</kbd> 或点技能图标 |
-| 节奏 | 右下角切换 1×、2×、3×。顶栏喇叭开启音效，默认静音 |
-| 构筑 | 点头像或背包查看本局强化和属性 |
-| 接招 | 第三次选牌时预设，战斗中可暂停修改尚未锁定的安排 |
+| 移动镜头 | 左键拖动平移，滚轮缩放。点生灵跟拍，点洛安传达神谕 |
+| 看全图、回家 | <kbd>M</kbd> 切换全图，<kbd>F</kbd> 跟随洛安，点右侧小屋定位家园 |
+| 调整节奏 | <kbd>空格</kbd> 暂停或继续，右上角循环 1×、2×、4×。<kbd>H</kbd> 隐藏或恢复界面 |
+| 施放神力 | 选神力后左键点目标，右键或 <kbd>Esc</kbd> 取消。可开「连施」或按住 <kbd>Shift</kbd> 施放 |
+| 绘制地形 | 「神力 → 自然与地形」选连绵山脉或深渊裂谷，调半径、强度，按住左键拖画，松开生效 |
+| 撤销改地 | 「撤销地形」或收起面板按 <kbd>Ctrl</kbd> + <kbd>Z</kbd>，Mac 用 <kbd>⌘</kbd> + <kbd>Z</kbd>。受通行保护限制 |
+| 切换规则 | 普通模式消耗星辉并有冷却。「自由创造」免星辉，仍有保护区域与持续效果限制 |
+| 备份与恢复 | 右上角「设置与存档」导出或导入 JSON，也可在「本地存档与迁移」保存手动档、关联文件夹 |
 
-**换文件前先导出存档。** 本局会自动保存在当前浏览器里，重新打开战斗时先暂停。移动 HTML、升级、换电脑或清理浏览器数据前，在齿轮菜单导出本局 JSON。打开新文件后导入并确认。独立的图鉴、成就和外观档案不随本局迁移。
+游戏运行时自动保存在当前浏览器。**隐藏页面会暂停，关闭后不补算进度。** 导入会替换当前世界。松灯谷可读取早期松灯谷存档，v1 地牢版进度独立。详见[游玩与恢复指南](docs/guides/PLAY.md)。
+
+## 常见问题
 
 <details>
-<summary><strong>画面空白、卡顿或窗口太小怎么办？</strong></summary>
+<summary>画面空白、卡顿或只想开个小窗口？</summary>
 
-使用支持 WebGL 2 的桌面 Chrome，确认图形加速可用。请先解压便携包，用浏览器直接打开本地 HTML。建议内容区为 480 × 540，卡顿时在齿轮菜单打开低占用模式。无需启动服务器或关闭浏览器安全限制。
+确认已解压，用开启图形加速、支持 WebGL 2 的桌面 Chrome 打开。可以从 480 × 540 的内容区开始，在设置中切换低占用、减少闪光与震动。默认静音。移动设备和真实低端机尚未充分测试。
 
 </details>
 
-## 源码构建
+<details>
+<summary>大模型需要付费吗？密钥放在哪里？</summary>
 
-准备 Node.js 24 和 npm。取得源码并解压，在含 `package.json` 的目录运行以下命令。首次安装需要网络或完整的 npm 缓存。
+离线玩法不需要 API。可选的「设置与存档 → 智慧与认知」支持 OpenAI Chat Completions 兼容接口。测试或启用会向自选服务发请求，服务可能收费。启用后可能发送角色状态、见闻、相关记忆与对话。密钥默认仅本页有效，选择保存并确认后会以明文留在浏览器，可用「清除配置」移除。请先看[兼容性、预算与隐私](docs/development/LIVING_API.md)。
+
+</details>
+
+<details>
+<summary>打开后进度不见了，或提示另一窗口已写入？</summary>
+
+先保留当前页面并导出可用进度。检查原文件路径与浏览器用户配置，关闭重复窗口后再恢复。若已清理浏览器数据，需要以前导出的 JSON 或独立目录备份。Markdown 档案仅供阅读。
+
+</details>
+
+## 参与开发
+
+下载 [2.0.0 完整源码](https://github.com/LeenixP/TinyAbyss/releases/download/v2.0.0/TinyAbyss-2.0.0-source.zip) 并解压，或克隆本仓库。GitHub 自动提供的 **Source code** 和 **Code → Download ZIP** 也都是开发源码。只想玩请下载页首的游戏文件。
+
+使用 Node.js 24，在含 `package.json` 的目录执行以下命令。首次安装需要网络或完整的 npm 缓存。
 
 ```sh
 npm ci
 npm run build
 ```
 
-用 Chrome 打开 `dist/index.html` 即可。只想玩的话，之后只需保留这个文件和导出的存档。
-
-## 参与开发
+用 Chrome 打开 `dist/index.html`。运行 `npm test` 做自动化测试，`npm run verify` 再检查类型、文档、内容、示例与离线入口。
 
 <details>
-<summary><strong>TypeScript · Three.js · esbuild　开发命令与工程地图</strong></summary>
-
-先读 [AGENTS.md](AGENTS.md)、[当前任务](tasks/CURRENT.md)和[交接](tasks/HANDOFF.md)。修改前核对工作区，保持固定步进、旧存档兼容和单文件离线交付。
-
-- `npm run dev` 监听构建，刷新本地文件看变化。`npm run studio` 查看角色、装备与动作。
-- `npm run verify` 跑常规检查及真实 Chrome 断网验证。`npm run release:check` 另做视觉回归与发行预演。
+<summary>工程目录、贡献方式与旧版入口</summary>
 
 | 目录 | 入口 |
 | --- | --- |
-| `src/` | [架构](docs/architecture/ARCHITECTURE.md) · [接口](docs/architecture/API.md) · [玩法](docs/design/GAME_DESIGN.md) |
-| `examples/` | [扩展示例](examples/recipes.ts) · [内容指南](docs/development/CONTENT_GUIDE.md) · [美术指南](docs/development/ART_GUIDE.md) |
-| `tests/` · `tools/` | [测试](docs/development/TESTING.md) · [打包与发行](docs/development/RELEASE.md) · [存储规范](docs/development/STORAGE.md) |
-| `docs/` · `tasks/` | [候选评审](docs/reports/FINAL_RELEASE_REVIEW.md) · [观战设计](docs/design/PLAY_EXPLORATION.md) · [历史方案](docs/archive/EVOLUTION_PLAN.md) |
+| `src/living/` | [世界设计](docs/design/LIVING_WORLD.md) · [认知与记忆](docs/design/LIVING_COGNITION.md) |
+| `tests/`、`tools/` | [构建与测试](docs/development/TESTING.md) · [发行流程](docs/development/RELEASE.md) |
+| `src/engine/`、`src/contracts/` | [架构](docs/architecture/ARCHITECTURE.md) · [接口](docs/architecture/API.md) |
+| `examples/`、`docs/`、`tasks/` | [扩展示例](examples/recipes.ts) · [开发入口](AGENTS.md) · [当前任务](tasks/CURRENT.md) |
+
+贡献前请阅读开发入口，保留单文件离线运行与存档兼容性。修复问题请附复现步骤、测试结果和必要实拍。旧版地牢使用 `npm run build:legacy`，产物在 `dist/legacy/index.html`。
+
+运行时使用 Three.js。项目自身尚未指定许可证，[第三方许可](THIRD_PARTY.md)适用于相应依赖。
 
 </details>
 
-项目尚未指定自身许可证。游戏内嵌 [Three.js 的 MIT 许可声明](THIRD_PARTY.md)。页首为宣传插画，画廊均来自游戏实机。
-
-<p align="center">
-  <img src="docs/images/logo.svg" width="54" alt="微型深渊星门徽记"><br>
-  <a href="CHANGELOG.md">更新日志</a>　·　<a href="https://github.com/LeenixP/TinyAbyss/releases">发行记录</a>
-</p>
+[更新日志](CHANGELOG.md)　·　[验收记录](docs/reports/RELEASE_2.md)　·　[未来方向](docs/ROADMAP.md)　·　[报告问题](https://github.com/LeenixP/TinyAbyss/issues)
