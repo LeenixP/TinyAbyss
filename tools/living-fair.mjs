@@ -3,9 +3,16 @@ import {chromium} from 'playwright-core'
 import {pathToFileURL} from 'node:url'
 import {writeFile,readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import {makeLand,height} from '../src/living/map.ts'
+import {makeLand} from '../src/living/map.ts'
+import {invalidTarget} from '../src/living/divine.ts'
 
 const dir='.tmp/v2/',url=pathToFileURL(dir+'index.html').href,l=makeLand(42)
+// 地图扩容后旧坐标被新生灵占据，改为按当前世界寻找可引泉的半米格。
+const pondSpot=w=>{
+  for(let z=10;z>=-8;z-=.5)for(let x=-6;x<=10;x+=.5)
+    if(!invalidTarget(w,l,{kind:'pond',x,z,radius:2}))return {x,z}
+  throw Error('找不到可引泉的空地')
+}
 const browser=await chromium.launch({channel:'chrome',headless:true,
   ignoreDefaultArgs:['--allow-file-access-from-files','--disable-web-security','--enable-unsafe-swiftshader']})
 const errors=[],results=[]
@@ -72,11 +79,8 @@ async function verify(width){
   await p.keyboard.press('Escape')
   await click('atlas')
   await wait(1200)
-  const scale=width/Math.min(90,Math.max(61,43*width/Math.max(200,size.height-154)))
-  const coord=({x,z})=>{
-    const h=height(l,x,z),len=Math.hypot(.36,1),mag=Math.hypot(len,1.18)
-    return [width/2+(x-.36*z)/len*scale,size.height/2+((.36*x+z)*1.18/len-h*len)*scale/mag]
-  }
+  // 直接取真实镜头投影，避免地图扩容后手写比例失准。
+  const coord=pnt=>p.evaluate(([x,z])=>valley.screen(x,z),[pnt.x,pnt.z])
   const field=w.village.plots.find(a=>a.kind==='field')
   const cast=async(k,pnt)=>{
     const n=(await read()).w.divine.revision
@@ -84,10 +88,10 @@ async function verify(width){
     if(k!=='shower')await p.click('#nature summary')
     await click('power-'+k)
     await wait()
-    const a=coord(pnt)
-    await p.mouse.move(...a)
+    const a=await coord(pnt)
+    await p.mouse.move(a.x,a.y)
     await wait(170)
-    await p.mouse.click(...a)
+    await p.mouse.click(a.x,a.y)
     await wait(300)
     const after=await read()
     if(after.w.divine.revision===n)throw Error(k+' '+await p.innerText('#aim-hint'))
@@ -96,7 +100,7 @@ async function verify(width){
     if(k!=='vein'){await click('atlas');await wait(1000)}
   }
   await cast('shower',field)
-  await cast('pond',{x:6,z:9})
+  await cast('pond',pondSpot((await read()).w))
   await cast('forest',l.sites[3])
   await cast('vein',l.sites[5])
   const before=await read()

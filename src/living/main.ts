@@ -548,7 +548,10 @@ if(probe||capture)Object.assign(window,{valley:{
     calls:view.renderer.info.render.calls,triangles:view.renderer.info.render.triangles,
     memory:{...view.renderer.info.memory},samples,intervals}),
   screen:(x:number,z:number)=>view.screenPoint({x,z}),
-  ...(capture?{advance:(n:number)=>{advance(n);draw(1)}}:{})
+  // 仅 capture 模式提供定格推进与取景接口，供回归脚本对任意地点和生灵取证。
+  ...(capture?{advance:(n:number)=>{advance(n);draw(1)},
+    look:(x:number,z:number,zoom=12)=>{view.lookAt({x,z},zoom);draw(1)},
+    watch:(id:number)=>{view.watch(id);draw(1)}}:{})
 }})
 document.body.dataset.ready='true'
 requestAnimationFrame(animate)
