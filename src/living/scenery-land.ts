@@ -5,6 +5,10 @@ import { beam } from './scenery-kit'
 
 const tau = 2*Math.PI
 const clamp = (v:number) => Math.max(0,Math.min(1,v))
+/** 地面坡度（高度差 / 水平距离）。用于裸岩着色与植被避让陡坡。 */
+export function slopeAt(land:Land,x:number,z:number){
+  return Math.hypot(ground(land,x+.3,z)-ground(land,x-.3,z),ground(land,x,z+.3)-ground(land,x,z-.3))/.6
+}
 
 /** 仅在建图时分区。各地块共享原始顶点缓冲，只按三角形索引切分，
  * 包围盒由实际顶点确定，镜头近看时可跳过远处山林。 */
@@ -44,29 +48,87 @@ export function meadow(land: Land, m: Masonry) {
     if(!shadows.has(k))shadows.set(k,[])
     shadows.get(k)!.push(o)
   }
+  // 位置哈希噪声只用于着色，不进入模拟；同一坐标永远得到同一颜色。
+  const hash=(x:number,z:number)=>{const s=Math.sin(x*127.1+z*311.7)*43758.5453;return s-Math.floor(s)}
+  const vnoise=(x:number,z:number)=>{
+    const xi=Math.floor(x),zi=Math.floor(z),fx=x-xi,fz=z-zi
+    const u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz)
+    const a=hash(xi,zi),b=hash(xi+1,zi),c=hash(xi,zi+1),d=hash(xi+1,zi+1)
+    return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v
+  }
+  const fbm=(x:number,z:number)=>.55*vnoise(x,z)+.3*vnoise(x*2.1+7.3,z*2.1-3.1)+.15*vnoise(x*4.3-11.7,z*4.3+5.9)
+  const C=(hex:number)=>new T.Color(hex)
+  const meadowA=C(0x67af58),meadowB=C(0xb6cb67),coldC=C(0x51928b),southC=C(0x768f3e),highC=C(0x54784b)
+  const dry=C(0xcbc66a),lush=C(0x4a9748),floor=C(0x3a6840),litter=C(0x7d6a43),mud=C(0x87764f)
+  const alpine=C(0x71905b),rock=C(0x8f918b),rockDark=C(0x62666d),scree=C(0x9c968a),snow=C(0xf4f8fc)
+  const sand=C(0xd9b877),wet=C(0xa58c5c),lakeSand=C(0xd8bd7f),roadC=C(0xe7bf7c)
+  // 人类活动痕迹：家园、营地、聚落与桥头被踩实的地面。
+  const worn:{x:number,z:number,r:number,a:number,col:T.Color}[]=[]
+  for(const s of land.sites){
+    if(s.kind==='home')worn.push({x:s.x,z:s.z-1,r:3.5,a:.78,col:C(0xb3925f)})
+    else if(s.kind==='camp')worn.push({x:s.x,z:s.z-1.2,r:3.3,a:.7,col:C(0x97825e)})
+    else if(s.kind==='ruin')worn.push({x:s.x,z:s.z-.6,r:2.7,a:.5,col:C(0x8f8a72)})
+  }
+  for(const g of land.regions){
+    if(g.kind==='city')worn.push({x:g.x,z:g.z,r:g.radius*.8,a:.72,col:C(0xb9a97e)})
+    else if(g.kind==='village')worn.push({x:g.x,z:g.z,r:g.radius*.72,a:.62,col:C(0xb3a276)})
+    else if(g.kind==='camp')worn.push({x:g.x,z:g.z,r:g.radius*.95,a:.74,col:C(0x8e7a59)})
+  }
+  for(const b of [...land.bridges,...land.farBridges])for(const s of [-1,1])worn.push({x:b.x+s*2.7,z:b.z,r:1.7,a:.5,col:C(0xb3925f)})
   function sample(i:number,j:number){
     const x=i*.4+(Math.abs(i)===halfX?0:r()*.22-.11)
     const z=j*.4+(Math.abs(j)===halfZ?0:r()*.22-.11)
     const y=ground(land,x,z), bank=Math.abs(x-river(land,z)), region=regionAt(land,{x,z})
     const road=roadDistance(land,x,z)
     const w=.19*Math.sin(x*1.7+z*.26)+.15*Math.sin(z*1.94-x*.89)+.35*Math.sin(x*.67+z*.94)
-    const c=new T.Color(0x67af58).lerp(new T.Color(0xb6cb67),clamp(.47+w))
+    const c=meadowA.clone().lerp(meadowB,clamp(.47+w))
     const cold=clamp((-z*.54+x*.44-4+w*2)*.2)
-    c.lerp(new T.Color(0x51928b),cold)
-    c.lerp(new T.Color(0x768f3e),clamp((z-6)*.16+.36*w))
-    if(region?.kind==='forest')c.lerp(new T.Color(0x347a50),.38)
-    else if(region?.kind==='mountain')c.lerp(new T.Color(0x7d8d92),clamp((y-1.05)*.28))
-    else if(region?.kind==='grass')c.lerp(new T.Color(0xb7c45e),.25)
-    else if(region?.kind==='wild')c.lerp(new T.Color(0x737b48),.32)
-    else if(region?.kind==='camp'||region?.kind==='ruin')c.lerp(new T.Color(0x8a8061),.28)
-    else if(region?.kind==='city'||region?.kind==='village')c.lerp(new T.Color(0xa9b478),.24)
-    c.lerp(new T.Color(0x54784b),clamp((y-1.15)*.62))
-    c.lerp(new T.Color(0xd9b877),clamp((2.3-bank)*3.5))
-    if(region?.kind==='lake'){
-      const q=Math.hypot(x-region.x,z-region.z)/region.radius
-      c.lerp(new T.Color(0xd8bd7f),clamp((1.34-q)*2.5))
+    c.lerp(coldC,cold)
+    c.lerp(southC,clamp((z-6)*.16+.36*w))
+    const kind=region?.kind
+    if(kind==='forest')c.lerp(C(0x347a50),.38)
+    else if(kind==='mountain')c.lerp(C(0x7d8d92),clamp((y-1.05)*.28))
+    else if(kind==='grass')c.lerp(C(0xb7c45e),.25)
+    else if(kind==='wild')c.lerp(C(0x737b48),.32)
+    else if(kind==='camp'||kind==='ruin')c.lerp(C(0x8a8061),.28)
+    else if(kind==='city'||kind==='village')c.lerp(C(0xa9b478),.24)
+    c.lerp(highC,clamp((y-1.15)*.62))
+    // 干湿斑块与林下腐殖层，打破大色块。
+    const n=fbm(x*.21+3.7,z*.21-1.9),n2=fbm(x*.83-9.1,z*.83+4.3)
+    if(kind==='valley'||kind==='grass'||kind==='lake'){
+      c.lerp(dry,clamp((n-.56)*1.9)*.5)
+      c.lerp(lush,clamp((.42-n)*2.1)*.55)
+    }else if(kind==='forest'){
+      c.lerp(floor,clamp((.5-n)*1.6)*.5)
+      c.lerp(litter,clamp((n2-.6)*2.4)*.42)
+    }else if(kind==='wild'){
+      c.lerp(dry,clamp((n-.45)*1.5)*.6)
+      c.lerp(mud,clamp((n2-.62)*2.2)*.35)
+    }else if(kind==='mountain')c.lerp(alpine,clamp((y-1.6)*.5)*.6)
+    // 坡度裸岩与高处的岩屑、雪线。陡坡露出岩层，缓坡保留植被。
+    const slope=slopeAt(land,x,z)
+    const rocky=clamp((slope-.42)*1.5)
+    if(rocky>0){
+      c.lerp(n2>.5?rock:rockDark,rocky*(.72+.28*n))
+      // 水平岩层：随高度起伏的浅色条带，避免山体成为一整块纯色。
+      c.lerp(scree,rocky*(.5+.5*Math.sin(y*2.6+n*5))*.3)
     }
-    if(road<1.26)c.lerp(new T.Color(0xe7bf7c),clamp((.97-road+.1*w)*2.95))
+    const high=clamp((y-3.2)*.55)
+    if(high>0)c.lerp(scree,high*(1-rocky*.5)*.8)
+    const snowT=clamp((y-4.5-n2*.7+(slope<.9?.25:0))*.9)
+    if(snowT>0)c.lerp(snow,snowT)
+    c.lerp(sand,clamp((2.3-bank)*3.5))
+    if(bank<1.95)c.lerp(wet,clamp((1.95-bank)*1.6)*.6)
+    if(region&&kind==='lake'){
+      const q=Math.hypot(x-region.x,z-region.z)/region.radius
+      c.lerp(lakeSand,clamp((1.34-q)*2.5))
+      c.lerp(wet,clamp(1-Math.abs(q-1.02)*9)*.5)
+    }
+    if(road<1.26)c.lerp(roadC,clamp((.97-road+.1*w)*2.95))
+    for(const s of worn){
+      const d=Math.hypot(x-s.x,z-s.z)
+      if(d<s.r)c.lerp(s.col,clamp((1-d/s.r)*1.3)*s.a)
+    }
     let shade = 1
     const ix=Math.floor(x/2),iz=Math.floor(z/2)
     for(let oz=iz-1;oz<=iz+1;oz++)for(let ox=ix-1;ox<=ix+1;ox++)
@@ -148,14 +210,28 @@ function maple(m:Masonry, x:number, y:number, z:number, h:number, gold:boolean) 
   m.rock(x,y+h*.79,z,1.83*s,1.54*s,1.67*s,tint(col,1.32),[a,a,a])
 }
 
+function birch(m: Masonry, x:number, y:number, z:number, h:number) {
+  const r=m.random,s=h*.3
+  m.cylinder(x,y+h*.3,z,s*.17,s*.1,h*.66,6,0xe9e2d2)
+  for(let i=0;i<4;i++)m.cylinder(x,y+h*(.2+i*.12),z,s*.175,s*.17,h*.028,6,0x4a4540)
+  const col=r()<.5?0xa9c94a:0xc9d45a
+  for(let i=0;i<3;i++){
+    const a=i*tau/3+r()*.8,u=x+.5*s*Math.cos(a),v=z+.5*s*Math.sin(a),t=y+h*(.62+r()*.2)
+    beam(m,[x,y+h*.5,z],[u,t,v],.12*s,0xd8d0bf,5)
+    m.rock(u,t,v,1.18*s,1.02*s,1.14*s,m.vary(col,.2),[a,i*.7,a+i])
+  }
+  m.rock(x,y+h*.86,z,1.26*s,1.04*s,1.22*s,m.vary(col,.16),[r(),r(),r()])
+}
+
 export function woods(land:Land,m:Masonry){
   const r=m.random,spans:{p:Point,start:number}[]=[]
   // 保留原始采样顺序。建筑清理时只隐藏相应区段，读档不会改变其他树石的随机外形。
   for(const p of land.woodland){
     const {x,z}=p
     spans.push({p,start:m.vertexCount})
-    const h=1.53+r()*1.94, y=ground(land,x,z)
-    if(r()<(z<0?.78:.47))fir(m,x,y,z,h)
+    const h=1.53+r()*1.94, y=ground(land,x,z),roll=r(),deep=regionAt(land,p)?.kind==='forest'
+    if(deep?roll<.17:roll>.9)birch(m,x,y,z,h*.9)
+    else if(r()<(deep?.56:z<0?.78:.47))fir(m,x,y,z,h)
     else maple(m,x,y,z,h*.83,r()<.46)
   }
   for(const p of land.boulders){
@@ -242,6 +318,7 @@ export function details(land:Land, m:Masonry) {
     const road=roadDistance(land,x,z),bank=Math.abs(x-river(land,z))
     if(bank<1.57) continue
     const y=ground(land,x,z)
+    if(slopeAt(land,x,z)>.5)continue
     if(road<.89||bank<2.16){
       const d=.09+r()*(road<.89?.32:.57)
       m.rock(x,y+.012,z,d,d*.35,d*.75,m.vary(road<.89?0xc9ac79:0x9d9880,.23),[0,r()*tau,0],true)
@@ -282,6 +359,75 @@ export function details(land:Land, m:Masonry) {
     }
   }
 }
+/** 林缘灌丛与林下细节：只做低矮装饰，不参与寻路，也不遮挡角色。 */
+export function undergrowth(land:Land, m:Masonry) {
+  const r=m.random
+  const clear=(x:number,z:number)=>
+    !isWater(land,x,z)&&roadDistance(land,x,z)>1.3&&Math.abs(x-river(land,z))>2.2&&slopeAt(land,x,z)<.5&&
+    !land.sites.some(s=>Math.hypot(x-s.x,z-s.z)<(s.kind==='home'||s.kind==='camp'||s.kind==='ruin'?3.6:2.1))
+  const bush=(x:number,z:number,s:number)=>{
+    const y=ground(land,x,z)
+    for(let i=0;i<3;i++){
+      const a=i*2.4+r(),d=s*.36*i
+      m.rock(x+Math.cos(a)*d,y+.17*s,z+Math.sin(a)*d,.66*s,.52*s,.62*s,m.vary(i?0x5c9c46:0x498a40,.26),[r()*.5,r()*3,r()*.4])
+    }
+    if(r()<.3)for(let i=0;i<4;i++)
+      m.rock(x+(r()-.5)*s*.6,y+.36*s,z+(r()-.5)*s*.6,.1,.1,.1,r()<.5?0xd9483b:0xf2d16b,[0,r(),0],true)
+  }
+  for(const g of land.regions){
+    if(g.kind!=='forest'&&g.kind!=='wild'&&g.kind!=='ruin')continue
+    const n=g.kind==='forest'?130:30
+    for(let i=0;i<n;i++){
+      const a=r()*tau,q=g.kind==='forest'?.72+r()*.4:.45+r()*.6
+      const x=g.x+Math.cos(a)*g.radius*q,z=g.z+Math.sin(a)*g.radius*q
+      if(clear(x,z))bush(x,z,.7+r()*.7)
+    }
+  }
+  for(const p of land.woodland){
+    const k=regionAt(land,p)?.kind
+    if(r()>(k==='forest'?.72:k==='wild'?.36:k==='valley'?.2:.08))continue
+    const a=r()*tau,d=.78+r()*.8,x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d
+    if(!clear(x,z))continue
+    const y=ground(land,x,z),t=r()
+    if(t<.46){
+      // 蕨丛
+      for(let i=0;i<5;i++){
+        const b=i*tau/5+r()*.5,len=.3+r()*.22
+        m.tri([x,y+.02,z],[x+Math.cos(b)*len*.5,y+len*.6,z+Math.sin(b)*len*.5],[x+Math.cos(b+.55)*len,y+.04,z+Math.sin(b+.55)*len],m.vary(0x3f8f4a,.22))
+      }
+    }else if(t<.64){
+      // 蘑菇
+      for(let i=0;i<3;i++){
+        const u=x+(r()-.5)*.34,v=z+(r()-.5)*.34,s=.6+r()*.7
+        m.cylinder(u,y+.07*s,v,.03*s,.025*s,.14*s,5,0xf3ead8)
+        m.rock(u,y+.16*s,v,.2*s,.12*s,.2*s,r()<.7?0xd2402f:0xe9b85a,[0,r(),0],true)
+      }
+    }else if(t<.76){
+      // 树桩
+      m.cylinder(x,y+.12,z,.23,.19,.3,7,0x6b4333)
+      m.cylinder(x,y+.275,z,.17,.17,.012,7,0xd9a868)
+      if(r()<.5)m.rock(x+.2,y+.07,z+.12,.2,.12,.2,m.vary(0x6f9a48,.2),[0,r(),0],true)
+    }else if(t<.86){
+      // 倒木
+      const b=r()*tau,dx=Math.cos(b)*.8,dz=Math.sin(b)*.8
+      beam(m,[x-dx,y+.13,z-dz],[x+dx,y+.13,z+dz],.27,0x6a4634,6)
+      m.rock(x,y+.26,z,.5,.2,.34,m.vary(0x5f8f45,.2),[0,b,0],true)
+    }else bush(x,z,.6+r()*.45)
+  }
+}
+
+/** 树冠摆动权重：树干底部为 0，越高越大；岩石恒为 0。 */
+export function swayWeights(land:Land,mesh:T.Mesh,spans:ReturnType<typeof woods>){
+  const pos=mesh.geometry.getAttribute('position')
+  const sway=new Float32Array(pos.count)
+  for(let i=0;i<land.woodland.length;i++){
+    const {p,start}=spans[i],end=spans[i+1]?.start??pos.count
+    const base=ground(land,p.x,p.z)
+    for(let j=start;j<end;j++)sway[j]=clamp((pos.getY(j)-base-.55)/2.4)
+  }
+  mesh.geometry.setAttribute('sway',new T.BufferAttribute(sway,1))
+}
+
 /** 水纹沿河心的局部 UV 流动。与地表相交形成浅滩。 */
 export function stream(land:Land){
   const mesh=new T.Group(),p:number[]=[],uv:number[]=[],indices:number[]=[]
@@ -321,6 +467,11 @@ export function stream(land:Land){
         float bank=abs(river.x)+.065*ripple;
         vec3 water=mix(vec3(.019,.28,.46),vec3(.083,.75,.68),smoothstep(.1,1.53,bank+.11*ripples));
         water+=vec3(.45,.68,.68)*(crest+.59*smoothstep(1.48,1.69,bank)+.026*ripple);
+        // 岸边泡沫沿水流缓慢进退，水面零星闪光。
+        float foam=smoothstep(1.56,1.76,bank+.07*sin(pt.y*2.3+time*.9)+.04*sin(pt.y*7.1-time*1.7));
+        water=mix(water,vec3(.86,.96,.95),foam*.6);
+        float glint=smoothstep(.93,.99,sin(pt.x*13.+pt.y*9.+time*1.3)*sin(pt.x*7.-pt.y*15.-time*.7));
+        water+=vec3(.5,.6,.55)*glint*.35;
         vec2 span=abs(river.y+.17-bridges);
         water*=.61+.39*smoothstep(1.04,1.54,min(span.x,span.y));
         gl_FragColor=vec4(water*day,1.);

@@ -146,6 +146,8 @@ export function isWater(l:Land,x:number,z:number){
 function crossing(l:Land,x:number,z:number){
   return l.crossings.find(b=>Math.abs(b.z-z)<1.2 && Math.abs(x-b.x)<2.6)
 }
+// 谷地边缘的抬升斜坡：起点斜率为 0，避免在 |x|=20、|z|=13 处折出直线棱。
+const ramp=(d:number)=>d>0?d-.8*(1-Math.exp(-d/.8)):0
 function valleyGround(l:Land,x:number,z:number){
   const edge=Math.abs(x-river(l,z))
   if(edge<1.65) return Math.max(-.55,(edge-1.65)*.72)
@@ -154,8 +156,18 @@ function valleyGround(l:Land,x:number,z:number){
   const phase=l.seed%13
   const y=.6+.24*Math.sin(x*.42+phase)*Math.cos(z*.42)+.15*Math.sin(z*.57+x*.27)
     +1.15*Math.exp(-((x-17)**2+(z+9)**2)/49)+.94*Math.exp(-((x+9)**2+(z+10)**2)/24)
-    +.42*Math.min(1,Math.max(0,Math.abs(z)-13))+.28*Math.min(2,Math.max(0,Math.abs(x)-20))
+    +.42*ramp(Math.abs(z)-13)+.28*ramp(Math.abs(x)-20)
   return bank*(.44+hills*(y-.44))
+}
+/** 霜脊山脉的岩峰：相对区域中心的偏移、半径与高度。道路与矿点留在峰间谷地，峰体由障碍圆盘阻挡通行。 */
+export const CRAGS=[
+  {dx:3.5,dz:-3.5,r:3.1,h:4.6},{dx:5,dz:2.5,r:2.7,h:3.9},{dx:1,dz:5.2,r:2.4,h:3.2},
+  {dx:.5,dz:-6.4,r:2.6,h:3.6},{dx:8,dz:-1,r:2.2,h:2.8},{dx:-4.6,dz:-8,r:2.3,h:3}
+] as const
+export function cragsOf(l:Land){
+  const out:{x:number,z:number,r:number,h:number}[]=[]
+  for(const r of l.regions)if(r.kind==='mountain')for(const c of CRAGS)out.push({x:r.x+c.dx,z:r.z+c.dz,r:c.r,h:c.h})
+  return out
 }
 function outerGround(l:Land,x:number,z:number){
   const phase=l.seed%13
@@ -166,6 +178,13 @@ function outerGround(l:Land,x:number,z:number){
       const lift=smooth(clamp((1.2-q)/1.05,0,1))
       y+=3.75*Math.pow(lift,1.22)*(.78+.22*Math.sin(x*.52+z*.37+phase))
       y+=.32*lift*Math.sin(z*.9+x*.31)
+      // 岩峰叠在山体之上，轮廓带不规则起伏。
+      for(const c of CRAGS){
+        const d=Math.hypot(x-r.x-c.dx,z-r.z-c.dz)
+        if(d>=c.r)continue
+        const k=1-d/c.r
+        y+=c.h*Math.pow(k,1.35)*(.84+.16*Math.sin(x*1.9+z*1.3)*Math.cos(z*2.3-x*.7))
+      }
     }else if(r.kind==='forest'&&q<1.12){
       y+=.16*smooth(clamp((1.1-q)/.8,0,1))
     }else if(r.kind==='wild'&&q<1.1){
@@ -358,6 +377,9 @@ export function makeLand(seed:number):Land{
     {id:8,kind:'city',name:'望河城',x:32,z:13,radius:8,danger:3,note:'设防城门、市场与守卫'},
     {id:9,kind:'ruin',name:'古王遗庭',x:36,z:23,radius:5,danger:5,note:'远古石构与深层宝藏'}
   ]
+  const crags=cragsOf(l)
+  // 岩峰本体不可通行，道路与矿点留在峰间谷地。
+  for(const c of crags)block(l,c,c.r*.72)
   const add=(x:number,z:number,kind:Site['kind'],name:string)=>l.sites.push({id:l.sites.length,x,z,kind,name})
   add(-34,-19,'wood','翠冠密林')
   add(30,-19,'ore','霜脊矿坑')
@@ -400,6 +422,7 @@ export function makeLand(seed:number):Land{
   }
   const plant=(x:number,z:number,stone:boolean)=>{
     const p={x,z},region=regionAt(l,p)
+    if(crags.some(c=>dist(c,p)<c.r*.92))return
     if(x>=WORLD.minX&&x<=WORLD.maxX&&z>=WORLD.minZ&&z<=WORLD.maxZ){
       if(region?.kind==='lake'&&dist(region,p)<region.radius*1.18)return
       if(region&&(region.kind==='city'||region.kind==='village')&&dist(region,p)<region.radius*(region.kind==='city'?.88:.64))return

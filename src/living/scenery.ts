@@ -5,7 +5,7 @@ import { Masonry } from '../engine/scene/masonry'
 import type { World } from './adventure'
 import { ground, type Land } from './map'
 import { beam, bridge, camp, coppice, cottage, resource, ruins } from './scenery-kit'
-import { bindWoods, details, meadow, nightLights, partition, stream, woods } from './scenery-land'
+import { bindWoods, details, meadow, nightLights, partition, stream, swayWeights, undergrowth, woods } from './scenery-land'
 import { workshops } from './scenery-workshops'
 import { villageScenery } from './scenery-village'
 import { divineFx } from './divine-fx'
@@ -92,6 +92,7 @@ export function createScenery(scene:T.Scene, land:Land){
   const forest=new Masonry(land.seed+105),grass=new Masonry(land.seed+3723)
   const spans=woods(original,forest)
   details(original,grass)
+  undergrowth(original,grass)
   const canopy=forest.mesh(),blades=grass.mesh()
   const syncTrees=bindWoods(land,canopy,spans,flies.mesh)
   blades.castShadow=false
@@ -104,6 +105,15 @@ export function createScenery(scene:T.Scene, land:Land){
     shader.vertexShader='uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       transformed.x+=.035*sin(position.y*6.+position.x+position.z*2.+wind*2.);
+    `)
+  }
+  // 树冠随风轻摆：权重存放在顶点属性里，低占用模式不摆动。
+  ;(canopy.material as T.MeshLambertMaterial).onBeforeCompile = shader=>{
+    shader.uniforms.wind=wind
+    shader.vertexShader='uniform float wind;\nattribute float sway;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      transformed.x+=sway*.07*sin(wind*1.3+position.x*.7+position.z*.5);
+      transformed.z+=sway*.05*cos(wind*1.1+position.x*.4-position.z*.6);
     `)
   }
   const birches=new Map<number,T.Mesh>()
