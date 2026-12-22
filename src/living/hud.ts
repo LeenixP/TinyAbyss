@@ -163,7 +163,7 @@ function benefit(w:World,p:Plot){
   }[p.kind]
 }
 
-export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean,status:Session['status']){
+export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean,status:Session['status'],calm=false){
   const body=document.querySelector('article')!
   const dialog=document.querySelector('dialog')!
   dialog.dataset.tab=tab
@@ -352,6 +352,7 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
       <div class="row">${choice('backup',icon('book')+'本地存档与迁移')}</div>
       <div class="row">${choice('wisdom',icon('oracle')+'智慧与认知　·　模型设置')}</div>
       <div class="row">${choice('audio',audio?'声音开':'声音关',audio)}${choice('low',low?'低占用':'标准画质',low)}</div>
+      <div class="row">${choice('calm',calm?'闪光与震动已减弱':'减少闪光与震动',calm)}</div>
       <div class="row">${choice('cinema','隐藏界面　H　·　点画面恢复',false,status==='conflict')}</div>
       <b>洛安主动询问的频率</b>
       <div class="row frequency">${Object.entries(channels).map(([v,name])=>choice('freq-'+v,name,m.frequency===v)).join('')}</div>
@@ -359,7 +360,7 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:boolean
       <p>静默持续一个谷地日。全自主时不再主动询问，仍可点击洛安传达神谕。</p>
       <b>${danger[status]||'浏览器自动保存已开启'}</b><p>JSON 包含世界和长期记忆。导入将替换当前世界并解除原目录关联。</p>
       <div class="row">${choice('export','导出存档')}${choice('import','导入存档',false,status==='conflict')}</div>
-      <p>页面隐藏时暂停，重新可见后继续。低占用降低分辨率和帧率，关闭动态阴影。</p>
+      <p>页面隐藏时暂停，重新可见后继续。低占用降低分辨率和帧率，关闭动态阴影。减少闪光与震动会压低神力的提亮、镜头震动和云量。</p>
       <small>空格暂停　·　M 全图　·　F 跟随　·　Esc 收起</small>`
   }
   if(tab==='backup'){

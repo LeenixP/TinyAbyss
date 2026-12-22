@@ -10,7 +10,7 @@ import type { Loaded } from './save'
 const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(x,max))
 const offset=new T.Vector3(.36,1.18,1).normalize().multiplyScalar(68)
 const dayGold=new T.Color(0xffedd2),nightBlue=new T.Color(0xb1caff)
-const sky=new T.Color(0xfff9e6),moon=new T.Color(0xadc8fc)
+const sky=new T.Color(0xfff9e6),moon=new T.Color(0xadc8fc),stormTint=new T.Color(0xff9a5c)
 type Mode='follow'|'home'|'free'|'atlas'|'watch'
 export class View {
   readonly renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
@@ -31,6 +31,12 @@ export class View {
   private H=0
   private labels:{x:number,y:number,id:number}[]=[]
   private showHero=0
+  // 神力引起的天光与震动：storm 压暗并染暖，flash 瞬间提亮，jolt 驱动镜头震动。
+  readonly mood={storm:{value:0},flash:{value:0}}
+  private jolt=0
+  private lowMode=false
+  calm=false
+  readonly shake=(amount:number)=>{if(!this.calm&&!this.lowMode)this.jolt=Math.min(1,this.jolt+amount)}
   private framedPlots=-1
   watchId=0
   mode:Mode='follow'
@@ -53,7 +59,7 @@ export class View {
     const rim=new T.DirectionalLight(0xa8e5ff,.6)
     rim.position.set(2,4,-7)
     this.scene.add(this.sun,this.sun.target,this.hemi,rim)
-    this.scenery=createScenery(this.scene,land)
+    this.scenery=createScenery(this.scene,land,this.mood,this.shake,()=>this.calm)
     this.cast=createCast(this.scene,land)
     this.center.set(hero.x,height(land,hero.x,hero.z)+.44,hero.z)
     this.dest.copy(this.center)
@@ -62,7 +68,7 @@ export class View {
     this.scenery.dispose()
     this.cast.dispose()
     this.land=land
-    this.scenery=createScenery(this.scene,land)
+    this.scenery=createScenery(this.scene,land,this.mood,this.shake,()=>this.calm)
     this.cast=createCast(this.scene,land)
     this.focus('follow')
     this.center.set(hero.x,height(land,hero.x,hero.z)+.44,hero.z)
@@ -305,6 +311,13 @@ export class View {
     if(this.mode==='home'&&this.framedPlots!==w.village.plots.length)this.frameVillage(w)
     if(overview)this.dest.set(0,0,0)
     this.center.lerp(this.dest,scale)
+    this.lowMode=low
+    // 镜头震动只在显示层叠加偏移，随时间衰减，不写回任何模拟坐标。
+    if(this.jolt>.002){
+      this.center.x+=Math.sin(w.time*83)*this.jolt*.2
+      this.center.z+=Math.cos(w.time*97)*this.jolt*.2
+      this.jolt*=Math.exp(-delta*6.5)
+    }else this.jolt=0
     const ww=this.width/2,hh=ww*H/W,cam=this.cam
     Object.assign(cam,{left:-ww,right:ww,top:hh,bottom:-hh})
     cam.position.copy(this.center).add(offset)
@@ -317,6 +330,12 @@ export class View {
     this.hemi.intensity=1.14+d*.48
     this.sun.color.copy(nightBlue).lerp(dayGold,d)
     this.sun.intensity=.92+d*1.33
+    const storm=this.mood.storm.value,flash=this.mood.flash.value
+    this.hemi.intensity*=1-.36*storm
+    this.sun.intensity*=1-.3*storm
+    this.sun.color.lerp(stormTint,storm*.5)
+    this.hemi.intensity+=flash*1.15
+    this.sun.intensity+=flash*.7
     this.sun.position.set(-9+day*2,14,7).add(this.center)
     this.sun.target.position.copy(this.center)
     const radius=Math.max(12,Math.ceil(Math.hypot(ww,hh)*1.27))

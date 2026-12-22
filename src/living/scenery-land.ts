@@ -446,18 +446,21 @@ export function stream(land:Land){
   geometry.setAttribute('position',new T.Float32BufferAttribute(p,3))
   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geometry.setIndex(indices)
-  const time={value:0},day={value:1}
+  const time={value:0},day={value:1},rain={value:new T.Vector3()}
   const material=new T.ShaderMaterial({
-    uniforms:{time,day,bridges:{value:new T.Vector2(land.bridges[0].z,land.bridges[1].z)}},side:T.DoubleSide,
+    uniforms:{time,day,rain,bridges:{value:new T.Vector2(land.bridges[0].z,land.bridges[1].z)}},side:T.DoubleSide,
     vertexShader:`
       varying vec2 river;
-      void main(){river=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+      varying vec3 spot;
+      void main(){river=uv; spot=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
     `,
     fragmentShader:`
       uniform float time;
       uniform float day;
       uniform vec2 bridges;
+      uniform vec3 rain;
       varying vec2 river;
+      varying vec3 spot;
       void main(){
         vec2 pt=vec2(river.x, river.y-time*.5);
         float ripples=sin(pt.x*3.+pt.y*2.6)+.6*sin(pt.x*7.-pt.y*4.-time*.2);
@@ -473,6 +476,13 @@ export function stream(land:Land){
         float glint=smoothstep(.93,.99,sin(pt.x*13.+pt.y*9.+time*1.3)*sin(pt.x*7.-pt.y*15.-time*.7));
         water+=vec3(.5,.6,.55)*glint*.35;
         vec2 span=abs(river.y+.17-bridges);
+        // 甘霖覆盖的水面泛起一圈圈涟漪。
+        if(rain.z>0.){
+          float rd=length(spot.xz-rain.xy);
+          float k=smoothstep(rain.z,rain.z*.5,rd);
+          float rip=sin(rd*9.-time*7.)*.5+.5;
+          water+=vec3(.22,.3,.3)*k*rip*rip*.5;
+        }
         water*=.61+.39*smoothstep(1.04,1.54,min(span.x,span.y));
         gl_FragColor=vec4(water*day,1.);
         #include <colorspace_fragment>
@@ -490,7 +500,7 @@ export function stream(land:Land){
     surface.scale.set(r.radius*.94,r.radius*.76,1)
     mesh.add(surface)
   }
-  return {mesh,time,day}
+  return {mesh,time,day,rain}
 }
 /** 仅夜间绘制一批萤火和桥灯光晕，低占用不启用。 */
 export function nightLights(land:Land){

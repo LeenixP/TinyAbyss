@@ -71,7 +71,7 @@ function homestead(land:Land, m:Masonry, glow:Masonry, root:T.Group){
 }
 
 /** 场景只消费地形和模拟快照。资源开闭与房屋变体各自预烘焙，跨档重建统一释放。 */
-export function createScenery(scene:T.Scene, land:Land){
+export function createScenery(scene:T.Scene, land:Land, mood:{storm:{value:number},flash:{value:number}}, shake:(amount:number)=>void, calm:()=>boolean){
   const root=new T.Group()
   const decor=new Masonry(land.seed+51), lights=new Masonry(land.seed+6)
   const water=stream(land),flies=nightLights(land)
@@ -86,7 +86,7 @@ export function createScenery(scene:T.Scene, land:Land){
   const tribe=tribeScenery(root,land)
   const city=cityScenery(root,land)
   const qimu=qimuScenery(root,land)
-  const wonders=divineFx(root,land),terrain=causeways(root,land)
+  const wonders=divineFx(root,land,mood,shake,calm),terrain=causeways(root,land)
   const ruin=land.sites[2]
   ruins(decor,lights,ruin.x,ground(land,ruin.x,ruin.z-2.15),ruin.z-2.15)
   partition(root,decor.mesh())
@@ -153,6 +153,9 @@ export function createScenery(scene:T.Scene, land:Land){
     update(w:World,low:boolean){
       const day=Math.min(1,Math.max(0,Math.sin(w.time*Math.PI*2/150+.27)*1.38+.57))
       water.time.value=w.time
+      const shower=w.divine.shower
+      if(shower)water.rain.value.set(shower.x,shower.z,4.5)
+      else water.rain.value.set(0,0,0)
       water.day.value=.36+day*.64
       flies.mesh.visible=!low&&day<1
       flies.time.value=w.time

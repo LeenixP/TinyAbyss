@@ -72,14 +72,16 @@ function target(k:Power|null){
   }
   dirty=true
 }
-let speed=1,low=false,paused=capture,tab:Tab|null=null
+let speed=1,low=false,calm=false,paused=capture,tab:Tab|null=null
 const preference=KEY+'.display'
 if(!capture)try{
   const settings=JSON.parse(local()?.getItem(preference)??'null')
   if(settings?.low===true)low=true
+  if(settings?.calm===true)calm=true
   if([1,2,4].includes(settings?.speed))speed=settings.speed
   text('speed',speed+'×')
 }catch{/* 偏好损坏时仍能继续当前冒险。 */}
+view.calm=calm
 let prev=0,rendered=0,lastSave=0,acc=0,dirty=true,hintTimer=0
 const samples:number[]=[],intervals:number[]=[]
 function hint(msg:string){
@@ -108,7 +110,7 @@ function panel(name:Tab){
   if(view.aiming)target(null)
   const changed=name!==tab
   tab=name
-  contents(name,game,low,sound.enabled,session.status)
+  contents(name,game,low,sound.enabled,session.status,calm)
   if(name==='backup'){
     text('storage-status',session.status==='ok'?'浏览器每 2 秒自动保存，手动档另存一份。':
       session.status==='conflict'?'另一窗口正在保存，请导出或重载。':
@@ -289,6 +291,7 @@ function command(key:string,choiceId?:string){
     case 'locate':case 'showhome':view.focus('home');close();break
     case 'audio':sound.setEnabled(!sound.enabled);sound.play('coin');panel('settings');break
     case 'low':low=!low;panel('settings');break
+    case 'calm':calm=!calm;view.calm=calm;panel('settings');break
     case 'cinema':
       if(!view.aiming&&!conflict()){
         close()
@@ -301,8 +304,8 @@ function command(key:string,choiceId?:string){
     case 'save-now':case 'point-load':case 'bind-folder':case 'load-folder':case 'reconnect':case 'detach':
       void backupAction(key).catch(()=>alert('未能完成备份操作，请检查存档和权限。'));return
   }
-  if(!capture&&(key==='speed'||key==='low'))try{
-    local()?.setItem(preference,JSON.stringify({low,speed}))
+  if(!capture&&(key==='speed'||key==='low'||key==='calm'))try{
+    local()?.setItem(preference,JSON.stringify({low,speed,calm}))
   }catch{/* 存储受限时偏好仅在本次有效。 */}
   dirty=true
   save()

@@ -1,8 +1,8 @@
 import * as T from 'three'
-import { halo } from '../engine/scene/atmosphere'
+import { bloomMap, halo } from '../engine/scene/atmosphere'
 import { Masonry, type XYZ } from '../engine/scene/masonry'
 import type { World } from './adventure'
-import { blessingDuration, impactRadius, powers, strikes } from './divine'
+import { blessed, blessingDuration, impactRadius, powers, strikes } from './divine'
 import { height, type Land, type Point } from './map'
 
 const {sin,cos,PI}=Math
@@ -81,6 +81,9 @@ function brush(root:T.Group,land:Land){
   }
   return {chip,ribbon,floor,ring,finish}
 }
+const hue=(h:number)=>new T.Color(h)
+const stoneC=hue(0x8f918b),rockDarkC=hue(0x62666d),dustC=hue(0x9a8f80),dustTip=hue(0xd8cfc2)
+const wetC=hue(0x24424a),soot=hue(0x2a1c20),crack=hue(0x2a2024)
 type Brush=ReturnType<typeof brush>
 type Origin=Point&{start:number}
 
@@ -206,9 +209,12 @@ function shower(b:Brush,p:Origin,t:number,low:boolean){
       b.chip(u+.05,y+h,v,.23*h,.27*h,i%3?rose:gold,1,white)
     }
   }
+  // 雨后地面湿润：深色水痕在 30 秒内逐渐变干。
+  const wet=sat(t*.6)*sat((30-t)/8)
+  if(wet>0)b.ring(x,z,powers.shower.radius*.96,powers.shower.radius*.96,wetC,wet*.2,28)
 }
 
-function ceremony(b:Brush,p:Point,t:number,heal:boolean,low:boolean){
+function ceremony(b:Brush,p:Point,t:number,heal:boolean,low:boolean,flare=0){
   const {x,z}=p,y=b.floor(x,z),age=t/(heal?1.8:1.6)
   const end=sat((blessingDuration-t)/3)
   const fade=heal?sat((1-age)*4):end+(1-end)*(.56+.44*cos(t*10))
@@ -216,6 +222,14 @@ function ceremony(b:Brush,p:Point,t:number,heal:boolean,low:boolean){
   const r=heal?.83+age*(powers.heal.radius-.83):1.07+power*.48
   b.ring(x,z,r+.04,.12,heal?leaf:amber,.5*fade)
   b.ring(x,z,r,.043,white,.93*fade)
+  if(!heal){
+    // 庇护的内层护幕；真正挡下伤害时整圈亮起并向外迸出光弧。
+    b.ring(x,z,r*.74,.03,white,.5*fade,24)
+    if(flare>0){
+      b.ring(x,z,r+.1,.3,white,flare*.8,28)
+      for(let j=0;j<8;j++){const a=j*PI/4; b.ribbon(x+Math.cos(a)*r,y+.6,z+Math.sin(a)*r,Math.cos(a)*.9,.2,Math.sin(a)*.9,.09,.02,ice,flare*.9)}
+    }
+  }
   for(let j=0;j<8;j++){
     const a=j*PI/4+t*1.17
     const s=(j%2?.075:.125)*fade
@@ -248,14 +262,26 @@ function ceremony(b:Brush,p:Point,t:number,heal:boolean,low:boolean){
   }
 }
 
-export function divineFx(root:T.Group,land:Land){
+export function divineFx(root:T.Group,land:Land,mood:{storm:{value:number},flash:{value:number}},shake:(amount:number)=>void,calm:()=>boolean){
   const b=brush(root,land)
   const stones=Array.from({length:7},(_,i)=>meteor(root,b,i))
   const light=halo(0xffce51,4,.5),glint=halo(0x85eeff,4,.8)
   root.add(light,glint)
+  const clouds=Array.from({length:7},()=>{
+    const puff=new T.Sprite(new T.SpriteMaterial({map:bloomMap,color:0xf2f6fa,transparent:true,depthWrite:false,opacity:0}))
+    puff.visible=false
+    root.add(puff)
+    return puff
+  })
   let last:World['divine']['rain']=null,points:ReturnType<typeof strikes>=[]
+  // 环境与镜头反馈：流星雨压暗天光，命中与落雷瞬间提亮，落地与改地时震动。
+  let storm=0,boltAge=-1,lastHit=-1,shieldAt=-99,strokeAt=-99
+  let lastStroke:Land['strokes'][number]|undefined=land.strokes[land.strokes.length-1]
+  const prevT:number[]=Array(7).fill(0)
   return (w:World,low:boolean)=>{
     const {rain,blessedAt,heal,bolt,shower:cloud,fires:burning}=w.divine
+    const soft=calm()
+    let flash=0,target=0
     // 亮叶、伴生小晶簇的数量显示剩余的丰产轮次。每轮恢复后重新显现。
     for(const key in w.divine.bounties){
       const id=Number(key),p=land.sites[id],tree=p.kind==='wood'
@@ -272,24 +298,94 @@ export function divineFx(root:T.Group,land:Land){
       }
     }
     if(rain!==last){last=rain;points=rain?strikes(rain):[]}
-    if(cloud)shower(b,cloud,w.time-cloud.start,low)
+    if(cloud){target=.32;shower(b,cloud,w.time-cloud.start,low)}
+    // 局部云团：柔边云絮悬在雨区上方，随风缓慢漂移；云量与透明度受限，不长期遮挡地面。
+    const cover=cloud?sat((w.time-cloud.start)*1.5)*sat((13.5-(w.time-cloud.start))*.8)*(soft?.3:.52):0
+    for(let i=0;i<clouds.length;i++){
+      const s=clouds[i],on=cover>0&&(!low||i<4)
+      s.visible=on
+      if(!on)continue
+      const a=i*2.4+.3,r=powers.shower.radius*(.25+.6*((i*.37)%1)),t=w.time-cloud!.start
+      s.position.set(cloud!.x+Math.cos(a)*r+t*.12,b.floor(cloud!.x,cloud!.z)+6.2+Math.sin(i*1.7)*.35,cloud!.z+Math.sin(a)*r*.8)
+      s.scale.setScalar(3.4+1.1*Math.sin(i*2.3))
+      s.material.opacity=cover*(.75+.25*Math.sin(w.time*.7+i))
+    }
+    if(rain)target=.62
     for(const p of burning)fires(b,p,w.time-p.start,low)
-    for(let i=0;i<stones.length;i++)stones[i](points[i],points[i]?w.time-points[i].at:0,low)
+    for(let i=0;i<stones.length;i++){
+      const t=points[i]?w.time-points[i].at:0
+      if(points[i]&&prevT[i]<0&&t>=0&&t<.6){shake(.55);flash=1}
+      prevT[i]=points[i]?t:0
+      stones[i](points[i],t,low)
+    }
+    // 流星雨与落雷的地表残留：焦痕随时间淡去，余烬在最初半分钟闪烁。
+    const mark=w.divine.events[0]
+    if(mark&&mark.kind==='rain'&&w.time-mark.time<150){
+      const age=w.time-mark.time,fade=sat((150-age)/60)
+      for(const p of strikes({x:mark.x,z:mark.z,start:mark.time})){
+        b.ring(p.x,p.z,.62,.62,coal,.46*fade,14)
+        b.ring(p.x,p.z,.3,.3,soot,.4*fade,10)
+        if(age<30&&!low)for(let j=0;j<3;j++){
+          const f=(age*.4+j*.33)%1
+          b.chip(p.x+Math.sin(j*2.4+age)*.3,b.floor(p.x,p.z)+.1+f*.7,p.z+Math.cos(j*2.4)*.3,.05*(1-f),.06,amber,(1-f)*fade*.8,white)
+        }
+      }
+    }
+    if(mark&&mark.kind==='bolt'&&w.time-mark.time<30){
+      const age=w.time-mark.time,fade=sat((30-age)/15)
+      b.ring(mark.x,mark.z,.6,.6,coal,.5*fade,14)
+      if(age<6)for(let j=0;j<5;j++){const a=j*2.4; b.ribbon(mark.x,b.floor(mark.x,mark.z)+.05,mark.z,Math.cos(a)*.5,.25,Math.sin(a)*.5,.05,.01,ice,(1-age/6)*.6)}
+    }
+    // 连续地形：开裂、扬尘、碎石与落石，只在新笔迹落下后的两秒多内播放。
+    const stroke=land.strokes[land.strokes.length-1]
+    if(stroke!==lastStroke){
+      lastStroke=stroke
+      if(stroke){strokeAt=w.time;shake(.3)}
+    }
+    const sa=w.time-strokeAt
+    if(stroke&&sa>=0&&sa<2.4){
+      const u=sa/2.4
+      for(let i=0;i<stroke.points.length;i++){
+        const p=stroke.points[i],y=b.floor(p.x,p.z)
+        for(let j=0;j<(low?1:2);j++){
+          const f=sat(u*1.6-j*.25)
+          if(f<1)b.chip(p.x+Math.sin(i*1.7+j)*.5,y+.2+f*1.3,p.z+Math.cos(i*2.3+j)*.5,.5+f*.8,.36+f*.44,dustC,.5*(1-f),dustTip)
+        }
+        if(i%2===0)for(let j=0;j<(low?2:3);j++){
+          const a=i*1.3+j*2.1,v=sa/(.7+.3*((j+i)%3)/2)
+          if(v>=1)continue
+          const r=stroke.radius*(.3+.5*Math.sin(a*3)**2)
+          b.chip(p.x+Math.cos(a)*r,y+.15+v*(1-v)*3.2,p.z+Math.sin(a)*r,.1+.05*j,.14,stroke.kind==='canyon'?rockDarkC:stoneC,sat(2.5-2.5*v),dustTip)
+        }
+        if(u<.5&&(stroke.kind==='ridge'||stroke.kind==='canyon')){
+          const a=i*2.4,k=1-u*2
+          b.ribbon(p.x-Math.cos(a)*stroke.radius*.7,y+.03,p.z-Math.sin(a)*stroke.radius*.7,Math.cos(a)*stroke.radius*1.4,0,Math.sin(a)*stroke.radius*1.4,.13*k,.02,crack,.8*k)
+        }
+      }
+    }
     glint.visible=!!bolt
+    if(!bolt)boltAge=-1
     if(bolt){
       const t=w.time-bolt.start
+      if(boltAge<.28&&t>=.28){shake(.4);flash=Math.max(flash,.9)}
+      boltAge=t
       lightning(b,bolt,t,low)
       glint.position.set(bolt.x,b.floor(bolt.x,bolt.z)+.27,bolt.z)
       glint.material.opacity=sat(1.25-t)*(t<.28?.27:.92)
     }
     if(heal)ceremony(b,heal,w.time-heal.start,true,low)
+    const hit=w.hero.hitAt
+    if(hit!==lastHit){lastHit=hit;if(blessed(w)&&w.hero.hp)shieldAt=w.time}
     const age=w.time-blessedAt
     light.visible=blessedAt>=0&&age>=0&&age<blessingDuration&&!!w.hero.hp
     if(light.visible){
-      ceremony(b,w.hero,age,false,low)
+      ceremony(b,w.hero,age,false,low,sat(1-(w.time-shieldAt)/.35))
       light.position.set(w.hero.x,b.floor(w.hero.x,w.hero.z)+.3,w.hero.z)
       light.material.opacity=.19+.45*sat(1-age/1.6)
     }
+    storm+=(target-storm)*.16
+    mood.storm.value=storm
+    mood.flash.value=soft?flash*.3:flash
     b.finish()
   }
 }
