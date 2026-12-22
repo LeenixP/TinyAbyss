@@ -24,7 +24,7 @@ jobs:
         with:
           name: release-${{ github.sha }}
           path: bundle
-      - name: Verify assets and publish the existing tag
+      - name: Verify assets and create a draft on the existing tag
         working-directory: bundle/assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,14 +35,21 @@ jobs:
           tag="$GITHUB_REF_NAME"
           test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
           sha256sum --check --strict SHA256SUMS.txt
-          cmp TinyAbyss.html "TinyAbyss-$tag.html"
-          unzip -t "TinyAbyss-$tag.zip"
+          version="${tag#v}"
+          source="TinyAbyss-$version-source.zip"
+          unzip -tq TinyAbyss.zip
+          unzip -p TinyAbyss.zip index.html | cmp - TinyAbyss.html
+          unzip -tq "$source"
           case "$PRERELEASE:$tag" in
-            true:*-rc.*) flags=(--prerelease --latest=false) ;;
+            true:*-rc.*) flags=(--prerelease) ;;
             false:v*-*) exit 1 ;;
-            false:v*) flags=(--latest) ;;
+            false:v*) flags=() ;;
             *) exit 1 ;;
           esac
-          gh release create "$tag" --verify-tag --title "Tiny Abyss $tag" \
-            --notes-file ../notes.md "${flags[@]}" \
-            TinyAbyss.html "TinyAbyss-$tag.html" "TinyAbyss-$tag.zip" SHA256SUMS.txt
+          # 录像不进 Git，维护者在草稿中补齐可选录像与最终校验和后再公开。
+          title="Tiny Abyss $version · 松灯谷"
+          if [[ "$version" == *.0 && "$PRERELEASE" == false ]]; then
+            title="Tiny Abyss ${version%.0} · 松灯谷"
+          fi
+          gh release create "$tag" --verify-tag --draft --title "$title" \
+            --notes-file ../notes.md "${flags[@]}" TinyAbyss.html TinyAbyss.zip "$source"

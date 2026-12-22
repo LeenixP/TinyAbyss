@@ -15,28 +15,41 @@ export function metadata(version: string, changelog: string, tag = 'v' + version
   const changes = sections[0].split('\n').slice(1).join('\n').trim()
   assert(changes, '更新说明为空')
   const prerelease = version.includes('-rc.')
-  const base = 'TinyAbyss-' + tag
+  const sourceName = 'TinyAbyss-' + version + '-source.zip'
+  const repo = 'https://github.com/LeenixP/TinyAbyss'
+  const files = repo + '/releases/download/' + tag + '/'
   const notes = [
-    '## Tiny Abyss · 微型深渊 ' + tag + (prerelease ? '（候选版）' : ''),
-    '下载 **TinyAbyss.html**，用桌面 Chrome 打开。便携包 **' + base +
-      '.zip** 解压后打开 TinyAbyss/index.html。Source code 是源码。换文件前请先导出本局进度。',
-    changes, ''
+    '**[下载 TinyAbyss.html](' + files + 'TinyAbyss.html)**　·　[下载便携 ZIP](' + files + 'TinyAbyss.zip)　·　[校验和](' + files + 'SHA256SUMS.txt)',
+    '欢迎来到松灯谷。河边只有一座小筑时，洛安就会出门寻找木料。等他带着矿石回家，再看看禾音的田里长出了什么。你可以静静守望，或在林地起火时降下一场甘霖。',
+    '![松灯谷的家园与两座木桥](https://raw.githubusercontent.com/LeenixP/TinyAbyss/' + tag + '/docs/images/valley.webp)',
+    '### 第一次游玩',
+    '用支持 WebGL 2 的桌面 Chrome 打开下载的 HTML。ZIP 请先解压，再打开 index.html。直接点「开始观察」，无需安装开发工具或填写 API。拖动平移，滚轮缩放，M 看全图，F 回到洛安，空格暂停。',
+    '点洛安传达神谕，去「世界」跟拍商人，或在「神力 → 自然与地形」拖出一条山脉。页面隐藏时暂停，关闭后不会补算时间。',
+    '**先备份再更新。** 移动、改名、替换文件或清理浏览器数据前，在「设置与存档」导出 JSON。换文件后导入。请保留原件。',
+    '模型增强完全可选。启用后，角色状态、相关记忆与对话可能发给所选服务并产生费用。[配置与隐私](' + repo + '/blob/' + tag + '/docs/development/LIVING_API.md)',
+    changes,
+    '### 更多',
+    '[操作与恢复](' + repo + '/blob/' + tag + '/docs/guides/PLAY.md) · [反馈问题](' + repo + '/issues) · [后续方向](' + repo + '/blob/' + tag + '/docs/ROADMAP.md)',
+    '开发者可下载[完整源码](' + files + sourceName + ')。它和 GitHub 自动提供的 Source code 都需要先构建。', ''
   ].join('\n\n')
-  return { tag, base, prerelease, notes }
+  return { tag, sourceName, prerelease, notes }
 }
 
 function portable(release: Release, html: Uint8Array, license: Uint8Array): Files {
   const instructions = [
-    'Tiny Abyss · 微型深渊 ' + release.tag + (release.prerelease ? '（候选版）' : ''),
-    '请先完整解压，再用支持 WebGL 2 的桌面 Google Chrome 打开 index.html。',
-    '离线单机，默认静音。空格暂停，关闭自动施法后按 1–4 预定技能。',
-    '换电脑、移动文件或升级前，在齿轮菜单导出本局 JSON。新文件中导入并确认。',
-    '本局导出不包含独立冒险档案。第三方许可见 THIRD_PARTY.md。', ''
+    'Tiny Abyss · 松灯谷 ' + release.tag,
+    '完整解压后用支持 WebGL 2 的桌面 Chrome 打开 index.html，点「开始观察」。',
+    '无需联网、安装依赖或配置 API。模型增强可选，启用后会向所选服务发送角色信息，可能产生费用。',
+    '左键拖动平移，滚轮缩放，M 全图，F 跟随洛安，空格暂停，H 隐藏或恢复界面。',
+    '点洛安传达神谕。「神力」中选好目标后点击施放，连绵山脉与深渊裂谷用左键拖画，右键取消瞄准。',
+    '隐藏页面会暂停。卡顿时在设置中切换到低占用。',
+    '移动、改名、更新或清理浏览器前，请在「设置与存档」导出存档，保留 JSON。新文件中导入会替换进度。',
+    '第三方许可见 THIRD_PARTY.md。项目主页 https://github.com/LeenixP/TinyAbyss', ''
   ].join('\r\n')
   return {
-    'TinyAbyss/index.html': html,
-    'TinyAbyss/README.txt': Buffer.from(instructions),
-    'TinyAbyss/THIRD_PARTY.md': license
+    'index.html': html,
+    '简明中文游玩说明.txt': Buffer.from(instructions),
+    'THIRD_PARTY.md': license
   }
 }
 
@@ -45,10 +58,10 @@ function sums(files: Files) {
     .map(name => sha256(files[name]) + '  ' + name + '\n').join(''))
 }
 
-export function assemble(release: Release, html: Uint8Array, license: Uint8Array): Files {
+export function assemble(release: Release, html: Uint8Array, license: Uint8Array, source: Uint8Array): Files {
   // ZIP 使用本地日历时间。固定字段，避免时区和执行时间进入包内。
   const zip = zipSync(portable(release, html, license), { level: 9, mtime: new Date(2000, 0, 1) })
-  const files = { 'TinyAbyss.html': html, [release.base + '.html']: html, [release.base + '.zip']: zip }
+  const files = { 'TinyAbyss.html': html, 'TinyAbyss.zip': zip, [release.sourceName]: source }
   return { ...files, 'SHA256SUMS.txt': sums(files) }
 }
 
@@ -59,9 +72,9 @@ function sameFiles(actual: Files, expected: Files) {
   }
 }
 
-export function verify(files: Files, release: Release, html: Uint8Array, license: Uint8Array) {
-  sameFiles(files, assemble(release, html, license))
-  sameFiles(unzipSync(files[release.base + '.zip']), portable(release, html, license))
+export function verify(files: Files, release: Release, html: Uint8Array, license: Uint8Array, source: Uint8Array) {
+  sameFiles(files, assemble(release, html, license, source))
+  sameFiles(unzipSync(files['TinyAbyss.zip']), portable(release, html, license))
 }
 
 export function checkNotice(html: Buffer, notice: string, upstream: string) {

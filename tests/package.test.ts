@@ -24,18 +24,27 @@ test('发行标签只允许与包版本相同的正式版或候选版，说明�
 test('便携包保留原 HTML 和许可，附件可复建，缺件或篡改不得通过', () => {
   const html = Buffer.from('<html>微型深渊</html>')
   const license = Buffer.from('test notice')
-  const pkg = assemble(rc, html, license)
-  assert.deepEqual(assemble(rc, html, license), pkg)
-  verify(pkg, rc, html, license)
-  const zip = unzipSync(pkg[rc.base + '.zip'])
-  assert.equal(strFromU8(zip['TinyAbyss/index.html']), html.toString())
-  assert.equal(strFromU8(zip['TinyAbyss/THIRD_PARTY.md']), license.toString())
+  const release = metadata('2.0.0', '## [2.0.0] - 2026-12-22\n首发')
+  const source = Buffer.from('tracked tree')
+  const pkg = assemble(release, html, license, source)
+  assert.deepEqual(Object.keys(pkg).sort(), ['SHA256SUMS.txt','TinyAbyss-2.0.0-source.zip','TinyAbyss.html','TinyAbyss.zip'])
+  assert.equal(strFromU8(pkg['SHA256SUMS.txt']).trim().split('\n').length, 3)
+  assert.match(release.notes, /TinyAbyss.html/)
+  assert.match(release.notes, /开始观察/)
+  assert.doesNotMatch(release.notes, /微型深渊|自动施法/)
+  assert.deepEqual(assemble(release, html, license, source), pkg)
+  verify(pkg, release, html, license, source)
+  const zip = unzipSync(pkg['TinyAbyss.zip'])
+  assert.equal(strFromU8(zip['index.html']), html.toString())
+  assert.equal(strFromU8(zip['THIRD_PARTY.md']), license.toString())
+  assert.match(strFromU8(zip['简明中文游玩说明.txt']), /导出存档/)
+  assert.throws(() => verify(pkg, release, html, license, Buffer.from('different tree')))
   for (const key of Object.keys(pkg)) {
     const broken = { ...pkg }
     delete broken[key]
-    assert.throws(() => verify(broken, rc, html, license))
+    assert.throws(() => verify(broken, release, html, license, source))
     broken[key] = Buffer.from('corrupt')
-    assert.throws(() => verify(broken, rc, html, license))
+    assert.throws(() => verify(broken, release, html, license, source))
   }
 })
 
