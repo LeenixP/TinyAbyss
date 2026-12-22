@@ -1,7 +1,7 @@
-import {dist,insideWorld,type Land,type Point} from './map'
+import {dist,insideWorld,PALISADE_RADIUS,TRIBE_CAMP_SITE,type Land,type Point} from './map'
 import type {Actor, World} from './adventure'
 
-export const TRIBE_CAMP_SITE=17
+export {TRIBE_CAMP_SITE}
 export type TribeRole='chief'|'warrior'|'archer'|'gatherer'|'patroller'
 export const TRIBE_SLOTS=[
   {id:25,role:'chief',kind:'goblin',name:'黑牙首领'},
@@ -57,9 +57,10 @@ export function campPoint(l:Land):Point{
 }
 export function facilityPoint(l:Land,kind:TribeFacility):Point{
   const c=campPoint(l)
-  if(kind==='hut')return {x:c.x-1.9,z:c.z+1.2}
-  if(kind==='store')return {x:c.x+1.8,z:c.z+0.8}
-  if(kind==='watch')return {x:c.x+0.2,z:c.z+2.2}
+  // 设施落在木栅以内，篝火居中；位置与地图里的通行障碍一致。
+  if(kind==='hut')return {x:c.x-2.6,z:c.z+.6}
+  if(kind==='store')return {x:c.x+2.6,z:c.z+0.4}
+  if(kind==='watch')return {x:c.x+1.5,z:c.z+2.3}
   return c
 }
 export function tribeCaps(t:TribeState){
@@ -89,7 +90,7 @@ export function damageTribe(w:World,l:Land,p:Point,radius:number,amount:number){
   const camp=campPoint(l),storeBefore=t.facilities.store
   for(const kind of TRIBE_FACILITIES){
     const at=kind==='palisade'?camp:facilityPoint(l,kind)
-    const reach=radius+(kind==='palisade'?3.6:2.2)
+    const reach=radius+(kind==='palisade'?PALISADE_RADIUS+.2:2.2)
     if(dist(p,at)>reach)continue
     const before=t.facilities[kind]
     if(before<=0)continue

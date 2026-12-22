@@ -1,4 +1,4 @@
-/** 松灯谷 S06 聚合长测：旧谷、望河城、栖木集与黑牙部落 30 分钟联动、行为稳定与存档往返。 */
+/** 松灯谷 S06 聚合长测：旧谷、望河城、栖木集与黑牙部落 30 分钟联动、行为稳定与存档往返；末尾另加 60 秒等待部落补员。 */
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {createWorld,step} from '../src/living/adventure'
@@ -12,8 +12,11 @@ for(const seed of seeds){
   const land=makeLand(seed),w=createWorld(land),v=w.village,n=v.npc,c=w.city,t=w.tribe
   const start=Date.now()
   let lastIntent=n.intent,intentChanges=0,lastCit=c.citizens,citizenLog:{time:number,citizens:number}[]=[],qimuMax=c.qimu.goods
-  for(let i=0;i<30*1800;i++){
+  let missing=0,longest=0
+  for(let i=0;i<30*1860;i++){
     step(w,land)
+    // 记录连续减员时长：补员要等冷却并消耗储备，结束前几秒阵亡的成员可能尚未补回。
+    if(aliveMembers(w).length<8){missing++;longest=Math.max(longest,missing)}else missing=0
     if(n.intent!==lastIntent){intentChanges++;lastIntent=n.intent}
     if(c.citizens!==lastCit){citizenLog.push({time:+w.time.toFixed(0),citizens:c.citizens});lastCit=c.citizens}
     qimuMax=Math.max(qimuMax,c.qimu.goods)
@@ -34,7 +37,9 @@ for(const seed of seeds){
   if(valleyCity==='friendly')assert.ok(c.relationEvents.some(e=>e.key==='valley-city'&&e.to==='friendly'&&e.reason.length>0))
   assert.equal(relationBetween(w,'city','tribe'),'hostile')
   assert.equal(relationBetween(w,'city','free'),'friendly')
-  assert.equal(alive,8,'黑牙部落应维持 8 人')
+  assert.ok(alive>=7,'黑牙部落不应长期减员，实际 '+alive)
+  assert.ok(t.deaths-t.spawned<=2,'结束时不应有超过两名成员等待补员')
+  assert.ok(longest<=150*30,'减员应在 150 秒内补回，最长等待 '+(longest/30).toFixed(0)+' 秒')
   assert.equal(t.collapsed,false)
   assert.ok(t.gathered>=120&&t.repairs>=5,'黑牙部落采集或维护不足: '+t.gathered+'/'+t.repairs)
   assert.ok(t.food<=tcaps.food&&t.wood<=tcaps.wood&&t.ore<=tcaps.ore,'黑牙储备超过上限')

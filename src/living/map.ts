@@ -25,7 +25,32 @@ export const WORLD={minX:-44,maxX:44,minZ:-28,maxZ:28} as const
 export const LEGACY_BOUNDS={minX:-22,maxX:22,minZ:-14,maxZ:14} as const
 export const CITY_CENTER={x:32,z:13} as const
 export const QIMU_CENTER={x:-34,z:0} as const
+/** 栖木集的建筑落点：货栈、工坊、水井、两处摊位与路牌；半径同时用作通行障碍。 */
+export const QIMU_SPOTS=[
+  {kind:'store',x:-30.5,z:-3.0,r:2.1},{kind:'workshop',x:-34.6,z:-5.0,r:1.3},{kind:'well',x:-32.4,z:-1.2,r:.6},
+  {kind:'stall',x:-30.6,z:3.4,r:.9},{kind:'stall',x:-36.0,z:3.4,r:.9},{kind:'sign',x:-35.6,z:1.0,r:.3}
+] as const
 export const CITY_WALL_RADIUS=5.2,CITY_GATE_HALF=.34,CITY_WALL_SEGMENTS=32
+/** 望河城建筑占地（相对城心）：与建筑模型的外接尺寸一致，角色绕行而不是穿墙。 */
+export const CITY_OBSTACLES=[
+  [-3.15,-2.15,.95],[-1.25,-1.55,.95],[2.5,-1.2,1.25],[.4,-2.9,1.2],[-1.9,1.9,1.35],[1.4,.4,1.6],[0,4.0,1.0],
+  [-5.2,1.3,.6],[-5.2,-1.3,.6]
+] as const
+export const TRIBE_CAMP_SITE=17
+/** 黑牙营地设施占地（相对营心）：棚屋、储仓、瞭望塔、篝火、武器架与晾肉架。 */
+export const TRIBE_OBSTACLES=[[-2.6,.6,1.3],[2.6,.4,1.3],[1.5,2.3,1.25],[.2,1.2,.55],[-1.2,2.4,.45],[1.4,-.3,.45]] as const
+/** 木栅半径与柱位由地图统一给出，渲染与通行障碍共用同一份布局；缺口朝 +Z。 */
+export const PALISADE_RADIUS=4.2
+export function palisadePosts(){
+  const n=18,posts:{i:number,x:number,z:number,h:number}[]=[]
+  for(let i=0;i<n;i++){
+    const a=i*Math.PI*2/n
+    if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<.3)continue
+    const r=PALISADE_RADIUS+.08*Math.sin(i*2.1)
+    posts.push({i,x:Math.sin(a)*r,z:Math.cos(a)*r,h:1.12+.22*Math.abs(Math.sin(i*1.7))})
+  }
+  return posts
+}
 export const VIEW={minX:-46,maxX:46,minZ:-30,maxZ:30} as const
 export const GRID_W=177,GRID_H=113,GRID_N=GRID_W*GRID_H
 export const KNOWN_W=44,KNOWN_H=28,KNOWN_CELLS=KNOWN_W*KNOWN_H
@@ -380,6 +405,7 @@ export function makeLand(seed:number):Land{
   const crags=cragsOf(l)
   // 岩峰本体不可通行，道路与矿点留在峰间谷地。
   for(const c of crags)block(l,c,c.r*.72)
+  for(const s of QIMU_SPOTS)block(l,s,s.r)
   const add=(x:number,z:number,kind:Site['kind'],name:string)=>l.sites.push({id:l.sites.length,x,z,kind,name})
   add(-34,-19,'wood','翠冠密林')
   add(30,-19,'ore','霜脊矿坑')
@@ -407,6 +433,11 @@ export function makeLand(seed:number):Land{
     [pt(-31,18),pt(-24,21),...span(farSouth),pt(23,22),pt(30,17),pt(32,13)]
   )
   for(const p of l.sites.slice(LEGACY_SITE_COUNT))if(p.kind==='camp'||p.kind==='ruin')block(l,pt(p.x,p.z-2.15),1.65)
+  // 城内建筑、黑牙营地设施与木栅的占地：角色绕行而不是穿墙。
+  for(const [dx,dz,r] of CITY_OBSTACLES)block(l,{x:CITY_CENTER.x+dx,z:CITY_CENTER.z+dz},r)
+  const camp=l.sites[TRIBE_CAMP_SITE]
+  for(const [dx,dz,r] of TRIBE_OBSTACLES)block(l,{x:camp.x+dx,z:camp.z+dz},r)
+  for(const p of palisadePosts())block(l,{x:camp.x+p.x,z:camp.z+p.z},.42)
 
   let es=(seed^0x9e3779b9)>>>0
   const er=()=>((es=(Math.imul(es,1664525)+1013904223)>>>0)/4294967296)
@@ -422,7 +453,8 @@ export function makeLand(seed:number):Land{
   }
   const plant=(x:number,z:number,stone:boolean)=>{
     const p={x,z},region=regionAt(l,p)
-    if(crags.some(c=>dist(c,p)<c.r*.92))return
+    if(crags.some(c=>dist(c,p)<c.r*.92)||QIMU_SPOTS.some(s=>dist(s,p)<s.r+1.3))return
+    if(dist(p,l.sites[TRIBE_CAMP_SITE])<PALISADE_RADIUS+.9)return
     if(x>=WORLD.minX&&x<=WORLD.maxX&&z>=WORLD.minZ&&z<=WORLD.maxZ){
       if(region?.kind==='lake'&&dist(region,p)<region.radius*1.18)return
       if(region&&(region.kind==='city'||region.kind==='village')&&dist(region,p)<region.radius*(region.kind==='city'?.88:.64))return

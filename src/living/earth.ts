@@ -1,4 +1,4 @@
-import {barrier,dist,insideWorld,isStrokeKind,refreshArea,refreshLand,river,route,setFords,strokeRadiusOK,strokeStrengthOK,walkable,WORLD,MAX_STROKES,MAX_STROKE_POINTS,MAX_TOTAL_STROKE_POINTS,type Bounds,type Earth,type Land,type Point,type StrokeKind,type TerrainStroke,type TerrainUndo} from './map'
+import {barrier,dist,insideWorld,isStrokeKind,refreshArea,refreshLand,river,route,setFords,strokeRadiusOK,strokeStrengthOK,walkable,WORLD,MAX_STROKES,MAX_STROKE_POINTS,MAX_TOTAL_STROKE_POINTS,PALISADE_RADIUS,QIMU_SPOTS,TRIBE_CAMP_SITE,type Bounds,type Earth,type Land,type Point,type StrokeKind,type TerrainStroke,type TerrainUndo} from './map'
 import type {World} from './adventure'
 import {door} from './village-types'
 
@@ -47,6 +47,7 @@ function sheltered(w:World,l:Land,e:Earth){
       landmark(s)&&dist(e,{x:s.x,z:s.z-2.15})<r+(s.kind==='home'?4.4:3))||
     l.regions.some(g=>(g.kind==='city'||g.kind==='village')&&dist(e,g)<r+3.6)||
     w.village.plots.some(p=>dist(e,p)<=r+2.7)||w.divine.groves.some(p=>dist(e,p)<r+1)||
+    QIMU_SPOTS.some(s=>dist(e,s)<r+s.r+.6)||l.sites.some(s=>s.id===TRIBE_CAMP_SITE&&dist(e,s)<r+PALISADE_RADIUS+.6)||
     w.actors.some(a=>dist(e,a.spawn)<barrier(e)+.35)
 }
 function strokeSheltered(w:World,l:Land,s:TerrainStroke){
@@ -62,6 +63,8 @@ function strokeSheltered(w:World,l:Land,s:TerrainStroke){
   if(l.regions.some(g=>((g.kind==='city'||g.kind==='village')&&strokeDistance(s,g)<s.radius+3.6)||
     (g.kind==='lake'&&strokeDistance(s,g)<s.radius+g.radius*.96)))return true
   if(w.village.plots.some(p=>strokeDistance(s,p)<=s.radius+2.7)||w.divine.groves.some(p=>strokeDistance(s,p)<s.radius+1))return true
+  if(QIMU_SPOTS.some(q=>strokeDistance(s,q)<s.radius+q.r+.6))return true
+  if(l.sites.some(q=>q.id===TRIBE_CAMP_SITE&&strokeDistance(s,q)<s.radius+PALISADE_RADIUS+.6))return true
   return w.actors.some(a=>strokeDistance(s,a.spawn)<s.radius+.35)
 }
 export function brushError(w:World,l:Land,a:Brush){

@@ -19,6 +19,14 @@ export function beam(m: Masonry, from: XYZ, to: XYZ, w: number, col: number, n =
   m.loft([ring(a),ring(b)], col, [.95,1.12])
 }
 
+/** 旗杆与三角旗：杆顶高度 h，旗面朝 +X 展开。 */
+export function banner(m: Masonry, x: number, y: number, z: number, h: number, col: number) {
+  m.cylinder(x,y+h*.5,z,.05,.035,h,5,bark)
+  m.quad([x,y+h,z],[x+.62,y+h-.08,z-.1],[x+.62,y+h-.62,z-.1],[x,y+h-.56,z],col)
+  m.tri([x+.62,y+h-.08,z-.1],[x+.98,y+h-.32,z-.05],[x+.62,y+h-.62,z-.1],col,.85)
+  m.tri([x+.1,y+h-.2,z],[x+.3,y+h-.32,z-.06],[x+.1,y+h-.44,z],cream)
+}
+
 function pennant(m: Masonry, x: number, y: number, z: number, h: number, col: number) {
   m.cylinder(x,y+h*.5,z,.069,.044,h,6,bark)
   m.rock(x,y+h,z,.17,.24,.17,ochre,[0,0,0],true)
@@ -200,6 +208,28 @@ export function ruins(m: Masonry, g: Masonry, x: number, y: number, z: number) {
   g.rock(x,y+3.4,z,.62,1.19,.7,0x49fcfc,[0,1,0],true)
 }
 
+/** 设施被毁后的残骸：焦黑的碎块与断木，散落在原占地范围内。 */
+export function rubble(m: Masonry, radius: number, count = 12) {
+  for (let i=0;i<count;i++){
+    const a=m.random()*tau, d=Math.sqrt(m.random())*radius
+    const x=Math.cos(a)*d, z=Math.sin(a)*d
+    if(i%3===0)beam(m,[x-.35,.1,z-.1],[x+.35,.14,z+.12],.16,m.vary(0x4a3a36,.2),5)
+    else m.rock(x,.12,z,.42+m.random()*.3,.3,.4+m.random()*.3,m.vary(i%2?0x5a4a48:0x6e625c,.22),[m.random()*.6,m.random()*3,m.random()*.5])
+  }
+  for(let i=0;i<5;i++){const a=i*tau/5+.4; m.rock(Math.cos(a)*radius*.7,.2,Math.sin(a)*radius*.7,.3,.34,.3,0x2a2226,[0,a,0],true)}
+}
+/** 修缮用的脚手架：四根立杆、横档与斜撑，围住半宽 hx、半深 hz 的建筑。 */
+export function scaffold(m: Masonry, hx: number, hz: number, h = 1.9) {
+  const timber=0xd9a35a
+  for(const s of [-1,1])for(const t of [-1,1])m.cylinder(s*(hx+.14),h*.5,t*(hz+.14),.045,.045,h+.2,5,timber)
+  for(const y of [.55,1.25,h-.05]){
+    for(const t of [-1,1])beam(m,[-(hx+.14),y,t*(hz+.14)],[hx+.14,y,t*(hz+.14)],.07,timber,4)
+    for(const s of [-1,1])beam(m,[s*(hx+.14),y,-(hz+.14)],[s*(hx+.14),y,hz+.14],.07,timber,4)
+  }
+  beam(m,[-(hx+.14),.1,hz+.14],[hx+.14,h-.1,hz+.14],.06,timber,4)
+  for(let i=0;i<4;i++)m.block(-hx+.1,.25+i*.4,hz+.16,.5,.05,.1,timber,0)
+}
+
 export function bridge(m: Masonry, g: Masonry, x: number, z: number) {
   for(let i=-7;i<=7;i++){
     m.block(x+i*.348,.365,z,.337,.19,2.46+m.random()*.1,m.vary(0xbe8454,.17),.023)
@@ -218,6 +248,29 @@ export function bridge(m: Masonry, g: Masonry, x: number, z: number) {
       }
     }
   }
+}
+
+/** 外层遗迹的残柱庭：残柱环、背后拱门、符文晶光与倒柱，整体落在地标原有的通行圆盘内。 */
+export function ancientCourt(m: Masonry, g: Masonry, x: number, y: number, z: number) {
+  m.cylinder(x,y-.02,z,1.55,1.6,.14,10,0x6f7d7b)
+  const tall=[1.5,.7,2.1,.4,1.8,.9,2.3,.5]
+  for(let i=0;i<8;i++){
+    const a=i*tau/8+tau/16,u=x+1.22*Math.sin(a),v=z+1.22*Math.cos(a),n=Math.floor(tall[i]/.38)
+    m.block(u,y+.08,v,.5,.2,.5,m.vary(0x798885),.04,a,1)
+    for(let k=0;k<n;k++)m.block(u,y+.32+k*.38,v,.36,.37,.36,m.vary(0x9db6b3),.045,a,.6)
+    if(tall[i]>1.4)m.block(u,y+.16+n*.38,v,.46,.1,.46,0xa9b9b4,.03,a)
+  }
+  for(const s of [-1,1]){
+    for(let k=0;k<5;k++)m.block(x+s*.62,y+.2+k*.42,z-.95,.34,.41,.34,m.vary(0x9db6b3),.045,0,.6)
+    g.rock(x+s*.62,y+1.2,z-.76,.12,.3,.06,0x7effe9,[0,0,0],true)
+  }
+  for(let i=0;i<5;i++){
+    const a=Math.PI*(i+.5)/5
+    m.block(x+Math.cos(a)*.62,y+2.28+Math.sin(a)*.5,z-.95,.44,.3,.34,m.vary(0xa3aeaa),.04,0,.5)
+  }
+  g.rock(x,y+2.86,z-.95,.2,.3,.12,0x49fcfc,[0,0,0],true)
+  m.block(x+.5,y+.16,z+.5,1.0,.3,.34,0x9db6b3,.05,.6,.6)
+  for(let i=0;i<6;i++)m.rock(x+(m.random()-.5)*2.2,y+.08,z+(m.random()-.5)*1.9,.3,.2,.28,m.vary(0x8a9894),[.2,m.random()*3,.1],true)
 }
 
 export function resource(m: Masonry, g: Masonry, kind: string, x: number, y: number, z: number, ready: boolean) {

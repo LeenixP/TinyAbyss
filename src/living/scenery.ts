@@ -4,13 +4,14 @@ import { disposeTree, halo } from '../engine/scene/atmosphere'
 import { Masonry } from '../engine/scene/masonry'
 import type { World } from './adventure'
 import { ground, type Land } from './map'
-import { beam, bridge, camp, coppice, cottage, resource, ruins } from './scenery-kit'
+import { ancientCourt, beam, bridge, camp, coppice, cottage, resource, ruins } from './scenery-kit'
 import { bindWoods, details, meadow, nightLights, partition, stream, swayWeights, undergrowth, woods } from './scenery-land'
 import { workshops } from './scenery-workshops'
 import { villageScenery } from './scenery-village'
 import { divineFx } from './divine-fx'
 import { causeways } from './causeways'
 import { tribeScenery } from './scenery-tribe'
+import { qimuScenery } from './scenery-qimu'
 import { cityScenery } from './scenery-city'
 
 function homestead(land:Land, m:Masonry, glow:Masonry, root:T.Group){
@@ -84,6 +85,7 @@ export function createScenery(scene:T.Scene, land:Land){
   const village=villageScenery(root,land)
   const tribe=tribeScenery(root,land)
   const city=cityScenery(root,land)
+  const qimu=qimuScenery(root,land)
   const wonders=divineFx(root,land),terrain=causeways(root,land)
   const ruin=land.sites[2]
   ruins(decor,lights,ruin.x,ground(land,ruin.x,ruin.z-2.15),ruin.z-2.15)
@@ -130,6 +132,7 @@ export function createScenery(scene:T.Scene, land:Land){
         const u=kind==='ruin'?x:x+.69,v=kind==='ruin'?z-.8:z-.66
         const h=ground(land,u,v)
         resource(m,g,kind,u,h,v,i===0)
+        if(kind==='ruin'&&id!==2)ancientCourt(m,g,x,ground(land,x,z-2.15),z-2.15)
         if(kind==='wood'&&i===0){
           const birch=coppice(land.seed+id)
           birch.position.set(u,h+.301,v)
@@ -160,8 +163,9 @@ export function createScenery(scene:T.Scene, land:Land){
       fire(w,low,day)
       grow(w)
       village.update(w,low,day)
-      tribe(w,low)
-      city(w,low)
+      tribe(w,low,day)
+      city(w,low,day)
+      qimu(w,low,day)
       terrain(w,low)
       wonders(w,low)
       const n=w.village.npc
