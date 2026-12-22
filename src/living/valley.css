@@ -191,12 +191,18 @@ dialog[data-tab=welcome]::backdrop{backdrop-filter:none;background:#0a202554}
 #hud:has(dialog[open][data-tab=welcome])>:is(header,aside,footer,#notice){visibility:hidden}
 [data-tab=welcome] .title{padding:3px 12px 0 15px;border:0;background:#183235}
 [data-tab=welcome] .title h2{letter-spacing:4px;font-size:12px;color:#a8cfbb}
-#llm-skip{padding:0 6px;color:#f4e7c6;font-size:12px}
+#llm-skip{padding:0 13px;margin:4px 0;color:#1b2a22;background:linear-gradient(#ffe7a9,#f1c85b);border-radius:9px;font-weight:700;font-size:13px;min-height:30px}
+#llm-skip:hover{background:linear-gradient(#fff1c4,#f6d676)}
 [data-tab=welcome] article{padding-top:0}
 .welcome{text-align:center}
 .lantern{width:150px;height:46px;display:block;color:#ffe499;filter:drop-shadow(0 0 6px #ffc67780);margin:-1px auto 4px}
 #intro-title{font:600 19px/1.4 "Microsoft YaHei",sans-serif;letter-spacing:2px;color:#ffe7a9}
 .welcome p{margin:5px 0 10px}
+.welcome .lead{margin:4px 0 8px;color:#f4e7c6}
+.guide{list-style:none;margin:0 auto 8px;padding:0;display:grid;gap:5px;text-align:left;max-width:330px}
+.guide li{display:grid;grid-template-columns:40px 1fr;gap:8px;align-items:baseline;padding:5px 9px;border-radius:9px;background:#0d242880;font-size:12px;color:#dcebd9}
+.guide b{color:var(--gold);font-weight:700;letter-spacing:1px}
+.welcome .sub{margin:6px 0 10px;font-size:11px;color:#b2cfc8}
 [data-provider] label{display:block;line-height:1.5;font-size:12px;color:#e8efde}
 [data-provider] label small{padding-left:3px}
 [data-provider] label+label{margin-top:6px}
@@ -287,6 +293,11 @@ dialog[data-tab=welcome] article{padding:3px 10px 10px}
 .lantern,.endpoint label small{display:none}
 #intro-title:before,#intro-title:after{content:'✧';padding:0 7px}
 .welcome p{margin:3px 0 6px;font-size:11px}
+.guide{gap:3px;margin-bottom:5px}
+.guide li{padding:3px 8px;font-size:11px}
+#intent{display:none}
+nav button{height:36px}
+#overview{padding:3px 8px}
 .endpoint label{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center}
 .endpoint label+label{margin:0}
 .endpoint input:not([type=checkbox]){min-height:29px;margin-top:3px}
@@ -298,3 +309,6 @@ dialog[data-tab=welcome] article{padding:3px 10px 10px}
 #llm-preview:not(:empty){font-size:10px;margin:2px 0}
 }
 @media(min-width:840px){footer{bottom:17px}.time{position:absolute;left:50%;transform:translateX(-50%)}}
+/* 大窗口下放大常驻界面，保持按钮与文字的可读比例；对话框保持居中尺寸，不随之放大。 */
+@media(min-width:1100px) and (min-height:680px){#hud>:not(dialog){zoom:1.25}dialog{transform:scale(1.15);max-height:80vh}}
+@media(min-width:1700px) and (min-height:960px){#hud>:not(dialog){zoom:1.6}dialog{transform:scale(1.45);max-height:64vh}}

@@ -119,8 +119,13 @@ export function answer(w:World,l:Land,id:string){
       if(h.hp<h.maxHp*.5||m.returning)return '好，等我回去歇过气，就接着'+project+'。'
       if(v.carry.wood+v.carry.ore)return '先把这趟料送到，剩下的我也会尽快备齐。'
       const next=projectSteps(w)[0]
-      return next?.startsWith('补齐')?'还差些料，我得先去找'+next.slice(2).trim().replace(/ /g,'')+'。':
-        next==='运到工地'?'有了料就好办。等我把东西送过去。':'我也惦记着工地。趁天色还好，能多做一点是一点。'
+      if(next?.startsWith('补齐')){
+        // 步骤形如「补齐 木材 2 矿石 1」，改成带量词的自然口语。
+        const parts=next.slice(2).trim().split(/\s+/)
+        const list=Array.from({length:Math.floor(parts.length/2)},(_,i)=>parts[i*2]+' '+parts[i*2+1]+' 份').join('、')
+        return '还差些料，我得先去找'+list+'。'
+      }
+      return next==='运到工地'?'有了料就好办。等我把东西送过去。':'我也惦记着工地。趁天色还好，能多做一点是一点。'
     }
     w.stance=key==='safe'?'safe':aggressive&&resolve>caution+24?'bold':'balanced'
     m.advice={id:key,until:w.time+115,accepted:true,goal:g}

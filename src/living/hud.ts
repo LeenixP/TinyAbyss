@@ -69,7 +69,7 @@ export function setup(){
       </button><button id="powers" title="打开守护神力">${rune('light')}<span><b>神力</b><small id="light"></small></span></button></div>
       <nav>${btn('mind','意识','mind','意识')}${btn('memory','记忆','book','记忆')}${btn('oracle','神谕','oracle','神谕')}${btn('home','家园','home','家园')}${btn('log','世界','world','世界')}</nav>
     </footer>
-    <dialog aria-labelledby="title"><div class="title"><h2 id="title"></h2><small id="state"></small>${btn('close','关闭','close')}<button id="llm-skip" hidden>暂时跳过</button></div><article></article></dialog>
+    <dialog aria-labelledby="title"><div class="title"><h2 id="title"></h2><small id="state"></small>${btn('close','关闭','close')}<button id="llm-skip" hidden>开始观察</button></div><article></article></dialog>
     <input id="file" type="file" accept=".json,application/json" hidden>`
 }
 export const el=(id:string)=>document.getElementById(id)!

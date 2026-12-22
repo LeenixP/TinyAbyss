@@ -256,13 +256,14 @@ export class View {
     g.restore()
   }
   pick(x:number,y:number,w:World){
+    const ui=clamp(this.W/520,1,1.8)
     // 生灵和标注只返回观察对象。地面没有可传给模拟层的坐标。
     let d=Infinity,site=-1,target=-1
     const scale=this.W/this.width
     const hero=this.project(w.hero,this.width>34?0:.72)
     const arrow=this.project(w.hero,2.12)
     if(Math.hypot(x-hero.x,y-hero.y)<Math.max(11,scale*.86)||
-      this.width<=34&&Math.hypot(x-arrow.x,y-arrow.y)<12)return {target:0,site}
+      this.width<=34&&Math.hypot(x-arrow.x,y-arrow.y)<12*ui)return {target:0,site}
     const merchant=w.society.merchant,npc=w.village.npc
     for(const a of [merchant,npc,...w.actors]){
       if('hp' in a&&!a.hp)continue
@@ -272,7 +273,7 @@ export class View {
     if(target>=0)return {target,site}
     for(const a of [merchant,npc]){
       const mark=this.project(a,this.width>34?.8:2.2)
-      if(Math.hypot(mark.x-x,mark.y-y)<11)return {target:a.id,site}
+      if(Math.hypot(mark.x-x,mark.y-y)<11*ui)return {target:a.id,site}
     }
     if(this.width<=34)for(const plot of w.village.plots){
       const p=this.project(plot,plot.kind==='field'||!plot.stage?.25:1)
@@ -280,7 +281,7 @@ export class View {
     }
     for(const m of this.labels){
       const t=Math.hypot(x-m.x,y-m.y)
-      if(t<16&&t<d){d=t;site=m.id}
+      if(t<16*ui&&t<d){d=t;site=m.id}
     }
     if(site<0){
       for(const s of this.land.sites){
@@ -365,6 +366,8 @@ export class View {
     const g=this.ink
     g.clearRect(0,0,this.W,this.H)
     this.labels=[]
+    // 标注随窗口宽度等比放大，大窗口下仍清晰可点。
+    const ui=clamp(this.W/520,1,1.8)
     const dot=(x:number,y:number,r:number,fill:string,stroke='')=>{
       g.beginPath();g.arc(x,y,r,0,2*Math.PI)
       g.fillStyle=fill;g.fill()
@@ -395,51 +398,56 @@ export class View {
       dot(p.x,p.y,8,'#ffbe3750','#ffefa1')
     }
     if(wide){
-      g.textAlign='center';g.textBaseline='middle';g.font='600 10px "Microsoft YaHei",sans-serif'
+      g.textAlign='center';g.textBaseline='middle';g.font='600 '+10*ui+'px "Microsoft YaHei",sans-serif'
       for(const r of this.land.regions){
         if(r.kind==='valley')continue
         const cell=knownCell(r.x,r.z)
         if(cell<0||!known[cell])continue
         const p=this.project(r,2.1),label=r.name
-        const wlabel=Math.ceil(g.measureText(label).width)+10
-        g.fillStyle='rgba(8,24,31,.64)';g.fillRect(p.x-wlabel/2,p.y-8,wlabel,16)
+        const wlabel=Math.ceil(g.measureText(label).width)+10*ui
+        g.fillStyle='rgba(8,24,31,.64)';g.fillRect(p.x-wlabel/2,p.y-8*ui,wlabel,16*ui)
         g.fillStyle='#eaf4de';g.fillText(label,p.x,p.y+.5)
       }
     }
     g.textAlign='center';g.textBaseline='middle'
-    g.font='bold 11px "Microsoft YaHei",sans-serif'
+    g.font='bold '+11*ui+'px "Microsoft YaHei",sans-serif'
     for(const s of this.land.sites){
       const o=w.sites[s.id],highlight=s.id===w.site
       if(!wide && (!highlight||s.id===0||w.hero.action==='gather'||w.hero.target>=0))continue
       const p=this.project(s,s.id<3?2.7:1.4)
       if(Math.hypot(p.x-hero.x,p.y-hero.y)<21&&!wide)continue
       this.labels.push({...p,id:s.id})
-      const tint=highlight?'#ffe38e':!o.seen?'#faf2d1':s.id===1?'#ffb19e':'#aff3cb'
-      dot(p.x,p.y,10,o.readyAt>w.time?'#52636aaf':'#142d34eb',tint)
+      if(!o.seen){
+        // 未发现的地标只留一个暗点，避免满图问号盖住地图。
+        dot(p.x,p.y,3.6*ui,'#16323ab0','#9fb4b0')
+        continue
+      }
+      const tint=highlight?'#ffe38e':s.id===1?'#ffb19e':'#aff3cb'
+      dot(p.x,p.y,10*ui,o.readyAt>w.time?'#52636aaf':'#142d34eb',tint)
       g.fillStyle=tint
-      g.fillText(!o.seen?'?':{wood:'木',herb:'草',ore:'矿',home:'家',camp:'营',ruin:'遗'}[s.kind],p.x,p.y+.5)
+      g.fillText({wood:'木',herb:'草',ore:'矿',home:'家',camp:'营',ruin:'遗'}[s.kind],p.x,p.y+.5)
     }
     if(!wide)for(const a of w.actors){
       if(!a.hp||a.hp===a.maxHp)continue
       const p=this.project(a,a.kind==='wolf'?1.45:1.9)
-      g.fillStyle='#242426dd';g.fillRect(p.x-12,p.y-2,24,5)
-      g.fillStyle='#ff8b67';g.fillRect(p.x-11,p.y-1,22*a.hp/a.maxHp,3)
+      g.fillStyle='#242426dd';g.fillRect(p.x-12*ui,p.y-2*ui,24*ui,5*ui)
+      g.fillStyle='#ff8b67';g.fillRect(p.x-11*ui,p.y-ui,22*ui*a.hp/a.maxHp,3*ui)
     }
     const merchant=this.project(w.society.merchant,wide?.8:2.2)
     if(Math.hypot(merchant.x-hero.x,merchant.y-hero.y)>17){
       const alarm=w.society.phase==='ambush'
-      dot(merchant.x,merchant.y,10,alarm?'#872d2b':'#293548',alarm?'#ff9772':'#b7eaff')
+      dot(merchant.x,merchant.y,10*ui,alarm?'#872d2b':'#293548',alarm?'#ff9772':'#b7eaff')
       g.fillStyle=alarm?'#fff1c2':'#b7eaff'
       g.fillText(alarm?'!':'商',merchant.x,merchant.y+.5)
     }
     const farmer=this.project(w.village.npc,wide?.8:2.2)
     if(Math.hypot(farmer.x-hero.x,farmer.y-hero.y)>17&&Math.hypot(farmer.x-merchant.x,farmer.y-merchant.y)>20){
-      dot(farmer.x,farmer.y,10,'#193835','#c4edb5')
+      dot(farmer.x,farmer.y,10*ui,'#193835','#c4edb5')
       g.fillStyle='#d8f8bf'
       g.fillText('禾',farmer.x,farmer.y+.5)
     }
     const p=this.project(w.hero,2.12)
-    if(wide)dot(hero.x,hero.y,5.3,'#fff3a5','#1c3036')
+    if(wide)dot(hero.x,hero.y,5.3*ui,'#fff3a5','#1c3036')
     else if(w.village.motion==='sleep'){
       const roof=this.project({x:w.hero.x,z:w.hero.z-1.8},3.75)
       dot(roof.x,roof.y,12,'#182c44e6','#f9d687')

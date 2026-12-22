@@ -29,8 +29,14 @@ const crest=`<svg class="lantern" viewBox="0 0 180 58" fill="none" stroke="curre
 
 function markup(welcome:boolean){
   return `<div data-provider>
-    ${welcome?`<div class="welcome">${crest}<h2 id="intro-title">为你的世界赋予智慧</h2>
-      <p>让洛安用自己的话，讲述他在松灯谷的经历。<br>不连接模型，也能完整游玩。</p></div>`:
+    ${welcome?`<div class="welcome">${crest}<h2 id="intro-title">松灯谷 · 守护神</h2>
+      <p class="lead">你是这片谷地的守护神。洛安、禾音与绮罗会在这里自主生活。</p>
+      <ul class="guide">
+        <li><b>观察</b>拖动平移，滚轮缩放，点选生灵跟拍</li>
+        <li><b>引导</b>点击洛安，用神谕影响他的抉择</li>
+        <li><b>改变</b>用神力重塑山河、呼风唤雨</li>
+      </ul>
+      <p class="sub">不连接模型也能完整游玩。想听角色用自己的话讲述经历，可在下方连接智慧。</p></div>`:
       '<output id="llm-status" aria-live="polite"></output>'}
     <div class="endpoint">
       <label>API 请求地址 <small>Base URL</small><input id="llm-url" type="url" placeholder="https://…/v1" autocomplete="off" spellcheck="false" maxlength="2048" required></label>
