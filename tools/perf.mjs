@@ -4,7 +4,7 @@ import os from 'node:os'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 
-const urls=(process.argv.slice(2).length?process.argv.slice(2):['dist/index.html']).map(path=>pathToFileURL(path).href)
+const urls=(process.argv.slice(2).length?process.argv.slice(2):['dist/legacy/index.html']).map(path=>pathToFileURL(path).href)
 const browser=await chromium.launch({channel:'chrome',headless:true,ignoreDefaultArgs:['--enable-unsafe-swiftshader','--allow-file-access-from-files','--disable-web-security']})
 const page=await browser.newPage({offline:true,viewport:{width:480,height:540}})
 page.setDefaultTimeout(8000)

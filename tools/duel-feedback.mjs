@@ -78,7 +78,7 @@ async function observe(file,capture){
   return samples
 }
 try{
-  const next=await observe('dist/index.html',true)
+  const next=await observe('dist/legacy/index.html',true)
   const old=process.argv[2]||'.tmp/v11/v1.html'
   if(existsSync(old)){
     const base=await observe(old,false)

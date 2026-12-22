@@ -18,8 +18,8 @@ try {
   const act=id=>page.locator('[data-action="'+id+'"]').first().click()
   const advance=n=>page.evaluate(n=>{preview.advance(n);return preview.read()},n)
   const shoot=name=>page.screenshot({path:dir+'/'+name+'.png',animations:'disabled'})
-  const current=pathToFileURL('dist/index.html').href
-  for (const path of [...process.argv.slice(2),'dist/index.html']){
+  const current=pathToFileURL('dist/legacy/index.html').href
+  for (const path of [...process.argv.slice(2),'dist/legacy/index.html']){
     const url=pathToFileURL(path).href, version=url===current?'after':'before'
     await page.goto(url+'?capture&seed=32')
     await act('start')

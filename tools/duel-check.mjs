@@ -147,7 +147,7 @@ try{
   for(const key of ['geometries','textures','programs']) assert.equal(samples[1][key],samples.at(-1)[key])
   assert.deepEqual(errors,[])
   assert.equal(await p.evaluate(()=>localStorage.length),0)
-  assert.doesNotMatch(readFileSync('dist/index.html','utf8'),/duelPreview|duel-[12]|离开瞄线|限次弩手|arbalest/)
+  assert.doesNotMatch(readFileSync('dist/legacy/index.html','utf8'),/duelPreview|duel-[12]|离开瞄线|限次弩手|arbalest/)
   writeFileSync(dir+'reports/browser.json',JSON.stringify({errors,report,samples}))
   console.log('离线浏览器与 Node 同步通过',report.length,'组；20 次重开',samples[1],samples.at(-1))
 }finally{await browser.close()}

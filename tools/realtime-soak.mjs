@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
 // 仅用预览准备固定的开局。重开正式 file 页面后不逐帧跳时，按实际时钟走完整关间流程。
-const url=pathToFileURL('dist/index.html').href
+const url=pathToFileURL('dist/legacy/index.html').href
 const browser=await chromium.launch({channel:'chrome',headless:true,
   ignoreDefaultArgs:['--enable-unsafe-swiftshader','--allow-file-access-from-files','--disable-web-security']})
 try{

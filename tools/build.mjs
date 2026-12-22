@@ -18,9 +18,9 @@ const options = {
 <title>Tiny Abyss · 微型深渊</title>
 <!-- ${license} -->
 <body style="margin:0;background:#091117"><main id="game"></main><script>${code}</script></body></html>`
-      await mkdir('dist', { recursive: true })
-      await writeFile('dist/index.html', html)
-      console.log('dist/index.html · ' + Math.ceil(Buffer.byteLength(html)/1024) + ' KiB' + (dev ? ' · 刷新浏览器查看改动' : ''))
+      await mkdir('dist/legacy', { recursive: true })
+      await writeFile('dist/legacy/index.html', html)
+      console.log('dist/legacy/index.html · ' + Math.ceil(Buffer.byteLength(html)/1024) + ' KiB' + (dev ? ' · 刷新浏览器查看改动' : ''))
     })
   } }]
 }

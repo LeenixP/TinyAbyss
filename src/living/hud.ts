@@ -348,7 +348,7 @@ export function contents(tab:Tab,{w,land,known}:Loaded,low:boolean,audio:{on:boo
       ${powerLog(w)}<b>世界事件</b>${list(w.log)||'<p>洛安正在准备第一次出行。</p>'}`
   }
   if(tab==='settings'){
-    body.innerHTML=`<b>松灯谷　·　种子 ${w.seed}</b>
+    body.innerHTML=`<b>松灯谷 ${document.documentElement.dataset.version}　·　种子 ${w.seed}</b>
       <div class="row">${choice('backup',icon('book')+'本地存档与迁移')}</div>
       <div class="row">${choice('wisdom',icon('oracle')+'智慧与认知　·　模型设置')}</div>
       <div class="row">${choice('audio',audio.on?'声音开':'声音关',audio.on)}${choice('low',low?'低占用':'标准画质',low)}</div>

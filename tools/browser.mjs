@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 
 const visual=process.argv.includes('--visual')
 const screenshots=process.env.TINY_ABYSS_SCREENSHOTS||'.tmp/visual'
-const url=pathToFileURL('dist/index.html').href
+const url=pathToFileURL('dist/legacy/index.html').href
 // Linux 无显卡的 CI 显式选用 Mesa lavapipe。保留 Chrome 默认的文件访问和 Web 安全限制。
 const mesa=process.platform==='linux' && process.env.TINY_ABYSS_MESA==='1'
 const browser=await chromium.launch({channel:'chrome',headless:true,
