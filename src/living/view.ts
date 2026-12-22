@@ -325,7 +325,7 @@ export class View {
     c.updateProjectionMatrix()
     this.renderer.shadowMap.enabled=!low
     this.scenery.update(w,low)
-    this.cast.update(w,low)
+    this.cast.update(w,low,this.mode==='watch'?this.watchId:-1)
     this.renderer.render(this.scene,cam)
     if(document.body.classList.contains('cinema'))return
     this.annotate(w,known,overview||this.width>34)
